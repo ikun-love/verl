@@ -1,14 +1,14 @@
 .. _config-explain-page:
 
-Config Explanation
-===================
+配置解释
+========ba
 
-Last updated: 06/18/2025.
+最后更新：06/18/2025 。
 
-ppo_trainer.yaml for RL FSDP Backend
--------------------------------------
+ppo_trainer.yaml 用于 RL FSDP 后端
+---------------------------------
 
-Data
+数据
 ~~~~
 
 .. code:: yaml
@@ -37,57 +37,29 @@ Data
         path: null
         name: null
 
-- ``data.train_files``: Training set parquet. Can be a list or a single
-  file. The program will read all files into memory, so it can't be too
-  large (< 100GB). The path can be either local path or HDFS path. For
-  HDFS path, we provide utils to download it to DRAM and convert the
-  HDFS path to local path.
-- ``data.val_files``: Validation parquet. Can be a list or a single
-  file.
-- ``data.train_max_samples``: Maximum number of samples to use from the
-  training dataset. Set to -1 to use the full dataset.
-- ``data.val_max_samples``: Maximum number of samples to use from the
-  validation dataset. Set to -1 to use the full dataset.
-- ``data.prompt_key``: The field in the dataset where the prompt is
-  located. Default is 'prompt'.
-- ``data.max_prompt_length``: Maximum prompt length. All prompts will be
-  left-padded to this length. An error will be reported if the length is
-  too long
-- ``data.max_response_length``: Maximum response length. Rollout in RL
-  algorithms (e.g. PPO) generates up to this length
-- ``data.train_batch_size``: Batch size sampled for one training
-  iteration of different RL algorithms.
-- ``data.return_raw_input_ids``: Whether to return the original
-  input_ids without adding chat template. This is mainly used to
-  accommodate situations where the reward model's chat template differs
-  from the policy. It needs to be decoded first, then apply the RM's
-  chat template. If using a model-based RM, and the policy and RM
-  chat_templates are different, this flag needs to be set
-- ``data.return_raw_chat``: Whether to return the original chat (prompt)
-  without applying chat template.
-- ``data.return_full_prompt``: Whether to return the full prompt with chat template
-- ``data.shuffle``: Whether to shuffle the data in the dataloader.
-- ``data.seed``: An integer seed to use when shuffling the data. If not set or set to
-  `null`, the data shuffling will not be seeded, resulting in a different data order on each run.
-- ``data.filter_overlong_prompts``: Default don't filter.
-- ``data.filter_overlong_prompts_workers``: For large-scale dataset, filtering
-  overlong prompts could be timeconsuming. You cat set the ``filter_overlong_prompts_workers``
-  to use multiprocessing for speed up. Default to 1.
-- ``data.truncation``: Truncate the input_ids or prompt length if they
-  exceed max_prompt_length. Default is 'error', not allow exceed the
-  max_prompt_length. The users should increase the max_prompt_length if
-  throwing the error. You can also set ``left``, ``right`` and ``middle``. 
-  When ``middle`` is selected, the logic splits the allowed max length roughly in half 
-  and keeps the head and tail of the sequence, effectively discarding the middle section.
-- ``data.image_key``: The field in the multi-modal dataset where the image is
-  located. Default is 'images'.
-- ``data.trust_remote_code``: If the remote tokenizer has python file, we can use this field to allow 
-  using remote tokenizer. For example: moonshotai/Moonlight-16B-A3B-Instruct
+- ``data.train_files``：训练数据集的 parquet 文件。可以是列表或单个文件。程序会将所有文件读入内存，因此文件总量不得超过 100 GB。路径可以是本地路径或 HDFS 路径。对于 HDFS 路径，我们提供了工具将它下载到 DRAM 并转换为本地路径。
+- ``data.val_files``：验证数据集的 parquet 文件。可以是列表或单个文件。
+- ``data.train_max_samples``：从训练数据集中使用的最大样本数量。设置为 -1 以使用完整数据集。
+- ``data.val_max_samples``：从验证数据集中使用的最大样本数量。设置为 -1 以使用完整数据集。
+- ``data.prompt_key``：数据集中包含提示（prompt）的字段。默认值为 'prompt'。
+- ``data.max_prompt_length``：最大提示长度。所有提示将被左填充到此长度。如果长度过长，则会报告错误。
+- ``data.max_response_length``：最大响应长度。在 RL 算法（如 PPO）中，生成响应时会达到此长度。
+- ``data.train_batch_size``：单个训练迭代中不同 RL 算法采样的批次大小。
+- ``data.return_raw_input_ids``：是否返回未添加聊天模板的原始 input_ids。主要用于适应策略（policy）和奖励模型（rm）的聊天模板不同的情况。它需要先解码，然后应用 RM 的聊天模板。如果使用基于模型的 RM，并且策略和 RM 的聊天模板不同，则需要设置此标志。
+- ``data.return_raw_chat``：是否返回未应用聊天模板的原始聊天（提示）。
+- ``data.return_full_prompt``：是否返回带有聊天模板的完整提示。
+- ``data.shuffle``：是否在数据加载器中打乱数据。
+- ``data.seed``：用于打乱数据的整数种子。如果未设置或设置为 null，则数据打乱将不会种子化，导致每次运行数据顺序不同。
+- ``data.filter_overlong_prompts``：是否过滤过长的提示。默认不过滤。
+- ``data.filter_overlong_prompts_workers``：对于大规模数据集，过滤过长提示可能很耗时。您可以使用 ``filter_overlong_prompts_workers`` 设置为多进程加速。默认值为 1。
+- ``data.truncation``：当 input_ids 或提示长度超过 max_prompt_length 时截断。默认值为 'error'，不允许超过 max_prompt_length。用户应该增加 max_prompt_length 如果抛出错误。您也可以设置为 ``left``、 ``right`` 或 ``middle``。当选择 ``middle`` 时，逻辑将允许的最大长度大致一分为二，保留序列的头部和尾部，有效地丢弃中间部分。
+- ``data.image_key``：多模态数据集中包含图像的字段。默认值为 'images'。
+- ``data.trust_remote_code``：如果远程分词器有 Python 文件，我们可以使用此字段来允许使用远程分词器。例如：moonshotai/Moonlight-16B-A3B-Instruct
 
-Customized Dataset
-~~~~~~~~~~~~~~~~~~~~~~~~~~
+自定义数据集
+~~~~~~~~~~~
 
-Customized dataset extension is implemented for the SFT trainer and can be extended to other trainers with similar changes.
+自定义数据集扩展针对 SFT 训练器实现，并可以扩展到其他具有类似变化的训练器。
 
 .. code:: yaml
 
@@ -95,11 +67,11 @@ Customized dataset extension is implemented for the SFT trainer and can be exten
      path: null
      name: null
 
-- ``data.custom_cls.path``: The path to the file containing your customized dataset class. If not specified, pre-implemented dataset will be used.
-- ``data.custom_cls.name``: The name of the dataset class within the specified file.
+- ``data.custom_cls.path``：包含自定义数据集类的文件的路径。如果未指定，将使用预实现的 dataset。
+- ``data.custom_cls.name``：指定文件中的数据集类名称。
 
-Actor/Rollout/Reference Policy
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+执行者/生成/参考策略
+~~~~~~~~~~~~~~~~~
 
 .. code:: yaml
 
@@ -217,205 +189,139 @@ Actor/Rollout/Reference Policy
           path: null
           name: null
 
-**Common config for actor, rollout and reference model**
+**执行者、生成和参考模型的通用配置**
 
-- ``actor_rollout_ref.hybrid_engine``: Whether it's a hybrid engine,
-  currently only supports hybrid engine
-- ``actor_rollout_ref.model.path``: Huggingface model path. This can be
-  either local path or HDFS path. For HDFS path, we provide utils to
-  download it to DRAM and convert the HDFS path to local path.
-- ``actor_rollout_ref.model.external_libs``: Additional Python packages
-  that need to be imported. Used to register models or tokenizers into
-  the Huggingface system.
-- ``actor_rollout_ref.model.override_config``: Used to override some of
-  the model's original configurations. Common overrides include:
+- ``actor_rollout_ref.hybrid_engine``：是否为混合引擎。目前只支持混合引擎。
+- ``actor_rollout_ref.model.path``：Huggingface 模型路径。这可以是本地路径或 HDFS 路径。对于 HDFS 路径，我们提供了工具将它下载到 DRAM 并转换为本地路径。
+- ``actor_rollout_ref.model.external_libs``：需要导入的额外 Python 包。用于将模型或分词器注册到 Huggingface 系统。
+- ``actor_rollout_ref.model.override_config``：用于覆盖模型的原始配置。常见的覆盖包括：
   
-  - ``attn_implementation``: Override the attention implementation. Default is ``flash_attention_2``.
-    Supported values: ``flash_attention_2``, ``eager``, ``sdpa``. Use ``eager`` for debugging or
-    compatibility issues. See :ref:`attention-implementation-override` for detailed usage.
+  - ``attn_implementation``：覆盖注意力实现。默认值为 ``flash_attention_2``。
+    支持的值：``flash_attention_2``、 ``eager``、 ``sdpa``。使用 ``eager`` 进行调试或兼容性问题。请参阅 :ref:`attention-implementation-override` 了解详细用法。
 
-- ``actor_rollout_ref.model.enable_gradient_checkpointing``: FSDP only, decide
-  Whether to enable gradient checkpointing for the actor,
-  Megatron uses recompute options in ``override_transformer_config`` to set this
-- ``actor_rollout_ref.model.enable_activation_offload``: Whether to enable
-  activation offloading for the actor
-- ``actor_rollout_ref.model.trust_remote_code``: Whether to enable loading
-  a remote code model
-- ``actor_rollout_ref.model.use_fused_kernels``: Whether to use fused
-  kernels in the model. If set to True, the following parameters will be
-  used.
+- ``actor_rollout_ref.model.enable_gradient_checkpointing``：仅限 FSDP，决定是否为执行者启用梯度检查点，Megatron 使用 ``override_transformer_config`` 中的 recompute 选项来设置这个。
+- ``actor_rollout_ref.model.enable_activation_offload``：是否为执行者启用激活卸载。
+- ``actor_rollout_ref.model.trust_remote_code``：是否启用加载远程代码模型。
+- ``actor_rollout_ref.model.use_fused_kernels``：是否在模型中使用融合内核。如果设置为 True，则将使用以下参数。
 
-  - ``actor_rollout_ref.model.fused_kernel_options.impl_backend``: The
-    implementation backend for fused kernels. Options: "triton" or
-    "torch". Default is "torch".
-    While in megatron, we only support "triton" as the
-    implementation backend, so there is no need for this option.
+  - ``actor_rollout_ref.model.fused_kernel_options.impl_backend``：融合内核的实现后端。选项："triton" 或 "torch"。默认值为 "torch"。
+    在 megatron 中，我们只支持 "triton" 作为实现后端，因此无需此选项。
 
-- ``actor_rollout_ref.model.use_remove_padding``: Whether to use remove
-  padding in the model. If set to True, the model will remove padding
-  tokens in the input_ids and response_ids. This helps a lot in improving model running efficiency.
+- ``actor_rollout_ref.model.use_remove_padding``：是否在模型中使用移除填充。如果设置为 True，模型将移除输入中的填充标记，以帮助提高模型运行效率。
 
-**Actor model**
+**执行者模型**
 
-- ``actor_rollout_ref.actor.strategy``: fsdp or megatron. In this
-  example, we use fsdp backend.
+- ``actor_rollout_ref.actor.strategy``：fsdp 或 megatron。在此示例中，我们使用 fsdp 后端。
 
-- ``actor_rollout_ref.actor.ppo_mini_batch_size``: One sample is split
-  into multiple sub-batches with batch_size=ppo_mini_batch_size for PPO
-  updates. The ppo_mini_batch_size is a global num across all workers/gpus
+- ``actor_rollout_ref.actor.ppo_mini_batch_size``：一个样本被分成多个子批次，用于 PPO 更新的批次大小为 ppo_mini_batch_size。这个 ppo_mini_batch_size 是所有工作者/GPU 的全局数量。
 
-- ``actor_rollout_ref.actor.ppo_micro_batch_size``: [Will be deprecated, use ppo_micro_batch_size_per_gpu] 
-  Similar to gradient accumulation, the micro_batch_size_per_gpu for one forward pass,
-  trading speed for GPU memory. The value represent the global view.
+- ``actor_rollout_ref.actor.ppo_micro_batch_size``：[即将弃用，使用 ppo_micro_batch_size_per_gpu] 与梯度累积类似，一个前向传递的 micro_batch_size_per_gpu，以速度换取 GPU 内存。这个值代表全局视图。
 
-- ``actor_rollout_ref.actor.ppo_micro_batch_size_per_gpu``: Similar to gradient
-  accumulation, the micro_batch_size_per_gpu for one forward pass, trading speed
-  for GPU memory. The value represent the local num per gpu.
+- ``actor_rollout_ref.actor.ppo_micro_batch_size_per_gpu``：与梯度累积类似，一个前向传递的 micro_batch_size_per_gpu，以速度换取 GPU 内存。这个值代表每 GPU 的本地数量。
 
-- ``actor_rollout_ref.actor.grad_clip``: Gradient clipping for actor
-  updates
-- ``actor_rollout_ref.actor.use_kl_loss``: to use kl loss in actor. When used, we are not applying KL in the reward function.
+- ``actor_rollout_ref.actor.grad_clip``：执行者更新的梯度裁剪。
+- ``actor_rollout_ref.actor.use_kl_loss``：是否在执行者中使用 KL 损失。当使用时，我们不在奖励函数中应用 KL。
 
-- ``actor_rollout_ref.actor.clip_ratio``: PPO clip ratio
+- ``actor_rollout_ref.actor.clip_ratio``：PPO 裁剪比率。
 
-- ``actor_rollout_ref.actor.use_torch_compile``: Whether to use torch compile in actor
+- ``actor_rollout_ref.actor.use_torch_compile``：是否在执行者中使用 Torch 编译。
 
-- ``actor_rollout_ref.actor.entropy_coeff``: The weight of entropy when
-  calculating PPO loss. The default value is changed to 0.0 since v0.3.x
+- ``actor_rollout_ref.actor.entropy_coeff``：计算 PPO 损失时熵的权重。从 v0.3.x 开始，默认值改为 0.0。
 
-- ``actor_rollout_ref.actor.ppo_epochs``: Number of epochs for PPO
-  updates on one set of sampled data
+- ``actor_rollout_ref.actor.ppo_epochs``：对一组采样数据进行 PPO 更新的轮数。
 
-- ``actor_rollout_ref.actor.data_loader_seed``: From torch 2.6.0 Megatron backend can get wrong seed generated by pytorch 
-  between cp ranks and cause misalignment between data on these ranks, so we shall manually set the seed to avoid hanging
-  issue. if ``actor_rollout_ref.actor.shuffle`` is not null, this must be set.
+- ``actor_rollout_ref.actor.data_loader_seed``：从 torch 2.6.0 开始，Megatron 后端可在 cp 排名之间生成错误的种子，并导致这些排名之间的数据错位，因此我们应手动设置种子以避免挂起问题。如果 ``actor_rollout_ref.actor.shuffle`` 不为 null，则必须设置此项。
 
-- ``actor_rollout_ref.actor.shuffle``: Whether to shuffle data when
-  there are multiple epochs
+- ``actor_rollout_ref.actor.shuffle``：在有多个轮次时，是否打乱数据。
 
-- ``actor_rollout_ref.actor.optim``: Actor's optimizer parameters
+- ``actor_rollout_ref.actor.optim``：执行者的优化器参数。
 
-- ``actor_rollout_ref.actor.fsdp_config``: FSDP config for actor
-  training
+- ``actor_rollout_ref.actor.fsdp_config``：执行者训练的 FSDP 配置。
 
-  - ``wrap_policy``: FSDP wrap policy. By default, it uses Huggingface's
-    wrap policy, i.e., wrapping by DecoderLayer
+  - ``wrap_policy``：FSDP 包装策略。默认使用 Huggingface 的包装策略，即按 DecoderLayer 包装。
 
-    - No need to set transformer_layer_cls_to_wrap, so we comment it.
+    - 无需设置 transformer_layer_cls_to_wrap，因此我们将其注释。
 
-  - ``*_offload``: Whether to enable parameter, gradient and optimizer
-    offload
+  - ``*_offload``：是否启用参数、梯度和优化器的卸载。
 
-    - Trading speed for GPU memory.
+    - 以速度换取 GPU 内存。
 
-- ``actor_rollout_ref.actor.use_kl_loss``: Whether to enable kl loss. Default is False.
+- ``actor_rollout_ref.actor.use_kl_loss``：是否启用 KL 损失。默认值为 False。
 
-- ``actor_rollout_ref.actor.kl_loss_coef``: The coefficient of kl loss. Default is 0.001. 
+- ``actor_rollout_ref.actor.kl_loss_coef``：KL 损失的系数。默认值为 0.001。
 
-- ``actor_rollout_ref.actor.kl_loss_type``: Support ``kl`` (``k1``), ``abs``, ``mse`` (``k2``), ``low_var_kl`` (``k3``) and ``full``. Appending ``+`` in the end (e.g., ``k1+`` and ``k3+``) would use straight-through to employ ``k2`` for unbiased gradient estimation, regardless of the kl value estimation (see https://github.com/volcengine/verl/pull/2953#issuecomment-3162113848 for more details). How to calculate the kl divergence between actor and reference policy. For specific options, refer to `kl_penalty()` in `core_algos.py <https://github.com/volcengine/verl/blob/main/verl/trainer/ppo/core_algos.py>`_ . See this blog post for detailed analysis: http://joschu.net/blog/kl-approx.html
+- ``actor_rollout_ref.actor.kl_loss_type``：支持 ``kl`` （``k1``）、 ``abs``、 ``mse`` （``k2``）、 ``low_var_kl`` （``k3``） 和 ``full``。在末尾附加 ``+`` （例如 ``k1+`` 和 ``k3+``） 将使用无偏梯度估计的直通，而不管 KL 值估计如何（详见 https://github.com/volcengine/verl/pull/2953#issuecomment-3162113848）。如何计算执行者和参考策略之间的 KL 散度。具体选项请参考 `core_algos.py <https://github.com/volcengine/verl/blob/main/verl/trainer/ppo/core_algos.py>`_ 中的 `kl_penalty()` 。有关详细分析，请参见此博客文章：http://joschu.net/blog/kl-approx.html
 
-- ``actor_rollout_ref.actor.checkpoint``: The configurations of checkpoint function in actor
+- ``actor_rollout_ref.actor.checkpoint``：执行者检查点功能的配置。
 
-  - ``save_contents``: The contents to save in the checkpoint. By default, we save model, optimizer and extra information in the checkpoint.
-    The extra information includes Rng states currently, FSDP supported lr_scheduler, and Megatron opt_param_scheduler will coming soon.
-    We do not store hf_model in checkpoint by default, but we provide a tool in ``scripts/model_merge.py`` to convert checkpoint format to hf format.
+  - ``save_contents``：保存到检查点的内容。默认情况下，我们在检查点中保存模型、优化器和额外信息。额外信息目前包括 Rng 状态、FSDP 支持的 lr_scheduler，以及即将支持的 Megatron opt_param_scheduler。我们默认不存储 hf_model，但我们在 ``scripts/model_merge.py`` 中提供了一个工具来将检查点格式转换为 hf 格式。
 
-  - ``load_contents``: The contents to load in the checkpoint, you can specify different checkpoint loading contents. By default, it is the same with ``save_checkpoint``.
+  - ``load_contents``：从检查点加载的内容。您可以指定不同的检查点加载内容。默认情况下，与 ``save_checkpoint`` 相同。
 
-**Reference Model**
+**参考模型**
 
-Reference model will be enabled when ``actor.use_kl_loss`` or/and ``algorithm.use_kl_in_reward`` is/are True.
+当 ``actor.use_kl_loss`` 或/and ``algorithm.use_kl_in_reward`` 为 True 时，参考模型将被启用。
 
-- ``actor_rollout_ref.ref``: FSDP config same as actor. **For models
-  larger than 7B, it's recommended to turn on offload for ref by
-  default**
+- ``actor_rollout_ref.ref``：与执行者相同的 FSDP 配置。**对于超过 7B 的模型，默认建议为 ref 开启卸载。**
 
-- ``actor_rollout_ref.ref.log_prob_micro_batch_size``: [Will be deprecate, use log_prob_micro_batch_size_per_gpu]
-  The batch size for one forward pass in the computation of ``ref_log_prob``. The value represent the global num.
+- ``actor_rollout_ref.ref.log_prob_micro_batch_size``：[即将弃用，使用 log_prob_micro_batch_size_per_gpu] 计算 ``ref_log_prob`` 时一个前向传递的批次大小。这个值代表全局数量。
 
-- ``actor_rollout_ref.ref.log_prob_micro_batch_size_per_gpu``: The batch size
-  for one forward pass in the computation of ``ref_log_prob``. The value represent the local num per gpu.
+- ``actor_rollout_ref.ref.log_prob_micro_batch_size_per_gpu``：计算 ``ref_log_prob`` 时一个前向传递的批次大小。这个值代表每 GPU 的本地数量。
 
-**Rollout Model**
+**生成模型**
 
-- ``actor_rollout_ref.rollout.name``: hf/vllm/sglang.
+- ``actor_rollout_ref.rollout.name``：hf/vllm/sglang。
 
-- Rollout (Auto-regressive) parameters. The key should be equal to the
-  property name in vLLM's ``SamplingParams``.
+- （自动回归）生成参数。这些键应等于 vLLM 的 ``SamplingParams`` 中的属性名称。
 
-  - ``temperature``, ``top_k``, ``top_p`` and others: Sampling
-    parameters in ``SamplingParams``.
+  - ``temperature``、 ``top_k``、 ``top_p`` 等：在 ``SamplingParams`` 中的采样参数。
 
-- ``actor_rollout_ref.rollout.dtype``: Rollout model parameters type. This should be align with
-  the actor model parameter type in FSDP/Megatron backend.
+- ``actor_rollout_ref.rollout.dtype``：生成模型参数类型。这应与 FSDP/Megatron 后端的执行者模型参数类型对齐。
 
-- ``actor_rollout_ref.rollout.gpu_memory_utilization``:
+- ``actor_rollout_ref.rollout.gpu_memory_utilization``：
 
-  - For vLLM v0.7.0 and later: The fraction of **total** GPU memory to be used for the vLLM instance.
-  - For SGLang: Corresponding to ``mem_fraction_static``, the fraction of the free GPU memory used for **static** memory like model weights and KV cache. 
+  - 对于 vLLM v0.7.0 及更高版本：**总** GPU 内存使用的占比。
+  - 对于 SGLang：对应 ``mem_fraction_static``，表示用于静态内存（如模型权重和 KV 缓存）的可用 GPU 内存占比。
 
-- ``actor_rollout_ref.rollout.tensor_model_parallel_size``: TP size for rollout. Only effective
-  for vllm.
+- ``actor_rollout_ref.rollout.tensor_model_parallel_size``：生成模型的 TP 大小。仅在 vllm 中有效。
 
-- ``actor_rollout_ref.rollout.log_prob_micro_batch_size``: [Will be deprecate, use log_prob_micro_batch_size_per_gpu]
-  The batch size for one forward pass in the computation of ``log_prob``. The value represent the global num.
+- ``actor_rollout_ref.rollout.log_prob_micro_batch_size``：[即将弃用，使用 log_prob_micro_batch_size_per_gpu] 计算 ``log_prob`` 时一个前向传递的批次大小。这个值代表全局数量。
 
-- ``actor_rollout_ref.rollout.log_prob_micro_batch_size_per_gpu``: Micro batch size per gpu (The batch size for
-  one forward pass) for recalculating ``log_prob``. The value represent the local num per gpu.
+- ``actor_rollout_ref.rollout.log_prob_micro_batch_size_per_gpu``：用于重新计算 ``log_prob`` 的每 GPU 微批次大小（一个前向传递的批次大小）。这个值代表每 GPU 的本地数量。
 
-- ``actor_rollout_ref.rollout.do_sample``: Whether to sample during training rollout. If set to False, the rollout model
-  will perform greedy sampling.
+- ``actor_rollout_ref.rollout.do_sample``：是否在训练生成期间采样。如果设置为 False，则生成模型将执行贪婪采样。
 
-- ``actor_rollout_ref.rollout.val_kwargs```: Sampling parameters used specifically during validation.
+- ``actor_rollout_ref.rollout.val_kwargs``：专门用于验证的采样参数。
 
-  - ``top_k``: Top-k sampling parameter. Default to -1 for vLLM rollout or 0 for HF rollout.
-  - ``top_p``: Top-p sampling parameter. Default is 1.0 (disabled).
-  - ``temperature``: Sampling temperature. Default is 0 (deterministic greedy).
-  - ``n``: Number of responses to generate during validation. Default is 1.
-  - ``do_sample``: Whether to use sampling during validation. Default is False for
-    deterministic outputs. When set to True, the rollout will use the ``actor_rollout_ref.rollout.val_kwargs`` parameters
-    (top_k, top_p, temperature) to control the sampling behavior.
+  - ``top_k``：Top-k 采样参数。默认为 vLLM 生成的 -1 或 HF 生成的 0。
+  - ``top_p``：Top-p 采样参数。默认为 1.0 （禁用）。
+  - ``temperature``：采样温度。默认为 0 （确定性贪婪）。
+  - ``n``：在验证期间为每个提示生成的响应数量。默认为 1。
+  - ``do_sample``：是否在验证期间使用采样。默认为 False（确定性输出）。当设置为 True 时，生成将使用 ``actor_rollout_ref.rollout.val_kwargs`` 参数（top_k、top_p、temperature）来控制采样行为。
 
-- ``actor_rollout_ref.rollout.engine_kwargs.vllm``: extra vllm engine args, please refer vllm official doc for detail
+- ``actor_rollout_ref.rollout.engine_kwargs.vllm``：额外的 vllm 引擎参数，请参考官方文档。
 
-- ``actor_rollout_ref.rollout.engine_kwargs.sglang``: extra sglang engine args, please refer sglang official doc for detail
+- ``actor_rollout_ref.rollout.engine_kwargs.sglang``：额外的 sglang 引擎参数，请参考官方文档。
 
-- ``actor_rollout_ref.rollout.ignore_eos``: Whether to ignore the EOS
-  token and continue generating tokens after the EOS token is generated.
+- ``actor_rollout_ref.rollout.ignore_eos``：是否忽略 EOS 标记并在生成 EOS 标记后继续生成标记。
 
-- ``actor_rollout_ref.rollout.free_cache_engine``: Offload the KVCache
-  after rollout generation stage. Default is True. When set to True,
-  for vllm v0.5.4 and v0.6.3, we need to disable the usage of CUDAGraph
-  (set ``enforce_eager`` to True.)
+- ``actor_rollout_ref.rollout.free_cache_engine``：在生成阶段后卸载 KVCache。默认值为 True。当设置为 True 时，对于 vllm v0.5.4 和 v0.6.3，我们需要在 ``enforce_eager`` 设置为 True 时禁用 CUDAGraph 使用。
 
-- ``actor_rollout_ref.rollout.enforce_eager``: Whether to use CUDAGraph
-  in vLLM generation. Default set to True to disable CUDAGraph.
+- ``actor_rollout_ref.rollout.enforce_eager``：是否在 vLLM 生成中使用 CUDAGraph。默认设置为 True 以禁用 CUDAGraph。
 
-- ``actor_rollout_ref.rollout.load_format``: Which weight loader to use
-  to load the actor model weights to the rollout model.
+- ``actor_rollout_ref.rollout.load_format``：用于将执行者模型权重加载到生成模型的权重加载器类型。
 
-  - ``auto``: Use Megatron weight loader.
-  - ``megatron``: Use Megatron weight loader. Deployed with Megatron
-    backend. The input model ``state_dict()`` is already partitioned
-    along TP dimension and already gathered along PP dimension. This
-    weight loader requires that the Rollout model and Actor model's
-    parameters shape and name should be identical.
-  - ``dtensor``: Default solution when using Huggingface weight loader.
-    Deployed with FSDP backend and the state_dict_type is
-    ``StateDictType.SHARDED_STATE_DICT``. Recommend to use this weight
-    loader
-  - ``hf``: Use Huggingface weight loader. Deployed with FSDP backend
-    and the state_dict_type is ``StateDictType.FULL_STATE_DICT``. This
-    solution doesn't need to rewrite the weight loader for each model
-    implemented in vLLM but it results in larger peak memory usage.
-  - ``dummy_hf``, ``dummy_megatron``, ``dummy_dtensor``: Random
-    initialization.
+  - ``auto``：使用 Megatron 权重加载器。
+  - ``megatron``：使用 Megatron 权重加载器。部署于 Megatron 后端。输入模型 ``state_dict()`` 已在 TP 维度沿分区并已在 PP 维度聚集。这个权重加载器要求生成模型和执行者模型的参数形状和名称相同。
+  - ``dtensor``：使用 Huggingface 权重加载器的默认解决方案。部署于 FSDP 后端，state_dict_type 为 ``StateDictType.SHARDED_STATE_DICT``。推荐使用此权重加载器。
+  - ``hf``：使用 Huggingface 权重加载器。部署于 FSDP 后端，state_dict_type 为 ``StateDictType.FULL_STATE_DICT``。此解决方案不需要为每个 vLLM 中实现的模型重写权重加载器，但会导致更大的峰值内存使用。
+  - ``dummy_hf``、 ``dummy_megatron``、 ``dummy_dtensor``：随机初始化。
 
-.. note:: **NOTED**: In this config field, users only need to select from ``dummy_megatron``, ``dummy_dtensor``, ``dummy_hf`` for rollout initialization and our hybrid engine will select the corresponding weight loader (i.e., ``megatron``, ``dtensor``, ``hf``) during actor/rollout weight synchronization.
+.. note:: **注意事项**：在此配置字段中，用户只需从 ``dummy_megatron``、 ``dummy_dtensor``、 ``dummy_hf`` 中选择生成初始化，我们的混合引擎将在执行者/生成权重同步期间选择相应的权重加载器（即 ``megatron``、 ``dtensor``、 ``hf``）。
 
 
-Megatron Optimizer and Optimizer Parameter Scheduler
-____________________________________________________
+Megatron 优化器和优化器参数调度器
+____________________________________
 
 .. code:: yaml
 
@@ -437,25 +343,24 @@ ____________________________________________________
       use_checkpoint_opt_param_scheduler: False # use checkpoint optimizer parameter scheduler
 
 
-Notice that there are some differences in APIs between Megatron optimizer and FSDP optimizer.
+请注意，Megatron 优化器和 FSDP 优化器在 API 上有一些差异。
 
-- Megatron optimizer scheduler names the period after lr_warmup as lr_decay_steps, so the ``lr_scheduler_type`` actually means the style of lr decay after warmup.
-- Megatron optimizer also support weight decay decay mechanism
-- ``use_checkpoint_opt_param_scheduler`` determines whether to use the checkpoint optimizer parameter scheduler. If set to True, the optimizer parameter scheduler will be saved in the checkpoint and loaded from the checkpoint during resuming training.
+- Megatron 优化器调度器将 lr_warmup 后的时段命名为 lr_decay_steps，因此 ``lr_scheduler_type`` 实际上意味着 warmup 后学习率衰减的风格。
+- Megatron 优化器还支持权重衰减衰减机制。
+- ``use_checkpoint_opt_param_scheduler`` 决定是否使用检查点优化器参数调度器。如果设置为 True，优化器参数调度器将在保存到检查点并在恢复训练期间从检查点加载。
 
-For learning rate decay, original Megatron pretrain default option of ``lr_decay_style`` is ``linear``,
-meaning that the learning rate will be linearly decayed from the initial learning rate to ``min_lr`` within the
-``lr_decay_steps``. However, in verl, to align with FSDP's default behavior, we set the default
-``lr_decay_style`` to ``constant``, meaning that the learning rate will be kept constant after the warmup stage.
+对于学习率衰减，原始的 Megatron pretrain 默认选项 ``lr_decay_style`` 为 ``linear``，
+意味着学习率将在 lr_decay_steps 内从初始学习率线性衰减到 ``min_lr``。但是，在 verl 中，为了与 FSDP 的默认行为对齐，我们将默认的
+``lr_decay_style`` 设置为 ``constant``，意味着学习率将在 warmup 阶段后保持恒定。
 
 
-Critic Model
-~~~~~~~~~~~~
+评论家模型
+~~~~~~~~~~
 
-Most parameters for Critic are similar to Actor Model.
+评论家模型的大部分参数与执行者模型相似。
 
-Reward Model
-~~~~~~~~~~~~
+奖励模型
+~~~~~~~~
 
 .. code:: yaml
 
@@ -473,29 +378,16 @@ Reward Model
      max_length: null
      reward_manager: naive
 
-- ``reward_model.enable``: Whether to enable reward model. If False, we
-  compute the reward only with the user-defined reward functions. In
-  GSM8K and Math examples, we disable reward model. For RLHF alignment
-  example using full_hh_rlhf, we utilize reward model to assess the
-  responses. If False, the following parameters are not effective.
+- ``reward_model.enable``：是否启用奖励模型。如果为 False，我们仅使用用户定义的奖励函数计算奖励。在 GSM8K 和数学示例中，我们禁用奖励模型。对于使用 full_hh_rlhf 的 RLHF 对齐示例，我们利用奖励模型来评估响应。如果为 False，以下参数无效。
 - ``reward_model.model``
 
-  - ``input_tokenizer``: Input tokenizer. If the reward model's chat
-    template is inconsistent with the policy, we need to first decode to
-    plaintext, then apply the rm's chat_template. Then score with RM. If
-    chat_templates are consistent, it can be set to null.
-  - ``path``: RM's HDFS path or local path. Note that RM only supports
-    AutoModelForSequenceClassification. Other model types need to define
-    their own RewardModelWorker and pass it from the code.
-  - ``trust_remote_code``: Whether to enable loading a remote code model,
-    default to False.
-- ``reward_model.reward_manager``:  Reward Manager. This defines the mechanism
-  of computing rule-based reward and handling different reward sources. Default
-  is ``naive``. If all verification functions are multiprocessing-safe, the reward
-  manager can be set to ``prime`` for parallel verification.
+  - ``input_tokenizer``：输入分词器。如果奖励模型的聊天模板与策略不同，我们需要首先解码为纯文本，然后应用 rm 的聊天模板。然后用 RM 评分。如果聊天模板一致，可以设置为 null。
+  - ``path``：RM 的 HDFS 路径或本地路径。请注意，RM 仅支持 AutoModelForSequenceClassification。其他模型类型需要定义自己的 RewardModelWorker，并通过代码传递。
+  - ``trust_remote_code``：是否启用加载远程代码模型。默认值为 False。
+- ``reward_model.reward_manager``：奖励管理器。这定义了计算基于规则的奖励和处理不同奖励源的机制。默认值为 ``naive``。如果所有验证函数都是多进程安全的，则奖励管理器可以设置为 ``prime`` 以进行并行验证。
 
-Customized Reward Function
-~~~~~~~~~~~~~~~~~~~~~~~~~~
+自定义奖励函数
+~~~~~~~~~~~~~
 
 .. code:: yaml
   
@@ -503,11 +395,11 @@ Customized Reward Function
      path: null
      name: compute_score
 
-- ``custom_reward_function.path``: The path to the file containing your customized reward function. If not specified, pre-implemented reward functions will be used.
-- ``custom_reward_function.name`` (Optional) : The name of the reward function within the specified file. Default is 'compute_score'.
+- ``custom_reward_function.path``：包含自定义奖励函数的文件的路径。如果未指定，将使用预实现的奖励函数。
+- ``custom_reward_function.name`` （可选）：指定文件中的奖励函数名称。默认值为 'compute_score'。
 
-Algorithm
-~~~~~~~~~
+算法
+~~~~
 
 .. code:: yaml
 
@@ -531,33 +423,30 @@ Algorithm
        rollout_rs_threshold_lower: null  # RS lower threshold
        rollout_token_veto_threshold: null  # Per-token veto (null to disable)
 
-- ``gamma``: discount factor
-- ``lam``: Trade-off between bias and variance in the GAE estimator
-- ``adv_estimator``: Support ``gae``, ``grpo``, ``reinforce_plus_plus``, ``reinforce_plus_plus_baseline``, ``rloo``, ``rloo_vectorized``, ``grpo_vectorized``
-- ``use_kl_in_reward``: Whether to enable in-reward kl penalty. Default is False.
-- ``kl_penalty``: Support ``kl``, ``abs``, ``mse``, ``low_var_kl`` and ``full``. How to
-  calculate the kl divergence between actor and reference policy. For
-  specific options, refer to `kl_penalty()` in `core_algos.py <https://github.com/volcengine/verl/blob/main/verl/trainer/ppo/core_algos.py>`_ .
-- ``kl_ctrl``: Config for in-reward kl_penalty controller
+- ``gamma``：折扣因子。
+- ``lam``：在 GAE 估计器中偏差与方差之间的权衡。
+- ``adv_estimator``：支持 ``gae``、 ``grpo``、 ``reinforce_plus_plus``、 ``reinforce_plus_plus_baseline``、 ``rloo``、 ``rloo_vectorized``、 ``grpo_vectorized``。
+- ``use_kl_in_reward``：是否启用奖励内 KL 惩罚。默认值为 False。
+- ``kl_penalty``：支持 ``kl``、 ``abs``、 ``mse``、 ``low_var_kl`` 和 ``full``。如何计算执行者和参考策略之间的 KL 散度。具体选项请参考 `core_algos.py <https://github.com/volcengine/verl/blob/main/verl/trainer/ppo/core_algos.py>`_ 中的 `kl_penalty()` 。
+- ``kl_ctrl``：奖励内 kl_penalty 控制器的配置。
 
-  - ``kl_coef``: The (initial) coefficient of in-reward kl_penalty. Default is 0.001.
-  - ``type``: 'fixed' for FixedKLController and 'adaptive' for AdaptiveKLController.
-  - ``horizon`` and ``target_kl``: See source code of AdaptiveKLController for details.
+  - ``kl_coef``：奖励内 kl_penalty 的（初始）系数。默认值为 0.001。
+  - ``type``：'fixed' 用于 FixedKLController 和 'adaptive' 用于 AdaptiveKLController。
+  - ``horizon`` 和 ``target_kl``：请参阅 AdaptiveKLController 的源代码以了解详细信息。
 
-- ``rollout_correction``: Rollout Correction configuration (nested dict). Set to ``null`` to disable.
-  When enabled, contains:
+- ``rollout_correction``：生成纠错配置（嵌套字典）。设置为 ``null`` 以禁用。当启用时，包含：
 
-  - ``rollout_is``: IS weights aggregation level: ``token``, ``sequence``, or ``null`` to disable IS weights.
-  - ``rollout_is_threshold``: Upper threshold for IS weights (e.g., 2.0).
-  - ``rollout_rs``: Rejection sampling mode: ``token``, ``sequence``, ``geometric``, or ``null`` to disable RS.
-  - ``rollout_rs_threshold``: RS upper threshold.
-  - ``rollout_rs_threshold_lower``: RS lower threshold (null = auto-reciprocal).
-  - ``rollout_token_veto_threshold``: Per-token veto threshold for catastrophic outliers (null = disabled).
+  - ``rollout_is``：IS 权重聚合级别：``token``、 ``sequence`` 或 ``null`` 以禁用 IS 权重。
+  - ``rollout_is_threshold``：IS 重量的上限阈值（例如 2.0）。
+  - ``rollout_rs``：拒绝采样模式：``token``、 ``sequence``、 ``geometric`` 或 ``null`` 以禁用 RS。
+  - ``rollout_rs_threshold``：RS 上限阈值。
+  - ``rollout_rs_threshold_lower``：RS 下限阈值（null = 自动倒数）。
+  - ``rollout_token_veto_threshold``：灾难性异常值的每个标记否决阈值（null = 禁用）。
 
-  Note: Rollout Correction requires setting ``actor_rollout_ref.rollout.calculate_log_probs=True``.
+  注意：生成纠错需要设置 ``actor_rollout_ref.rollout.calculate_log_probs=True``。
 
-Trainer
-~~~~~~~
+训练器
+~~~~~~
 
 .. code:: yaml
 
@@ -581,35 +470,25 @@ Trainer
      del_local_ckpt_after_load: False
      ray_wait_register_center_timeout: 300
 
-- ``trainer.total_epochs``: Number of epochs in training.
-- ``trainer.project_name``: For wandb, swanlab, mlflow
-- ``trainer.experiment_name``: For wandb, swanlab, mlflow
-- ``trainer.logger``: Support console and wandb, swanlab, mlflow, tensorboard, trackio
-- ``trainer.log_val_generations``: The number of logged generation during validation (default ``0``)
-- ``trainer.nnodes``: Number of nodes used in the training.
-- ``trainer.n_gpus_per_node``: Number of GPUs per node.
-- ``trainer.save_freq``: The frequency (by iteration) to save checkpoint
-  of the actor and critic model.
-- ``trainer.val_before_train``: Whether to run validation before training.
-- ``trainer.test_freq``: The validation frequency (by iteration).
-- ``trainer.critic_warmup``: The number of iteration to train the critic
-  model before actual policy learning.
-- ``trainer.resume_mode``: The mode of resuming training. Support
-  ``disable``, ``auto`` and ``resume_path``. If set to ``auto`` as default, the
-  program will automatically resume from the latest checkpoint in the
-  ``default_local_dir``. If set to ``resume_path``, the program will resume
-  from the path specified in ``resume_from_path``.
-- ``trainer.resume_from_path``: The path to resume training from. Only
-  effective when ``resume_mode`` is set to ``resume_path``.
-- ``trainer.remove_previous_ckpt_in_save``: Whether to remove previous
-  checkpoints in the save directory. Default is False.
-- ``trainer.del_local_ckpt_after_load``: Whether to delete local
-  checkpoints after loading them. Default is False.
-- ``trainer.ray_wait_register_center_timeout``: The timeout for waiting
-  for the ray register center to be ready. Default is 300 seconds.
+- ``trainer.total_epochs``：训练的总轮次。
+- ``trainer.project_name``：用于 wandb、 swanlab、 mlflow。
+- ``trainer.experiment_name``：用于 wandb、 swanlab、 mlflow。
+- ``trainer.logger``：支持 console 和 wandb、 swanlab、 mlflow、 tensorboard、 trackio。
+- ``trainer.log_val_generations``：验证期间记录的生成数量（默认 ``0``）。
+- ``trainer.nnodes``：使用的节点数量。
+- ``trainer.n_gpus_per_node``：每个节点的 GPU 数量。
+- ``trainer.save_freq``：（按迭代）保存执行者和评论家模型检查点的频率。
+- ``trainer.val_before_train``：是否在训练前运行验证。
+- ``trainer.test_freq``：（按迭代）验证频率。
+- ``trainer.critic_warmup``：在实际策略学习前训练评论家模型的迭代次数。
+- ``trainer.resume_mode``：恢复训练的模式。支持 ``disable``、 ``auto`` 和 ``resume_path``。如果设置为 ``auto`` 作为默认，程序将自动从 ``default_local_dir`` 中的最新检查点恢复。如果设置为 ``resume_path``，程序将从 ``resume_from_path`` 中指定的路径恢复。
+- ``trainer.resume_from_path``：从其恢复训练的路径。仅在 ``resume_mode`` 设置为 ``resume_path`` 时有效。
+- ``trainer.remove_previous_ckpt_in_save``：是否在保存目录中移除之前的检查点。默认值为 False。
+- ``trainer.del_local_ckpt_after_load``：是否在加载后删除本地检查点。默认值为 False。
+- ``trainer.ray_wait_register_center_timeout``：等待 ray 注册中心就绪的超时时间。默认值为 300 秒。
 
 
-This figure illustrates how the configurations affect the training.
+此图说明了配置如何影响训练。
 
 https://excalidraw.com/#json=pfhkRmiLm1jnnRli9VFhb,Ut4E8peALlgAUpr7E5pPCA
 
@@ -619,7 +498,7 @@ https://excalidraw.com/#json=pfhkRmiLm1jnnRli9VFhb,Ut4E8peALlgAUpr7E5pPCA
 evaluation.yaml
 ---------------
 
-Data
+数据
 ~~~~
 
 .. code:: yaml
@@ -631,14 +510,14 @@ Data
      data_source_key: data_source
      reward_model_key: reward_model
 
-- ``data.path``: Path to the dataset file (Parquet format).
-- ``data.prompt_key``: The field in the dataset where the prompt is located. Default is 'prompt'.
-- ``data.response_key``: The key holds the generated responses. This should be a list of strings representing the responses. Default is 'responses'.
-- ``data.data_source_key``: This is used to separate metric calculations for different data sources, ensuring that metrics are calculated independently for each source.
-- ``data.reward_model_key``: The key holds the reference answers. These reference answers typically serve as the ground truth or test cases for the task.
+- ``data.path``：数据集文件的路径（Parquet 格式）。
+- ``data.prompt_key``：数据集中包含提示的字段。默认值为 'prompt'。
+- ``data.response_key``：包含生成响应的键。这应该是一个字符串列表，表示响应。默认值为 'responses'。
+- ``data.data_source_key``：用于根据不同数据源分离指标计算，确保每个源的指标独立计算。
+- ``data.reward_model_key``：包含参考答案的键。这些参考答案通常作为任务的 ground truth 或测试用例。
 
-Customized Reward Function
-~~~~~~~~~~~~~~~~~~~~~~~~~~
+自定义奖励函数
+~~~~~~~~~~~~~
 
 .. code:: yaml
   
@@ -646,14 +525,14 @@ Customized Reward Function
      path: null
      name: compute_score
 
-- ``custom_reward_function.path``: The path to the file containing your customized reward function. If not specified, pre-implemented reward functions will be used.
-- ``custom_reward_function.name`` (Optional) : The name of the reward function within the specified file. Default is 'compute_score'.
+- ``custom_reward_function.path``：包含自定义奖励函数的文件的路径。如果未指定，将使用预实现的奖励函数。
+- ``custom_reward_function.name`` （可选）：指定文件中的奖励函数名称。默认值为 'compute_score'。
 
-sft_trainer.yaml for SFT FSDP Backend
---------------------------------------
+sft_trainer.yaml 用于 SFT FSDP 后端
+-------------------------------------
 
 
-Optim
+优化器
 ~~~~~~~
 
 .. code:: yaml
@@ -668,23 +547,23 @@ Optim
      lr_scheduler: cosine
      override_optimizer_config: null
 
-- ``optimizer``: Optimizer class name (e.g., ``"AdamW"``, ``"AdamW8bit"``, ``"_AdamW"``). The class name as it appears in the module.
-- ``optimizer_impl``: Module path to import optimizer from (e.g., ``"torch.optim"``, ``"torchao.optim"``, ``"bitsandbytes.optim"``).
-- ``optim.lr``: Learning rate for the optimizer.
-- ``optim.weight_decay``: Weight decay for the optimizer.
-- ``optim.lr_warmup_steps_ratio``: Ratio of warmup steps to total training steps.
-- ``optim.clip_grad``: Gradient clipping value.
-- ``optim.lr_scheduler``: Learning rate scheduler type. Options:
+- ``optimizer``：优化器类名（例如 ``"AdamW"``、 ``"AdamW8bit"``、 ``"_AdamW"``）。模块中的类名。
+- ``optimizer_impl``：从中导入优化器的模块路径（例如 ``"torch.optim"``、 ``"torchao.optim"``、 ``"bitsandbytes.optim"``）。
+- ``optim.lr``：优化器的学习率。
+- ``optim.weight_decay``：优化器的权重衰减。
+- ``optim.lr_warmup_steps_ratio``：warmup 步骤占总训练步骤的比例。
+- ``optim.clip_grad``：梯度裁剪值。
+- ``optim.lr_scheduler``：学习率调度器类型。选项：
 
-  - ``cosine``: Cosine learning rate scheduler with warmup (default).
-  - ``wsd``: Warmup-Stable-Decay scheduler that provides a stable learning rate phase between warmup and decay phases.
+  - ``cosine``：带 warmup 的余弦学习率调度器（默认）。
+  - ``wsd``：在 warmup 和 decay 阶段之间提供稳定学习率阶段的 Warmup-Stable-Decay 调度器。
 
-- ``override_optimizer_config``: Dictionary of additional optimizer-specific keyword arguments. For example, to use ``torchao.optim``'s ``_AdamW`` with BF16 stochastic rounding: ``{"bf16_stochastic_round": true}``
+- ``override_optimizer_config``：额外的优化器特定关键字参数字典。例如，要使用 ``torchao.optim`` 的 ``_AdamW`` 和 BF16 随机舍入： ``{"bf16_stochastic_round": true}``
 
-Model
+模型
 ~~~~~~~~~~~~
 
-Most parameters for Model are similar to Reward Model.
+模型的大部分参数与奖励模型相似。
 
 .. code:: yaml
 
@@ -704,22 +583,16 @@ Most parameters for Model are similar to Reward Model.
      target_modules: all-linear
      use_liger: False
 
-- ``partial_pretrain``: HDFS path or local path for the pretrained model.
+- ``partial_pretrain``：预训练模型的 HDFS 路径或本地路径。
 - ``fsdp_config``
 
-  - ``model_dtype``: Model parameters type, default to ``fp32``.
-    Support: ``bf16``, ``fp16``, ``fp32``.
-  - ``cpu_offload``: Whether to enable CPU offloading for FSDP. If True,
-    the offload_params will be used as argument.
-  - ``offload_params``: Whether to offload parameters to CPU
-    when not involved in computation. If True, then this offloads gradients
-    to CPU as well, meaning that the optimizer step runs on CPU.
+  - ``model_dtype``：模型参数类型，默认值为 ``fp32``。
+    支持：``bf16``、 ``fp16``、 ``fp32``。
+  - ``cpu_offload``：是否为 FSDP 启用 CPU 卸载。如果为 True，则使用 offload_params 作为参数。
+  - ``offload_params``：是否在计算未涉及时将参数卸载到 CPU。如果为 True，则梯度也将卸载到 CPU，这意味着优化器步骤在 CPU 上运行。
 
-- ``lora_rank``: The rank of the LoRA model, default to 0. If ``lora_rank``>0,
-  we will train LoRA modules instead of tuning the full model.
-- ``lora_alpha``: The alpha parameter for LoRA scaling, default to 16.
-- ``target_modules``: The names of the modules to apply the adapter to,
-  default to ``all-linear``. See `peft docs <https://huggingface.co/docs/peft/v0.15.0/en/package_reference/lora#peft.LoraConfig.target_modules>`_ for detail.
+- ``lora_rank``：LoRA 模型的 rank，默认值为 0。如果 ``lora_rank``>0，我们将训练 LoRA 模块而不是调整完整模型。
+- ``lora_alpha``：LoRA 缩放的 alpha 参数，默认值为 16。
+- ``target_modules``：应用适配器的模块名称，默认值为 ``all-linear``。请参阅 `peft 文档 <https://huggingface.co/docs/peft/v0.15.0/en/package_reference/lora#peft.LoraConfig.target_modules>`_ 以了解详情。
 
-- ``use_liger``: Whether to enable Liger kernel, default to False. If True,
-  we apply Liger kernel to the model (depends on `liger-kernel`).
+- ``use_liger``：是否启用 Liger 内核，默认值为 False。如果为 True，我们将 Liger 内核应用到模型中（取决于 liger-kernel）。

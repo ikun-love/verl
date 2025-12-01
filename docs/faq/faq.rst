@@ -1,90 +1,88 @@
 Frequently Asked Questions
 ====================================
 
-Last updated: 09/24/2025.
+最后更新：09/24/2025。
 
-Ray related
+Ray 相关
 ------------
 
-How to add breakpoint for debugging with distributed Ray?
+如何为分布式 Ray 添加断点以进行调试？
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Please checkout the official debugging guide from Ray: https://docs.ray.io/en/latest/ray-observability/ray-distributed-debugger.html
+请查阅 Ray 的官方调试指南： https://docs.ray.io/en/latest/ray-observability/ray-distributed-debugger.html
 
 
 "Unable to register worker with raylet"
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The cause of this issue is due to some system setting, e.g., SLURM added some constraints on how the CPUs are shared on a node. 
-While `ray.init()` tries to launch as many worker processes as the number of CPU cores of the machine,
-some constraints of SLURM restricts the `core-workers` seeing the `raylet` process, leading to the problem.
+此问题的原因是由于某些系统设置，例如 SLURM 对节点上 CPU 共享方式添加了一些约束。
+虽然 `ray.init()` 尝试启动与机器 CPU 核心数量相同的 Worker 进程，
+但 SLURM 的一些约束限制了 `core-workers` 看到 `raylet` 进程，从而导致问题。
 
-To fix this issue, you can set the config term ``ray_init.num_cpus`` to a number allowed by your system.
+要修复此问题，您可以将配置项 ``ray_init.num_cpus`` 设置为您系统允许的数值（例如，适当减小 CPU 数量）。
 
-Distributed training
+分布式训练
 ------------------------
 
-How to run multi-node post-training with Ray?
+如何使用 Ray 运行多节点后训练？
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-You can start a ray cluster and submit a ray job, following the official guide from Ray: https://docs.ray.io/en/latest/ray-core/starting-ray.html
+您可以启动一个 Ray 集群并提交 Ray 作业，按照 Ray 的官方指南操作： https://docs.ray.io/en/latest/ray-core/starting-ray.html
 
-Then in the configuration, set the ``trainer.nnode`` config to the number of machines for your job.
+然后，在配置中，将 ``trainer.nnode`` 配置设置为作业所需的机器数量。
 
-How to use verl on a Slurm-managed cluster?
+如何在 Slurm 管理的集群上使用 verl？
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Ray provides users with `this <https://docs.ray.io/en/latest/cluster/vms/user-guides/community/slurm.html>`_ official
-tutorial to start a Ray cluster on top of Slurm. We have verified the :doc:`GSM8K example<../examples/gsm8k_example>`
-on a Slurm cluster under a multi-node setting with the following steps.
+Ray 为用户提供了 `这个 <https://docs.ray.io/en/latest/cluster/vms/user-guides/community/slurm.html>`_ 官方教程，
+来在 Slurm 上启动 Ray 集群。我们已经在多节点设置下的 Slurm 集群上验证了 :doc:`GSM8K 示例<../examples/gsm8k_example>`，
+操作步骤如下。
 
-1. [Optional] If your cluster support `Apptainer or Singularity <https://apptainer.org/docs/user/main/>`_ and you wish
-to use it, convert verl's Docker image to an Apptainer image. Alternatively, set up the environment with the package
-manager available on your cluster or use other container runtimes (e.g. through `Slurm's OCI support <https://slurm.schedmd.com/containers.html>`_) available to you.
+1. [可选] 如果您的集群支持 `Apptainer 或 Singularity <https://apptainer.org/docs/user/main/>`_ 并且您希望使用它，
+可以将 verl 的 Docker 镜像转换为 Apptainer 镜像。或者，使用集群上可用的包管理器设置环境，或使用其他容器运行时（例如通过 `Slurm 的 OCI 支持 <https://slurm.schedmd.com/containers.html>`_）。
 
 .. code:: bash
 
     apptainer pull /your/dest/dir/vemlp-th2.4.0-cu124-vllm0.6.3-ray2.10-te1.7-v0.0.3.sif docker://verlai/verl:vemlp-th2.4.0-cu124-vllm0.6.3-ray2.10-te1.7-v0.0.3
 
-2. Follow :doc:`GSM8K example<../examples/gsm8k_example>` to prepare the dataset and model checkpoints.
+2. 按照 :doc:`GSM8K 示例<../examples/gsm8k_example>` 准备数据集和模型检查点。
 
-3. Modify `examples/slurm/ray_on_slurm.slurm <https://github.com/volcengine/verl/blob/main/examples/slurm/ray_on_slurm.slurm>`_ with your cluster's own information.
+3. 使用您集群的自身信息修改 `examples/slurm/ray_on_slurm.slurm <https://github.com/volcengine/verl/blob/main/examples/slurm/ray_on_slurm.slurm>`_ 文件。
 
-4. Submit the job script to the Slurm cluster with `sbatch`.
+4. 使用 `sbatch` 向 Slurm 集群提交作业脚本。
 
-Please note that Slurm cluster setup may vary. If you encounter any issues, please refer to Ray's
-`Slurm user guide <https://docs.ray.io/en/latest/cluster/vms/user-guides/community/slurm.html>`_ for common caveats.
+请注意，Slurm 集群设置可能因环境而异。如果您遇到问题，请参考 Ray 的 `Slurm 用户指南 <https://docs.ray.io/en/latest/cluster/vms/user-guides/community/slurm.html>`_ 中常见的注意事项。
 
-If you changed Slurm resource specifications, please make sure to update the environment variables in the job script if necessary.
+如果您更改了 Slurm 资源规格，请确保必要时更新作业脚本中的环境变量。
 
 
-Install related
+安装相关
 ------------------------
 
 NotImplementedError: TensorDict does not support membership checks with the `in` keyword. 
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Detail error information: 
+详细错误信息：
 
 .. code:: bash
 
     NotImplementedError: TensorDict does not support membership checks with the `in` keyword. If you want to check if a particular key is in your TensorDict, please use `key in tensordict.keys()` instead.
 
-Cause of the problem: There is no suitable version of tensordict package for the linux-arm64 platform. The confirmation method is as follows:
+问题原因：Linux-arm64 平台没有适合版本的 tensordict 包（TensorDict 库）。确认方法如下：
 
 .. code:: bash
 
     pip install tensordict==0.6.2
 
-Output example:
+输出示例：
 
 .. code:: bash
 
     ERROR: Could not find a version that satisfies the requirement tensordict==0.6.2 (from versions: 0.0.1a0, 0.0.1b0, 0.0.1rc0, 0.0.2a0, 0.0.2b0, 0.0.3, 0.1.0, 0.1.1, 0.1.2, 0.8.0, 0.8.1, 0.8.2, 0.8.3)
     ERROR: No matching distribution found for tensordict==0.6.2
 
-Solution 1st:
-  Install tensordict from source code:
+解决方法 1：
+  从源码安装 tensordict：
 
 .. code:: bash
 
@@ -95,26 +93,27 @@ Solution 1st:
     python setup.py develop
     pip install -v -e .
 
-Solution 2nd:
-  Temperally modify the error takeplace codes: tensordict_var -> tensordict_var.keys()
+解决方法 2：
+  临时修改出错代码：tensordict_var -> tensordict_var.keys()
 
 
-Illegal memory access
+非法内存访问
 ---------------------------------
 
-If you encounter the error message like ``CUDA error: an illegal memory access was encountered`` during rollout, please check the vLLM documentation for troubleshooting steps specific to your vLLM version.
+如果您在 rollout（推理展开）过程中遇到类似 ``CUDA error: an illegal memory access was encountered`` 的错误消息，
+请查阅 vLLM 文档针对您使用的 vLLM 版本的具体故障排除步骤。
 
-Checkpoints
+检查点
 ------------------------
 
-If you want to convert the model checkpoint into huggingface safetensor format, please refer to ``verl/model_merger``.
+如果您想将模型检查点转换为 Hugging Face SafeTensor 格式，请参考 ``verl/model_merger``。
 
 
-Triton ``compile_module_from_src`` error
+Triton ``compile_module_from_src`` 错误
 ------------------------------------------------
 
-If you encounter triton compilation error similar to the stacktrace below, please set the ``use_torch_compile`` flag according to
-https://verl.readthedocs.io/en/latest/examples/config.html to disable just-in-time compilation for fused kernels.
+如果您遇到类似下面堆栈跟踪的 Triton 编译错误，请根据 https://verl.readthedocs.io/en/latest/examples/config.html 设置 ``use_torch_compile`` 标志，
+以禁用融合内核的即时编译（JIT）。
 
 .. code:: bash
 
@@ -141,69 +140,69 @@ https://verl.readthedocs.io/en/latest/examples/config.html to disable just-in-ti
   File "/data/lbh/conda_envs/verl/lib/python3.10/subprocess.py", line 369, in check_call
     raise CalledProcessError(retcode, cmd)
 
-What is the meaning of train batch size, mini batch size, and micro batch size?
+训练批大小、迷你批大小和微批大小的含义是什么？
 ------------------------------------------------------------------------------------------
 
-This figure illustrates the relationship between different batch size configurations.
+下图展示了不同批大小配置之间的关系。
 
 https://excalidraw.com/#json=pfhkRmiLm1jnnRli9VFhb,Ut4E8peALlgAUpr7E5pPCA
 
 .. image:: https://github.com/user-attachments/assets/16aebad1-0da6-4eb3-806d-54a74e712c2d
 
-How to generate ray timeline to analyse performance of a training job?
+如何生成 Ray 时间线来分析训练作业的性能？
 ------------------------------------------------------------------------------------------
 
-To generate the ray timeline file, you can set the config term ``ray_init.timeline_json_file`` to a json file path.
-For example:
+要生成 Ray 时间线文件，您可以将配置项 ``ray_init.timeline_json_file`` 设置为一个 JSON 文件路径。
+例如：
 
 .. code:: bash
 
     ray_init.timeline_json_file=/tmp/ray_timeline.json
   
-The file will be generated in the specified path at the end of a training job.
-You can use tools like chrome://tracing or the Perfetto UI and view the ray timeline file.
+该文件将在训练作业结束时生成于指定路径。
+您可以使用 Chrome://tracing 或 Perfetto UI 等工具查看 Ray 时间线文件。
 
-This figure shows the ray timeline file generated by from a training job on 1 node with 4 GPUs
+下图显示了一个在 1 个节点 4 张 GPU 上运行的训练作业生成的 Ray 时间线文件。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray_timeline.png?raw=true
 
-How to set proxy only for wandb?
+如何仅为 wandb 设置代理？
 ------------------------------------------------------------------------------------------
 
-If you need a proxy to access wandb, you can add below config in your training job script.
-Comparing to using global https_proxy env variable, this approach won't mess up other http requests, such as ChatCompletionScheduler.
+如果您需要代理来访问 wandb，您可以在训练作业脚本中添加以下配置。
+与使用全局 https_proxy 环境变量相比，此方法不会干扰其他 HTTP 请求，例如 ChatCompletionScheduler。
 
 .. code:: bash
 
   +trainer.wandb_proxy=http://<your proxy and port>
 
-Missmatch between inference and training sequence (high actor/grad_norm)
+推理与训练序列不匹配（高 actor/grad_norm）
 ------------------------------------------------------------------------------------------
 
-If you encounter the issue of actor/grad_norm metric continuously increasing during training, it might be caused by a significant precision mismatching between the inference engine and training. You can use the following parameter to confirm this:
+如果您在训练过程中遇到 actor/grad_norm 指标持续增加的问题，这可能是推理引擎和训练之间存在显著精度不匹配导致的。您可以使用以下参数来确认这一点：
 
 .. code:: bash
 
     actor_rollout_ref.rollout.calculate_log_probs=True
 
-This parameter will add metrics like training/rollout_probs_diff_mean , which can be used to verify if there is a precision difference between inference and training.
+此参数将添加如 training/rollout_probs_diff_mean 之类的指标，可用于验证推理和训练之间是否存在精度差异。
 
-Under normal circumstances, the value of training/rollout_probs_diff_mean should be below 0.005. If you observe this value to be higher than 0.01, it indicates a precision issue from the inference engine.
-The precision issue is known to occur under the following conditions:
+在正常情况下，training/rollout_probs_diff_mean 的值应低于 0.005。如果您观察到此值高于 0.01，则表示推理引擎存在精度问题。
+精度问题已知在以下条件下发生：
 
-1. Using non-Hopper architecture GPUs, such as A100, L20, B200, etc.
+1. 使用非 Hopper 架构 GPU，例如 A100、L20、B200 等。
 
-2. Using vLLM `with issue 22103 <https://github.com/vllm-project/vllm/issues/22103>`_ as the inference engine.
+2. 使用存在 `问题 22103 <https://github.com/vllm-project/vllm/issues/22103>`_ 的 vLLM 作为推理引擎。
 
-3. The input and output texts are long, for example, in multi-turn scenarios using reasioning models like Qwen3 for RL training.
+3. 输入和输出文本较长，例如在多轮对话中使用推理模型（如 Qwen3）进行 RL 训练的场景。
 
-If all three conditions above are met and you observe that rollout_probs_diff_mean is too high, it is recommended to add the following parameter to resolve the precision issue:
+如果上述三个条件都满足，并且您观察到 rollout_probs_diff_mean 值过高，建议添加以下参数来解决精度问题：
 
 .. code:: bash
 
     +actor_rollout_ref.rollout.engine_kwargs.vllm.disable_cascade_attn=True
 
-The root cause of this issue is a bug in the flash attention used by vLLM. Although it has been fixed, the fix has not yet been released in the latest version of vLLM (v0.10.2).
-For a more detailed explanation of this issue, please refer to `Fix LSE output error in FA2 kv-split <https://github.com/vllm-project/flash-attention/pull/87>`_.
+此问题的根本原因是 vLLM 使用的 Flash Attention 中的一个 bug。虽然它已得到修复，但修复尚未在最新版本的 vLLM (v0.10.2) 中发布。
+有关此问题的更详细解释，请参考 `Fix LSE output error in FA2 kv-split <https://github.com/vllm-project/flash-attention/pull/87>`_。
 
-Until vLLM releases a new version with this fix, it is recommended to use the configuration above to disable cascade attention as a workaround.
+在 vLLM 发布包含此修复的新版本之前，建议使用上述配置禁用 cascaded attention（级联注意力）作为临时解决方案。

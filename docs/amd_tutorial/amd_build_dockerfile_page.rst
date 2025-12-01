@@ -1,14 +1,14 @@
 Getting started with AMD (ROCM Kernel)
 =====================================================
 
-Last updated: 07/06/2025.
+最后更新：07/06/2025。
 
-Author: `Yusheng Su <https://yushengsu-thu.github.io/>`_
+作者：`Yusheng Su <https://yushengsu-thu.github.io/>`_
 
-Setup
+设置
 -----
 
-If you run on AMD GPUs (MI300) with ROCM platform, you cannot use the previous quickstart to run verl. You should follow the following steps to build a docker and set ``RAY_EXPERIMENTAL_NOSET_ROCR_VISIBLE_DEVICES`` or ``RAY_EXPERIMENTAL_NOSET_HIP_VISIBLE_DEVICES`` when starting ray in verl's RLHF training.
+如果您在使用 AMD GPUs (如 MI300) 配合 ROCM 平台的情况下运行，无法使用之前的快速入门指南来运行 verl。您需要按照以下步骤构建一个 Docker 镜像，并在 verl 的 RLHF（Reinforcement Learning from Human Feedback，人机反馈强化学习）训练中启动 Ray 时设置环境变量 ``RAY_EXPERIMENTAL_NOSET_ROCR_VISIBLE_DEVICES`` 或 ``RAY_EXPERIMENTAL_NOSET_HIP_VISIBLE_DEVICES``。
 
 
 docker/Dockerfile.rocm
@@ -305,18 +305,18 @@ docker/Dockerfile.rocm
     CMD ["/usr/bin/bash"]
 
 
-Build the image:
+构建镜像：
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: bash
 
     docker docker/build -t verl-rocm .
 
-Run the container
+运行容器
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Note: You can pull the docker from this DockerHub: [RLSys Foundation](https://hub.docker.com/u/yushengsuthu)
-Pull the image:
+备注：您可以从这个 DockerHub 拉取 docker 镜像：[RLSys Foundation](https://hub.docker.com/u/yushengsuthu)
+拉取镜像：
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: bash
@@ -325,11 +325,11 @@ Pull the image:
 
     docker tag rlsys/verl:verl-0.4.1_ubuntu-22.04_rocm6.3.4-numa-patch_vllm0.8.5_sglang0.4.6.post4 verl-rocm:latest
 
-Run the container
+运行容器
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 
-Optional: Running without root and with user permissions
+可选：以非 root 用户权限运行
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. code-block:: bash
@@ -349,16 +349,15 @@ Optional: Running without root and with user permissions
       verl-rocm \
       /bin/bash
 
-(Optional): If you do not want to root mode and require assign yourself as the user
-Please add ``-e HOST_UID=$(id -u)`` and ``-e HOST_GID=$(id -g)`` into the above docker launch script. 
+（可选）：如果您不想使用 root 模式并需要将自己指定为用户，请在上述 docker 启动脚本中添加 ``-e HOST_UID=$(id -u)`` 和 ``-e HOST_GID=$(id -g)``。
 
-Example
+示例
 -------
 
-Due to to special setting in AMD (ROCM) torch, 
-1. If your ``ray>=2.45.0`` (default), you need to set ``RAY_EXPERIMENTAL_NOSET_HIP_VISIBLE_DEVICES`` when starting ray in verl's RLHF training and add this [patch](https://github.com/ray-project/ray/pull/53531/files).
-2. If your ``ray<2.45.0``, you need to set ``RAY_EXPERIMENTAL_NOSET_ROCR_VISIBLE_DEVICES`` when starting ray in verl's RLHF training.
-Inference ``$ENGINE`` can be ``vllm`` or ``sglang``. We choose ``vllm`` as default in the following examples.
+由于 AMD (ROCM) 的特殊 torch 设置，
+1. 如果您的 ``ray>=2.45.0``（默认版本），需要在 verl 的 RLHF 训练中启动 ray 时设置 ``RAY_EXPERIMENTAL_NOSET_HIP_VISIBLE_DEVICES``，并添加这个补丁 [patch](https://github.com/ray-project/ray/pull/53531/files)。
+2. 如果您的 ``ray<2.45.0``，需要在 verl 的 RLHF 训练中启动 ray 时设置 ``RAY_EXPERIMENTAL_NOSET_ROCR_VISIBLE_DEVICES``。
+推理引擎 ``$ENGINE`` 可以是 ``vllm`` 或 ``sglang``。在以下示例中，我们默认选择 ``vllm``。
 
 
 
@@ -479,24 +478,24 @@ GRPO
 
 
 
-Multi-node training: slurm with Docker/Podman container
+多节点训练：使用 Docker/Podman 容器的 slurm
 ---------------------------------------------------------------------------------------
 
-If you want to run multi-node training with slurm, you can use the following script. 
+如果您想使用 slurm 运行多节点训练，可以使用以下脚本。
 
 .. note::
-    1. You need to use ``podman`` or ``docker`` in the following script. We will release the apptainer script later.
-    2. If you want to use ``podman``, you just replace ``docker`` with ``podman`` in the following script.
+    1. 您需要在以下脚本中使用 ``podman`` 或 ``docker``。我们稍后将发布 apptainer 脚本。
+    2. 如果您想使用 ``podman``，只需在以下脚本中将 ``docker`` 替换为 ``podman``。
 
-The script includes the following steps:
+该脚本包括以下步骤：
 
-1. SLURM Configuration
-2. Environment Setup
-3. Docker/Podman Container Setup
-4. Ray Cluster Initialization
-5. Data Preprocessing
-6. Model Setup
-7. Training Launch
+1. SLURM 配置
+2. 环境设置
+3. Docker/Podman 容器设置
+4. Ray 集群初始化
+5. 数据预处理
+6. 模型设置
+7. 训练启动
 
 
 slurm_script.sh
@@ -786,9 +785,9 @@ slurm_script.sh
         trainer.total_epochs=15
 
 
-Run slurm_script.sh
+运行 slurm_script.sh
 ~~~~~~~~~~~~~~~~~~~~
-Just sbatch your slurm_script.sh
+只需 sbatch 您的 slurm_script.sh
 
 .. code-block:: bash
 

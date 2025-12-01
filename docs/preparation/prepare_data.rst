@@ -3,17 +3,11 @@ Prepare Data for Post-Training
 
 Last updated: 02/09/2025.
 
-Before starting the post-training job, we need to prepare the data for
-the policy training. The data should be stored in the parquet format.
+在启动后训练任务之前，我们需要为策略训练准备数据。数据应以 parquet 格式存储。
 
-We provide several data preprocess scripts for different datasets,
-including GSM8K, MATH, HelloSwag, Full_hh_rlhf. To prepare other datasets, we need
-to follow the following steps: The data preprocess script can be divided
-into two parts:
+我们为不同的数据集提供了几个数据预处理脚本，包括 GSM8K、MATH、HelloSwag、Full_hh_rlhf。要准备其他数据集，我们需要遵循以下步骤：数据预处理脚本可以分为两个部分：
 
-1. The first part is the common part, which loads the dataset from
-   huggingface's ``datasets`` package. Then preprocess the datasets with
-   the ``make_map_fn`` and then store in the parquet format.
+1. 第一部分是通用部分，它从 huggingface 的 ``datasets`` 包加载数据集。然后使用 ``make_map_fn`` 对数据集进行预处理，然后以 parquet 格式存储。
 
 .. code:: python
 
@@ -60,31 +54,19 @@ into two parts:
 
        copy(src=local_dir, dst=hdfs_dir)
 
-2. The users are required to implement the ``make_map_fn()`` function
-   (as well as the ``extract_solution``) on their own to support
-   different datasets or tasks.
+2. 用户需要自行实现 ``make_map_fn()`` 函数（以及 ``extract_solution``），以支持不同的数据集或任务。
 
-We already implemented the data preprocess of GSM8k, MATH, Hellaswag and Full_hh_rlhf
-datasets. And we take the GSM8k dataset as an example:
+我们已经实现了 GSM8k、MATH、Hellaswag 和 Full_hh_rlhf 数据集的数据预处理。以 GSM8k 数据集为例：
 
 **GSM8K**
 
-In the ``make_map_fn``, each data field should consist of the following
-5 fields:
+在 ``make_map_fn`` 中，每个数据字段应包含以下 5 个字段：
 
-1. ``data_source``: The name of the dataset. To index the corresponding
-   reward function in the ``RewardModel``
-2. ``prompt``: This field should be constructed in the format of
-   huggingface chat_template. The tokenizer in ``RLHFDataset`` will
-   apply chat template and tokenize the prompt.
-3. ``ability``: Define the task category.
-4. ``reward_model``: Currently, we only utilize the ``ground_truth``
-   field during evaluation. The ``ground_truth`` is computed by the
-   ``extract_solution`` function. **NOTED** that the implementation of
-   the corresponding reward function should align with this extracted
-   ``ground_truth``.
-5. ``extra_info``: Record some information of the current prompt. Not
-   use for now.
+1. ``data_source``: 数据集的名称，用于在 ``RewardModel`` 中索引相应的奖励函数。
+2. ``prompt``: 此字段应按照 huggingface chat_template 格式构造。``RLHFDataset`` 中的分词器将应用聊天模板并对提示进行分词。
+3. ``ability``: 定义任务类别。
+4. ``reward_model``: 目前，我们在评估期间仅使用 ``ground_truth`` 字段。``ground_truth`` 由 ``extract_solution`` 函数计算。**注意**，相应奖励函数的实现应与此提取的 ``ground_truth`` 保持一致。
+5. ``extra_info``: 记录当前提示的一些信息。目前未使用。
 
 .. code:: python
 

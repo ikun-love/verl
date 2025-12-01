@@ -1,44 +1,44 @@
-===============================
-Sandbox Fusion Tool Integration
-===============================
+==============================
+沙箱融合工具集成
+==============================
 
-Last updated: 06/10/2025.
+最后更新：06/10/2025。
 
-Motivations
+动机
 ===========
 
-- As users of verl, we want to allow the model to call certain tools during Actor rollout, incorporating the results into the training process.
-- A colleague from ByteDance proposed a paper aimed at enhancing model capability through code execution tools.
-- We aim to support tool-calling capabilities of inference engines using `sandbox-fusion` as the code execution system, providing the community with a reimplementation of `retools`.
+- 作为 verl 的用户，我们希望允许模型在 Actor 展开期间调用某些工具，并将结果纳入训练过程。
+- 一位来自 ByteDance 的同事提出了一篇论文，旨在通过代码执行工具提升模型能力。
+- 我们旨在支持推理引擎的工具调用能力，使用 `sandbox-fusion` 作为代码执行系统，为社区提供 `retools` 的重新实现版本。
 
-Reward Compute with Sandbox Fusion + FaaS Integration
+使用沙箱融合 + FaaS 集成进行奖励计算
 =====================================================
 
-- In current datasets and tasks, similar work already exists (e.g., Prime), which uses local processes as runners to execute model-generated code for reward computation.
-- On this basis, #1429 has advanced the design by integrating FaaS as the runner for reward computation.
+- 在当前的 数据集和任务中，类似工作已存在（例如 Prime），它使用本地进程作为运行器来执行模型生成的代码以进行奖励计算。
+- 在此基础上，#1429 通过集成 FaaS 作为奖励计算的运行器推进了设计。
 
-Goals
+目标
 =====
 
-- Adapt to the `sglang` tool-calling protocol and define tools for sandbox fusion.
-- Integrate with the `async-rollout` process, ensuring sandbox fusion tools follow asyncIO conventions.
-- Design and implement a basic rate limiter to prevent issues such as 429 errors.
+- 适配 `sglang` 工具调用协议，并为沙箱融合定义工具。
+- 与 `async-rollout` 过程集成，确保沙箱融合工具遵循 asyncIO 约定。
+- 设计并实现一个基本的速率限制器，以防止诸如 429 错误等问题。
 
-Non-Goals
+非目标
 =========
 
-- Training effectiveness is out of scope.
-- Observability metrics are not considered.
-- Distributed failover and component fault tolerance are not addressed.
+- 训练效果不在范围内。
+- 观测性指标不予考虑。
+- 分布式故障转移和组件容错不予处理。
 
-Design Details
+设计细节
 ==============
 
-Tool Schema Definition
+工具 Schema 定义
 ----------------------
 
-- Currently, only code execution is considered, requiring a `code` field in the JSON from the model.
-- Only Python code is supported for now, so no `language` parameter is defined.
+- 目前仅考虑代码执行，需要模型的 JSON 中有 `code` 字段。
+- 目前仅支持 Python 代码，因此未定义 `language` 参数。
 
 .. code-block:: python
 
@@ -46,13 +46,13 @@ Tool Schema Definition
        type="function",
        function=OpenAIFunctionSchema(
            name="code_interpreter",
-           description="A tool for executing code.",
+           description="用于执行代码的工具。",
            parameters=OpenAIFunctionParametersSchema(
                type="object",
                properties={
                    "code": OpenAIFunctionPropertySchema(
                        type="string",
-                       description="The code to execute.",
+                       description="要执行的代码。",
                        enum=None,
                    )
                },
@@ -62,41 +62,41 @@ Tool Schema Definition
        )
    )
 
-Configuration Parameters
+配置参数
 --------------------------
 
 +----------------------------+--------------------------------------------------------------+
-| Parameter Name             | Description                                                  |
+| 参数名称                   | 描述                                                         |
 +============================+==============================================================+
-| `num_workers`              | Number of worker threads/processes per DP to request runner. |
+| `num_workers`              | 每个 DP 请求运行器的 worker 线程/进程数。                     |
 +----------------------------+--------------------------------------------------------------+
-| `rate_limit`               | Global limit of concurrent code executions. Default: 10      |
+| `rate_limit`               | 并发代码执行的全局限制。默认值：10                           |
 +----------------------------+--------------------------------------------------------------+
-| `default_timeout`          | Timeout (in seconds) for each code execution. Default: 30    |
+| `default_timeout`          | 每次代码执行的超时时间（以秒为单位）。默认值：30               |
 +----------------------------+--------------------------------------------------------------+
-| `default_language`         | Default programming language. Default: "python"              |
+| `default_language`         | 默认编程语言。默认值："python"                               |
 +----------------------------+--------------------------------------------------------------+
-| `enable_global_rate_limit` | Whether to enable global rate limiting. Default: True        |
+| `enable_global_rate_limit` | 是否启用全局速率限制。默认值：True                           |
 +----------------------------+--------------------------------------------------------------+
-| `sandbox_fusion_url`       | URL for the veFaas sandbox execution service                 |
+| `sandbox_fusion_url`       | veFaas 沙箱执行服务的 URL                                    |
 +----------------------------+--------------------------------------------------------------+
 
-Rate Limiting Design
+速率限制设计
 -----------------------
 
-Objective:
+目标：
 
-- Limit the number of inflight requests using a token bucket model.
+- 使用 token bucket 模型限制进行中的请求数量。
 
-- Ensure ordered submission to code runners to avoid starvation due to backoff.
+- 确保有序提交到代码运行器，以避免因退避而导致的饥饿。
 
-Design Highlights:
+设计亮点：
 
-- Use Ray Global Actor as a singleton distributed counter at cluster level.
+- 使用 Ray 全局 Actor 作为集群级别的单例分布式计数器。
   
-- Semaphore used for counting, with `acquire` and `release` in separate thread pools to preserve order.
+- 使用信号量进行计数，在单独的线程池中使用 `acquire` 和 `release` 以保持顺序。
   
-- Use Ray’s cloud-pickle to serialize functions for decoupled `ExecutionWorker`.
+- 使用 Ray 的 cloud-pickle 序列化函数，以便解耦 `ExecutionWorker`。
 
 .. code-block:: python
 
@@ -145,14 +145,14 @@ Design Highlights:
        else:
            raise NotImplementedError("Process mode is not implemented yet")
 
-Tool Implementation
+工具实现
 -------------------
 
-- Use `instance_id` to identify requests across multiple dialogue rounds.
+- 使用 `instance_id` 来识别跨多个对话轮次的请求。
   
-- Use `execution_pool` to implement async invocation.
+- 使用 `execution_pool` 来实现异步调用。
   
-- Cleanup state after rollout completion.
+- 在展开完成后清理状态。
 
 .. code-block:: python
 
@@ -192,27 +192,27 @@ Tool Implementation
        async def release(self, instance_id: str, ...):
            ...
 
-Test Plan
+测试计划
 =========
 
-Unit Tests
+单元测试
 ----------
 
-- **test_tools_registration**: Test tool registration and initialization.
-- **test_rollout_req_creation**: Validate that `AsyncRolloutReq` is built correctly.
-- **test_over_size_case**: Ensure rollout terminates early when exceeding `max_seq_len`.
-- **test_tool_call_basic_case**: Mock `sglang` output, validate tool call and result.
-- **test_tool_call_batch_case**: Test batch processing of tool calls.
-- **test_basic_multi_process_init**: Validate Ray global actor behaves as singleton.
-- **TestSingleNodeRateLimiterCase**: Verify rate limiter works in single-node mode.
-- **test_rotten_execution**: Ensure rate limiter recovers from function errors.
-- **TestMultiNodeRateLimiterCase**: Verify behavior in multi-node environments.
+- **test_tools_registration**：测试工具注册和初始化。
+- **test_rollout_req_creation**：验证 `AsyncRolloutReq` 是否正确构建。
+- **test_over_size_case**：确保在超出 `max_seq_len` 时提前终止展开。
+- **test_tool_call_basic_case**：模拟 `sglang` 输出，验证工具调用和结果。
+- **test_tool_call_batch_case**：测试工具调用的批量处理。
+- **test_basic_multi_process_init**：验证 Ray 全局 actor 是否作为单例运行。
+- **TestSingleNodeRateLimiterCase**：验证速率限制器在单节点模式下工作。
+- **test_rotten_execution**：确保速率限制器从函数错误中恢复。
+- **TestMultiNodeRateLimiterCase**：验证在多节点环境中的行为。
 
-e2e Tests
+端到端测试
 ----------
-we provide e2e test scripts in `tests/special_e2e` folder, named `tests/special_e2e/run_gsm8k_fsdp_sgl_multiturn_sf_tool.sh`
+我们提供了端到端测试脚本，位于 `tests/special_e2e` 文件夹中，名为 `tests/special_e2e/run_gsm8k_fsdp_sgl_multiturn_sf_tool.sh`
 
-by setting 'trainer.rollout_data_dir' you can dump the rollout data to local disk. here is an sample taken from the rollout data:
+通过设置 'trainer.rollout_data_dir' 可以将展开数据转储到本地磁盘。以下是从展开数据中提取的一个示例：
 
 .. code-block:: python
 
@@ -235,7 +235,7 @@ by setting 'trainer.rollout_data_dir' you can dump the rollout data to local dis
      "step": 1
    }
 
-here is the readable format version:
+这是可读格式版本：
 
 .. code-block:: python
 
@@ -291,9 +291,7 @@ here is the readable format version:
    
    #### 220000.0
 
-
-You can also use the `RolloutViewer` TUI tool to view the dumped rollout data:
-
+您还可以使用 `RolloutViewer` TUI 工具查看转储的展开数据：
 
 .. code-block:: bash
 

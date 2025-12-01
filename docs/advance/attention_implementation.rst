@@ -1,39 +1,39 @@
 .. _attention-implementation-override:
 
-Attention Implementation Override
-==================================
+注意力实现覆盖
+================
 
-Last updated: 10/31/2025.
+最后更新：10/31/2025。
 
-By default, VERL's FSDP workers use ``flash_attention_2`` as the attention implementation for improved performance. 
-However, you can now override this setting to use different attention implementations based on your needs.
+默认情况下，VERL 的 FSDP 工作进程使用 ``flash_attention_2`` 作为注意力实现，以提高性能。
+但是，您现在可以根据需要覆盖此设置，以使用不同的注意力实现。
 
-Supported Attention Implementations
------------------------------------
+支持的注意力实现
+------------------
 
-The following attention implementations are supported (subject to model and hardware compatibility):
+支持以下注意力实现（取决于模型和硬件的兼容性）：
 
-- ``flash_attention_2``: High-performance attention implementation (default)
-- ``eager``: Standard PyTorch attention implementation
-- ``sdpa``: Scaled Dot-Product Attention (PyTorch native)
+- ``flash_attention_2``：高性能注意力实现（默认）
+- ``eager``：标准 PyTorch 注意力实现
+- ``sdpa``：缩放点积注意力（PyTorch 原生）
 
-When to Override
-----------------
+何时覆盖
+--------
 
-You might want to override the attention implementation in the following scenarios:
+在以下场景中，您可能希望覆盖注意力实现：
 
-- **Debugging**: Use ``eager`` for easier debugging and better error messages
-- **Compatibility**: Some models or hardware configurations may not support ``flash_attention_2``
-- **Memory constraints**: Different implementations have different memory characteristics
-- **Performance tuning**: Testing different implementations for optimal performance
+- **调试**：使用 ``eager`` 来简化调试并获得更好的错误消息
+- **兼容性**：某些模型或硬件配置可能不支持 ``flash_attention_2``
+- **内存约束**：不同实现具有不同的内存特征
+- **性能调优**：测试不同实现以获得最佳性能
 
-Configuration Examples
------------------------
+配置示例
+----------
 
-PPO Training with Eager Attention
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+PPO 训练使用 Eager 注意力
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-To override the attention implementation for the actor, rollout, and reference models:
+要覆盖 actor、rollout 和 reference 模型的注意力实现：
 
 .. code:: bash
 
@@ -41,8 +41,8 @@ To override the attention implementation for the actor, rollout, and reference m
         +actor_rollout_ref.model.override_config.attn_implementation=eager \
         [other parameters...]
 
-PPO Training with SDPA Attention
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+PPO 训练使用 SDPA 注意力
+~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code:: bash
 
@@ -50,10 +50,10 @@ PPO Training with SDPA Attention
         +actor_rollout_ref.model.override_config.attn_implementation=sdpa \
         [other parameters...]
 
-Critic Model Override
-~~~~~~~~~~~~~~~~~~~~~
+Critic 模型覆盖
+~~~~~~~~~~~~~~~~
 
-For training configurations that include a critic model, you can also override its attention implementation:
+对于包含 critic 模型的训练配置，您也可以覆盖其注意力实现：
 
 .. code:: bash
 
@@ -62,10 +62,10 @@ For training configurations that include a critic model, you can also override i
         +critic.model.override_config.attn_implementation=eager \
         [other parameters...]
 
-YAML Configuration
-~~~~~~~~~~~~~~~~~~
+YAML 配置
+~~~~~~~~~~
 
-You can also specify the attention implementation in your YAML configuration file:
+您也可以在 YAML 配置文件中指定注意力实现：
 
 .. code:: yaml
 
@@ -81,39 +81,37 @@ You can also specify the attention implementation in your YAML configuration fil
           attn_implementation: eager
           # other overrides...
 
-Important Notes
----------------
+重要说明
+---------
 
-**Backward Compatibility**: If you don't specify ``attn_implementation`` in the override config, 
-VERL will continue to use ``flash_attention_2`` by default, ensuring backward compatibility with existing configurations.
+**向后兼容性**：如果您在覆盖配置中未指定 ``attn_implementation``，
+VERL 将继续默认使用 ``flash_attention_2``，确保与现有配置保持向后兼容。
 
-**Model Support**: Not all models support all attention implementations. Ensure your model is compatible 
-with the chosen attention implementation before training.
+**模型支持**：并非所有模型都支持所有注意力实现。在训练前，请确保您的模型与所选的注意力实现兼容。
 
-**Performance Impact**: Different attention implementations have varying performance characteristics. 
-``flash_attention_2`` typically offers the best performance, while ``eager`` provides better debugging capabilities.
+**性能影响**：不同注意力实现具有不同的性能特征。
+``flash_attention_2`` 通常提供最佳性能，而 ``eager`` 提供更好的调试能力。
 
-**Hardware Dependencies**: Some attention implementations (like ``flash_attention_2``) may require 
-specific hardware or CUDA versions. If you encounter compatibility issues, try using ``eager`` or ``sdpa``.
+**硬件依赖**：某些注意力实现（如 ``flash_attention_2``）可能需要特定的硬件或 CUDA 版本。如果遇到兼容性问题，请尝试使用 ``eager`` 或 ``sdpa``。
 
-Troubleshooting
----------------
+故障排除
+---------
 
-If you encounter errors when using a specific attention implementation:
+如果在使用特定注意力实现时遇到错误：
 
-1. **Check model compatibility**: Verify that your model supports the chosen attention implementation
-2. **Try eager attention**: Use ``attn_implementation=eager`` as a fallback for debugging
-3. **Check hardware requirements**: Ensure your hardware supports the attention implementation
-4. **Review error messages**: Attention implementation errors often provide clear guidance on supported options
+1. **检查模型兼容性**：验证您的模型是否支持所选的注意力实现
+2. **尝试 eager 注意力**：使用 ``attn_implementation=eager`` 作为调试的回退选项
+3. **检查硬件要求**：确保您的硬件支持该注意力实现
+4. **查看错误消息**：注意力实现的错误通常会提供有关支持选项的明确指导
 
-Example Error Resolution
-~~~~~~~~~~~~~~~~~~~~~~~~
+示例错误解决
+~~~~~~~~~~~~~
 
-If you see an error like "flash_attention_2 is not supported", you can resolve it by switching to eager attention:
+如果您看到类似“flash_attention_2 不受支持”的错误，您可以通过切换到 eager 注意力来解决：
 
 .. code:: bash
 
     # Instead of the default flash_attention_2
     python3 ppo_trainer.py +actor_rollout_ref.model.override_config.attn_implementation=eager
 
-This override ensures your training can proceed while you investigate the flash attention compatibility issue.
+此覆盖确保您的训练能够继续进行，同时您可以调查 flash 注意力兼容性问题。

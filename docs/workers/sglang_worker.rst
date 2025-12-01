@@ -1,53 +1,53 @@
-SGLang Backend
+SGLang 后端
 ==============
 
-Last updated: 05/31/2025.
+最后更新日期：05/31/2025。
 
-**Authored By SGLang RL Team and listed alphabetically by last name**
+**作者：SGLang RL 团队，按姓氏字母顺序排列**
 
 `Jingyi Chen <https://github.com/fzyzcjy>`_, `Yitong Guan <https://github.com/minleminzui>`_, `Zhuobin Huang <https://zobinhuang.github.io/sec_about/>`_, `Jiajun Li <https://github.com/guapisolo>`_, `Ji Li <https://github.com/GeLee-Q>`_, `Shenggui Li <https://franklee.xyz/about>`_, `Junrong Lin <https://github.com/ocss884>`_, `Xiang Long <https://github.com/SwordFaith>`_, `Rui Lu <https://scholar.google.com/citations?user=-MGuqDcAAAAJ>`_, `Jin Pan <https://jhinpan.github.io/>`_, `Shuai Shi <https://github.com/shuaills>`_, `Yushen Su <https://yushengsu-thu.github.io/>`_, `Xinyuan Tong <https://github.com/JustinTong0323>`_, `Chendong Wang <https://github.com/cedricbeta>`_, `Hanchen Zhang <https://scholar.google.com/citations?user=pGcJcagAAAAJ>`_, `Haoran Wang <https://ubecc.github.io/about/>`_, `Yongan Xiang <https://github.com/BearBiscuit05>`_, `Chengxing Xie <https://yitianlian.github.io/>`_, `Yuhao Yang <https://github.com/yhyang201>`_, `Jinwei Yao <https://kivi-yao.github.io/>`_, `Qiaolin Yu <https://github.com/Qiaolin-Yu>`_, `Yuzhen Zhou <https://github.com/zyzshishui>`_, `Chenyang Zhao <https://github.com/zhaochenyang20>`_
 
 
 
-Introduction
+简介
 ------------
-`SGLang <https://github.com/sgl-project/sglang>`_ is an open-source state-of-the-art inference service engine, fully adopted by xAI to support all inference needs of Grok during research and serving processes.
+`SGLang <https://github.com/sgl-project/sglang>`_ 是一个开源的高级推理服务引擎，已被 xAI 全面采用，用于在研究和提供服务过程中支持 Grok 的所有推理需求。
 
-Currently, verl fully supports using SGLang as the inference engine during the rollout phase. As a rollout engine, SGLang provides the same feature coverage as vLLM., including memory saving and multi-node rollout features. After installing verl and SGLang, simply add ``actor_rollout_ref.rollout.name=sglang`` at startup script to seamlessly switch between the two inference frameworks.
+目前，verl 完全支持在 rollout 阶段将 SGLang 用作推理引擎。作为 rollout 引擎，SGLang 提供了与 vLLM 相同的功能覆盖范围，包括内存节省和多节点 rollout 功能。安装 verl 和 SGLang 后，只需在启动脚本中添加 ``actor_rollout_ref.rollout.name=sglang`` 即可无缝切换这两种推理框架。
 
-In addition, the SGLang team is actively working on supporting features such as Multi-Turn Agentic RL, VLM RLHF, Server-Based RLHF, and Partial Rollout. You can track the related development progress in the `Tracking Roadmap <https://github.com/zhaochenyang20/Awesome-ML-SYS-Tutorial/issues/74>`_.
+此外，SGLang 团队正积极致力于支持多轮代理强化学习、视觉语言模型 RLHF（基于人类反馈的强化学习）、基于服务器的 RLHF 以及部分 rollout 等功能。您可以在 `跟踪路线图 <https://github.com/zhaochenyang20/Awesome-ML-SYS-Tutorial/issues/74>`_ 中查看相关开发进展。
 
-Installation
+安装
 ------------
-Please always follow the following command to install SGLang with verl. 
+请始终遵循以下命令来安装带有 verl 的 SGLang。
 
 .. code-block:: bash
     
     pip install --upgrade pip
-    # Currently 0.4.8, subject to updates at any time, please refer to the latest version specified in `setup.py`
+    # 当前版本 0.4.8，随时可能更新，请参考 setup.py 中指定的最新版本
     pip install -e ".[sglang]"
 
-You can check the following dependencies are in your environment:
+您可以检查以下依赖项是否在您的环境中：
 
 .. note::
 
-    - **PyTorch**: 2.6.0+cu124
-    - **CUDA**: 12.4
-    - **flashinfer-python**: 0.2.5+cu124torch2.6
-    - **SGLang**: 0.4.6.post5
-    - **sgl-kernel**: 0.1.4
+    - **PyTorch**：2.6.0+cu124
+    - **CUDA**：12.4
+    - **flashinfer-python**：0.2.5+cu124torch2.6
+    - **SGLang**：0.4.6.post5
+    - **sgl-kernel**：0.1.4
 
-Using SGLang as the Inference Backend for PPO Training on a Single Machine
+在单机上使用 SGLang 作为 PPO 训练的推理后端
 -------------------------------------------------------------------------
-We use Qwen/Qwen2-7B-Instruct on the gsm8k dataset for a simple test.
+我们使用 Qwen/Qwen2-7B-Instruct 在 gsm8k 数据集上进行简单测试。
 
-1. Run the following command to prepare the gsm8k dataset:
+1. 运行以下命令来准备 gsm8k 数据集：
 
 .. code-block:: bash
 
     python3 examples/data_preprocess/gsm8k.py
 
-2. Run the following script to conduct a PPO experiment on a single machine with 4 GPUs:
+2. 运行以下脚本，在单机上使用 4 个 GPU 进行 PPO 实验：
 
 .. code-block:: bash
 
@@ -84,115 +84,115 @@ We use Qwen/Qwen2-7B-Instruct on the gsm8k dataset for a simple test.
         trainer.test_freq=10 \
         trainer.total_epochs=15 2>&1 | tee verl_demo.log
 
-Why export SGL_DISABLE_TP_MEMORY_INBALANCE_CHECK?
+为什么要导出 SGL_DISABLE_TP_MEMORY_INBALANCE_CHECK？
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-1. ``verl`` initializes a ``SGLangRollout`` module during rollout, which is used to evaluate/generate samples.
+1. ``verl`` 在 rollout（ rollout 指的是模型推理与生成过程）期间会初始化一个 ``SGLangRollout`` 模块，用于评估或生成样本。
 
-2. ``SGLangRollout`` will initialize ``Engine``, and further initialize a ``torch.distributed.DeviceMesh``, used to support Tensor Parallel (TP).
+2. ``SGLangRollout`` 会初始化 ``Engine``（引擎），进而初始化一个 ``torch.distributed.DeviceMesh``（PyTorch 分布式设备网格），用于支持张量并行 (TP)。
 
-3. ``DeviceMesh.init()`` internally checks the free GPU memory of all participating devices. If the difference is too large (more than ~10%), it directly reports an error to avoid initialization failures or deadlocks.
+3. ``DeviceMesh.init()`` 在内部会检查所有参与设备的空闲 GPU 内存。如果差异过大（大约超过 10%），它会直接报错，以避免初始化失败或死锁。
 
-Why might there be inconsistent GPU memory?
+为什么 GPU 内存可能不一致？
 """""""""""""""""""""""""""""""""""""""""""
 
-**1. Ray Distributed Actor loads the model at different times**
+**1. Ray 分布式 Actor 会在不同时间加载模型**
 
-``verl`` uses Ray-based multi-process, multi-GPU concurrent training. Each ``WorkerDict`` may be called at different times:
+``verl`` 使用基于 Ray 的多进程、多 GPU 并发训练。每个 ``WorkerDict`` 可能在不同时间被调用：
 
 .. code-block:: python
 
     self.rollout = SGLangRollout(...)
 
-Different workers initialize the model at different times → different memory usage.
+不同的工作者（workers）在不同时间初始化模型 → 导致不同的内存使用情况。
 
-**2. Delayed initialization causes memory bias**
+**2. 延迟初始化导致内存偏差**
 
-Some workers start model loading/inference (e.g., ``generate_sequences()``, ``compute_log_prob()``) earlier than others.  
-Early workers already use up GPU memory → late workers still have empty memory → memory difference appears.
+某些工作者会比其他工作者更早开始模型加载或推理（例如，``generate_sequences()``（生成序列）、``compute_log_prob()``（计算对数概率））。  
+早期工作者已经占用了 GPU 内存 → 晚期工作者仍保留空闲内存 → 出现内存差异。
 
-**3. SGLang's TP init uses "all-device broadcast", but there's no uniform release timing**
+**3. SGLang 的 TP 初始化使用“全设备广播”，但释放时机不统一**
 
-Although ``SGLangRollout`` may only involve subset of GPUs, its ``Engine`` initialization calls ``torch.distributed.init_process_group()`` and broadcasts weights, so:
+尽管 ``SGLangRollout`` 可能仅涉及部分 GPU，但其 ``Engine`` 初始化会调用 ``torch.distributed.init_process_group()`` 并广播权重，因此：
 
-- Non-rollout GPUs also join the communication.
-- Later on, ``DeviceMesh`` init will fail due to "inconsistent memory".
+- 非 rollout GPU 也会加入通信。
+- 后来 ``DeviceMesh`` 初始化会因“内存不一致”而失败。
 
-**4. Different FSDP/TP loading behaviors also lead to mismatch**
+**4. FSDP/TP 加载行为不同也会导致不匹配**
 
-If using:
+如果使用：
 
 .. code-block:: bash
 
     actor.fsdp_config.param_offload=True  
     ref.fsdp_config.param_offload=True
 
-Then some workers keep params on CPU while others already sharded to GPU → leads to asymmetric memory layout.
+那么某些工作进程会将参数保留在 CPU 上，而其他工作进程已将参数分片到 GPU → 导致不对称的内存布局。
 
-Using SGLang as the Inference Backend for PPO Training Across Multiple Machines
+在多机上使用 SGLang 作为 PPO 训练的推理后端
 ------------------------------------------------------------------------------
-SGLang also supports running verl's RAY-based cross-machine inference in IPv4 and IPv6 scenarios. In the script below, we use TP=16 for cross-machine inference. Suppose we have two interconnected machines: node0 with IP 10.94.16.4 and node1 with IP 10.94.16.5.
+SGLang 还支持在 IPv4 和 IPv6 场景下运行 verl 的基于 RAY 的跨机推理。在下面的脚本中，我们使用 TP=16（张量并行度为 16）进行跨机推理。假设我们有两台互连的机器：node0 IP 为 10.94.16.4，node1 IP 为 10.94.16.5。
 
-1. Start Ray on node0:
+1. 在 node0 上启动 Ray：
 
 .. code-block:: bash
 
     ray start --head --dashboard-host=0.0.0.0
 
-You will see the following prompt:
+您将看到以下提示：
 
 .. code-block:: bash
 
-    Usage stats collection is enabled. To disable this, add `--disable-usage-stats` to the command that starts the cluster, or run the following command: `ray disable-usage-stats` before starting the cluster. See https://docs.ray.io/en/master/cluster/usage-stats.html for more details.
+    使用情况统计已启用。要禁用此功能，请在启动集群的命令中添加 `--disable-usage-stats`，或在启动集群之前运行以下命令：`ray disable-usage-stats`。有关详细信息，请参见 https://docs.ray.io/en/master/cluster/usage-stats.html。
 
-    Local node IP: 10.94.16.4
+    本地节点 IP：10.94.16.4
 
     --------------------
-    Ray runtime started.
+    Ray 运行时已启动。
     --------------------
 
-    Next steps
-    To add another node to this Ray cluster, run
+    后续步骤
+    要向此 Ray 集群添加另一个节点，请运行
         ray start --address='10.94.16.4:6379'
 
-2. Have node1 join the Ray cluster:
+2. 让 node1 加入 Ray 集群：
 
-Run the following command on node1:
+在 node1 上运行以下命令：
 
 .. code-block:: bash
 
     ray start --address='10.94.16.4:6379'
 
-Run the following command to confirm that the Ray cluster now has two nodes:
+运行以下命令以确认 Ray 集群现在有两台机器：
 
 .. code-block:: bash
 
     ray status
 
-You can see that the cluster has two nodes with 16 GPUs:
+您可以看到集群有两台机器，共 16 个 GPU：
 
 .. code-block:: bash
 
-    ======== Autoscaler status: 2025-04-09 09:25:37.694016 ========
-    Node status
+    ======== Autoscaler 状态：2025-04-09 09:25:37.694016 ========
+    节点状态
     ---------------------------------------------------------------
-    Active:
+    活跃：
      1 node_ef382ffd687d8f6b060c1b68e63ada7341b936fe5b1901dd04de1027
      1 node_1eb4d7d07e793114c23a89d1a41f1f76acf6ef5b35af844a4ee8e4ba
-    Pending:
+    待处理：
      (no pending nodes)
-    Recent failures:
+    最近失败：
      (no failures)
 
-    Resources
+    资源
     ---------------------------------------------------------------
-    Usage:
+    使用：
      0.0/360.0 CPU
      0.0/16.0 GPU
-     0B/3.39TiB memory
-     0B/372.53GiB object_store_memory
+     0B/3.39TiB 内存
+     0B/372.53GiB 对象存储内存
 
-3. Run the following script to train meta-llama/Llama-3.1-8B-Instruct with TP=16 across 2 machines using 16 GPUs:
+3. 运行以下脚本，使用 TP=16 在 2 台机器上通过 16 个 GPU 训练 meta-llama/Llama-3.1-8B-Instruct：
 
 .. code-block:: bash
 

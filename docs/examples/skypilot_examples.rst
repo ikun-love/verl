@@ -1,81 +1,81 @@
-SkyPilot Examples
+SkyPilot 示例
 =================
 
-Last updated: 09/04/2025.
+最后更新：09/04/2025。
 
-This guide provides examples of running VERL reinforcement learning training on Kubernetes clusters or cloud platforms with GPU nodes using `SkyPilot <https://github.com/skypilot-org/skypilot>`_.
+本指南提供了在具有 GPU 节点的 Kubernetes 集群或云平台上，使用 `SkyPilot <https://github.com/skypilot-org/skypilot>`_ 运行 VERL 强化学习训练的示例。
 
-Installation and Configuration
--------------------------------
+安装和配置
+---------------
 
-Step 1: Install SkyPilot
+步骤 1：安装 SkyPilot
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Choose the installation based on your target platform:
+根据目标平台选择安装方式：
 
 .. code-block:: bash
 
-   # For Kubernetes only
+   # 仅适用于 Kubernetes
    pip install "skypilot[kubernetes]"
    
-   # For AWS
+   # 适用于 AWS
    pip install "skypilot[aws]"
    
-   # For Google Cloud Platform
+   # 适用于 Google Cloud Platform
    pip install "skypilot[gcp]"
    
-   # For Azure
+   # 适用于 Azure
    pip install "skypilot[azure]"
    
-   # For multiple platforms
+   # 适用于多个平台
    pip install "skypilot[kubernetes,aws,gcp,azure]"
 
-Step 2: Configure Your Platform
+步骤 2：配置您的平台
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-See https://docs.skypilot.co/en/latest/getting-started/installation.html
+请参见 https://docs.skypilot.co/en/latest/getting-started/installation.html
 
-Step 3: Set Up Environment Variables
+步骤 3：设置环境变量
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Export necessary API keys for experiment tracking:
+导出用于实验跟踪的必要 API 密钥：
 
 .. code-block:: bash
 
-   # For Weights & Biases tracking
+   # 用于 Weights & Biases 跟踪
    export WANDB_API_KEY="your-wandb-api-key"
    
-   # For HuggingFace gated models (if needed)
+   # 用于 HuggingFace 有访问限制的模型（如果需要）
    export HF_TOKEN="your-huggingface-token"
 
-Examples
+示例
 --------
 
-All example configurations are available in the `examples/skypilot/ <https://github.com/volcengine/verl/tree/main/examples/skypilot>`_ directory on GitHub. See the `README <https://github.com/volcengine/verl/blob/main/examples/skypilot/README.md>`_ for additional details.
+所有示例配置都可在 GitHub 上的 `examples/skypilot/ <https://github.com/volcengine/verl/tree/main/examples/skypilot>`_ 目录中找到。有关更多详细信息，请参见 `README <https://github.com/volcengine/verl/blob/main/examples/skypilot/README.md>`_。
 
-PPO Training
+PPO 训练
 ~~~~~~~~~~~~
 
 .. code-block:: bash
 
    sky launch -c verl-ppo verl-ppo.yaml --secret WANDB_API_KEY -y
 
-Runs PPO training on GSM8K dataset using Qwen2.5-0.5B-Instruct model across 2 nodes with H100 GPUs. Based on examples in ``examples/ppo_trainer/``.
+在 GSM8K 数据集上运行 PPO 训练，使用 Qwen2.5-0.5B-Instruct 模型，跨越 2 个节点，每个节点配备 H100 GPU。此配置基于 ``examples/ppo_trainer/`` 中的示例。
 
-`View verl-ppo.yaml on GitHub <https://github.com/volcengine/verl/blob/main/examples/skypilot/verl-ppo.yaml>`_
+`在 GitHub 上查看 verl-ppo.yaml <https://github.com/volcengine/verl/blob/main/examples/skypilot/verl-ppo.yaml>`_
 
-GRPO Training
+GRPO 训练
 ~~~~~~~~~~~~~
 
 .. code-block:: bash
 
    sky launch -c verl-grpo verl-grpo.yaml --secret WANDB_API_KEY -y
 
-Runs GRPO (Group Relative Policy Optimization) training on MATH dataset using Qwen2.5-7B-Instruct model. Memory-optimized configuration for 2 nodes. Based on examples in ``examples/grpo_trainer/``.
+在 MATH 数据集上运行 GRPO（Group Relative Policy Optimization，中文：组相对策略优化）训练，使用 Qwen2.5-7B-Instruct 模型。这个配置针对 2 个节点的内存优化版本。此配置基于 ``examples/grpo_trainer/`` 中的示例。
 
-`View verl-grpo.yaml on GitHub <https://github.com/volcengine/verl/blob/main/examples/skypilot/verl-grpo.yaml>`_
+`在 GitHub 上查看 verl-grpo.yaml <https://github.com/volcengine/verl/blob/main/examples/skypilot/verl-grpo.yaml>`_
 
-Multi-turn Tool Usage Training
+多轮工具使用训练
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: bash
@@ -83,62 +83,62 @@ Multi-turn Tool Usage Training
    sky launch -c verl-multiturn verl-multiturn-tools.yaml \
      --secret WANDB_API_KEY --secret HF_TOKEN -y
 
-Single-node training with 8xH100 GPUs for multi-turn tool usage with Qwen2.5-3B-Instruct. Includes tool and interaction configurations for GSM8K. Based on examples in ``examples/sglang_multiturn/`` but uses vLLM instead of sglang.
+单节点训练，配备 8xH100 GPU，用于 Qwen2.5-3B-Instruct 模型的多轮工具使用。包含 GSM8K 的工具和交互配置。此配置基于 ``examples/sglang_multiturn/`` 中的示例，但使用 vLLM 而非 sglang。
 
-`View verl-multiturn-tools.yaml on GitHub <https://github.com/volcengine/verl/blob/main/examples/skypilot/verl-multiturn-tools.yaml>`_
+`在 GitHub 上查看 verl-multiturn-tools.yaml <https://github.com/volcengine/verl/blob/main/examples/skypilot/verl-multiturn-tools.yaml>`_
 
-Configuration
+配置
 -------------
 
-The example YAML files are pre-configured with:
+示例 YAML 文件已预先配置为：
 
-- **Infrastructure**: Kubernetes clusters (``infra: k8s``) - can be changed to ``infra: aws`` or ``infra: gcp``, etc.
-- **Docker Image**: VERL's official Docker image with CUDA 12.6 support
-- **Setup**: Automatically clones and installs VERL from source
-- **Datasets**: Downloads required datasets during setup phase
-- **Ray Cluster**: Configures distributed training across nodes
-- **Logging**: Supports Weights & Biases via ``--secret WANDB_API_KEY``
-- **Models**: Supports gated HuggingFace models via ``--secret HF_TOKEN``
+- **基础设施**：Kubernetes 集群（``infra: k8s``）- 可以更改为 ``infra: aws`` 或 ``infra: gcp`` 等。
+- **Docker 镜像**：VERL 的官方 Docker 镜像，支持 CUDA 12.6。
+- **设置**：自动克隆并从源码安装 VERL。
+- **数据集**：在设置阶段下载所需的数据集。
+- **Ray 集群**：配置跨节点的分布式训练。
+- **日志记录**：通过 ``--secret WANDB_API_KEY`` 支持 Weights & Biases。
+- **模型**：通过 ``--secret HF_TOKEN`` 支持 HuggingFace 有访问限制的模型。
 
-Launch Command Options
+启动命令选项
 ----------------------
 
-- ``-c <name>``: Cluster name for managing the job
-- ``--secret KEY``: Pass secrets for API keys (can be used multiple times)
-- ``-y``: Skip confirmation prompt
+- ``-c <name>``：用于管理作业的集群名称。
+- ``--secret KEY``：传递 API 密钥的密钥（可以多次使用）。
+- ``-y``：跳过确认提示。
 
-Monitoring Your Jobs
+监控您的作业
 --------------------
 
-Check Cluster Status
+检查集群状态
 ~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: bash
 
    sky status
 
-View Logs
+查看日志
 ~~~~~~~~~
 
 .. code-block:: bash
 
-   sky logs verl-ppo  # View logs for the PPO job
+   sky logs verl-ppo  # 查看 PPO 作业的日志
 
-SSH into Head Node
-~~~~~~~~~~~~~~~~~~
+SSH 登录到头节点
+~~~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: bash
 
    ssh verl-ppo
 
-Access Ray Dashboard
+访问 Ray 仪表板
 ~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: bash
 
-   sky status --endpoint 8265 verl-ppo  # Get dashboard URL
+   sky status --endpoint 8265 verl-ppo  # 获取仪表板 URL
 
-Stop a Cluster
+停止集群
 ~~~~~~~~~~~~~~
 
 .. code-block:: bash

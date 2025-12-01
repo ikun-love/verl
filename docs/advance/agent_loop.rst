@@ -1,43 +1,40 @@
-Agent Loop
+Agent 循环
 ==========
 
-Last updated: 07/17/2025.
+最后更新：07/17/2025。
 
 .. versionadded:: 0.4.2
    [status: alpha]
 
 .. warning::
-   Agent Loop is ready for use, but the API may change in future releaes.
+   Agent Loop 已可使用，但 API 可能在未来版本中发生变化。
 
-Agent Loop is designed as general interface for multi-turn rollout and agentic reinforcement learning.
+Agent Loop 被设计为多轮互动（multi-turn rollout）和智能体增强学习（agentic reinforcement learning）的通用接口。
 
-**Design goal**:
+**设计目标**：
 
-- Plugable user defined agent loop
-- Provide standard request generate api with different inference frameworks
-- Provide request level load balance between multiple inference servers
+- 可插拔的用户定义 Agent 循环
+- 提供标准请求生成 API，与不同推理框架兼容
+- 提供请求级别的负载均衡，在多个推理服务器之间分摊负载
 
-**Non-goal**:
+**非目标**：
 
-- How tool is defined and how to call tool
+- 如何定义工具以及如何调用工具
 
-In high level overview, agent loop is given a prompt, run user defined loop: call LLM generate api, call tools, ...
-and return the final output. The final output is then calculated reward and used as trajectory for RL training.
+从高层次概述，Agent 循环接收一个提示（prompt），运行用户定义的循环：调用 LLM 生成 API、调用工具等，最终返回输出。然后，该输出会被计算奖励，并用作 RL 训练的轨迹（trajectory）。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/agent_loop_overview.svg?raw=true
 
 
-API Design
+API 设计
 ----------
 
-``AgentLoopBase`` class is the abstraction of agent loop, and ``run`` method is the only interface that user need to implement.
-The run method, given prompt messages in format: [{"role": "user"}, {"content": "..."}], and additional sampling params,
-could do whatever user wants, such as
+``AgentLoopBase`` 类是 Agent 循环的抽象，用户只需实现 ``run`` 方法作为唯一接口。该 ``run`` 方法接收提示消息（格式为：[{"role": "user"}, {"content": "..."}]）以及额外的采样参数，可以执行用户想要的操作，例如：
 
-- call LLM generate api
-- call tools: web search, database query, code sandbox, ...
-- environment interaction
-- reflection
+- 调用 LLM 生成 API
+- 调用工具：网页搜索、数据库查询、代码沙盒等
+- 环境互动
+- 反思
 - ...
 
 .. code:: python
@@ -56,8 +53,7 @@ could do whatever user wants, such as
            """
            raise NotImplementedError
 
-After running user defined loop, run method should return ``AgentLoopOutput``, including prompt token ids,
-response token ids, and response mask.
+运行用户定义的循环后，``run`` 方法应返回 ``AgentLoopOutput``，该对象包含提示 token ids、响应 token ids 和响应掩码。
 
 .. code:: python
 
@@ -73,43 +69,42 @@ response token ids, and response mask.
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/agent_loop_output.svg?raw=true
 
-.. note:: AgentLoopOutput only output one trajectory for a given prompt, multiple trajectories output is still under discussion.
+.. note:: AgentLoopOutput 只为给定提示输出一个轨迹，多个轨迹的输出仍在讨论中。
 
-Architecture Design
--------------------
+架构设计
+-----------
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/agent_loop_architecture.png?raw=true
 
-A single PPO step contain two phase: rollout and train. In rollout phase:
+一个单一的 PPO 步骤包含两个阶段：rollout（展开）和 train（训练）。在 rollout 阶段：
 
-1. PPOTrainer sample a batch from dataset and call ``AgentLoopManager.generate_sequences``.
-2. AgentLoopManager ``wake_up`` all async LLM server instances, which will sync weights between inference engine(vLLM/SGLang) and training engine(FSDP/Megatron-LM).
-3. AgentLoopManager split batch into chunks and send each chunk to ``AgentLoopWorker``.
-4. AgentLoopWorker receive chunk and for each prompt, spawn a user defined ``AgentLoopBase`` instance, run ``run`` coroutine until end and get ``AgentLoopOutput``.
+1. PPOTrainer 从数据集中采样一批数据，并调用 ``AgentLoopManager.generate_sequences``。
+2. AgentLoopManager 会 ``wake_up`` 所有异步 LLM 服务器实例，这将同步推理引擎（vLLM/SGLang）和训练引擎（FSDP/Megatron-LM）之间的权重。
+3. AgentLoopManager 将批次拆分为块，并将每个块发送给 ``AgentLoopWorker``。
+4. AgentLoopWorker 接收块，对于每个提示，生成一个用户定义的 ``AgentLoopBase`` 实例，运行 ``run`` 协程直到结束，并获取 ``AgentLoopOutput``。
 
 .. tip::
-   AgentLoopWorker schedules multiple coroutines concurrently. If number of AgentLoopWorker equals batch_size, then each worker is response for one prompt.
+   AgentLoopWorker 会并发调度多个协程。如果 AgentLoopWorker 的数量等于 batch_size，则每个 worker 负责一个提示。
 
-In agent loop, when user need LLM generate response:
+在 Agent 循环中，当用户需要 LLM 生成响应时：
 
-5. Call ``AsyncLLMServerManager.generate`` with prompt_ids.
-6. AsyncLLMServerManager select a server instance with least request in first turn and send request to it. (In following turns, the request will be sent to the same server instance).
-7. AsyncLLMServer receive a request, issue ipc/rpc with model_runner, and generate response. (There's slight differences between vLLM and SGLang, see below).
+5. 调用 ``AsyncLLMServerManager.generate`` 并传入 prompt_ids。
+6. AsyncLLMServerManager 在第一轮选择请求最少的服务器实例并发送请求。（在后续轮次中，请求将发送到同一个服务器实例）。
+7. AsyncLLMServer 接收请求，通过 ipc/rpc 与 model_runner 交互，并生成响应。（vLLM 和 SGLang 之间存在细微差异，详见下文）。
 
-When all prompts in all AgentLoopWorker finish, AgentLoopManager gather results and return to PPOTrainer.
+当所有 AgentLoopWorker 中的所有提示完成后，AgentLoopManager 会汇总结果并返回给 PPOTrainer。
 
-8. AgentLoopManager ``sleep`` all server instances, which will free kv cache and offload weights to CPU memory.
+8. AgentLoopManager 会 ``sleep`` 所有服务器实例，这将释放 KV 缓存并将权重卸载到 CPU 内存。
 
 AsyncLLMServer
 ~~~~~~~~~~~~~~
 
-AsyncLLMServer is the abstraction of LLM server with two types of generation api:
+AsyncLLMServer 是 LLM 服务器的抽象，提供两种类型的生成 API：
 
-- `OpenAI chat completion <https://platform.openai.com/docs/api-reference/chat>`_: generate response for the given chat conversation.
-- Token in token out: generate response ids for the given token ids.
+- `OpenAI chat completion <https://platform.openai.com/docs/api-reference/chat>`_：为给定的聊天对话生成响应。
+- Token 输入输出：为给定的 token ids 生成响应 ids。
 
-We have officially supported vLLM and SGLang AsyncLLMServer, both of them implement the two api and are well tested.
-Other inference engine should be easy to plug-in by implement the ``AsyncServerBase`` class.
+我们官方支持 vLLM 和 SGLang AsyncLLMServer，两者都实现了这两个 API 并经过充分测试。其他推理引擎可以通过实现 ``AsyncServerBase`` 类轻松集成。
 
 .. code:: python
 
@@ -147,66 +142,59 @@ Chat completion vs Token in token out
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. warning::
-   The following conclusion is based on our recent experience and is still open to investigation and discussion.
+   下述结论基于我们最近的经验，仍可进一步调查和讨论。
 
-Almost all agent frameworks (LangGraph, CrewAI, LlamaIndex, etc) call LLM with OpenAI chat completion api, and 
-keep chat history as messages. So user may expect that we should use the chat completion api in multi-turn rollout.
+几乎所有智能体框架（LangGraph、CrewAI、LlamaIndex 等）都使用 OpenAI chat completion API 调用 LLM，并以消息形式维护聊天历史。因此，用户可能期望我们在多轮互动中也使用 chat completion API。
 
-But based on our recent experience on single-turn training on DAPO and multi-turn training on `retool <https://github.com/volcengine/verl/tree/main/recipe/retool>`_,
-we found the token_ids from apply the final messages may not equal to the token_ids by concat prompt_ids and response_ids in each turn.
+但基于我们在 DAPO 上进行单轮训练和 `retool <https://github.com/volcengine/verl/tree/main/recipe/retool>`_ 上进行多轮训练的近期经验，我们发现：对最终消息应用 token_ids 可能不等于在每轮中连接 prompt_ids 和 response_ids 的结果。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/multi_turn.png?raw=true
 
-**Where does this inconsistency happened?**
+**这种不一致是如何发生的？**
 
-First, the tool parser may alter the content. For example
+首先，工具解析器可能会改变内容。例如：
 
 .. code:: json
 
    {"role": "assistant", "content": "Let me call a <tool_call>...</tool_call> and get the result"}
 
-After tool_calls extraction, the messages is like this:
+工具调用提取后，消息变为：
 
 .. code:: json
 
    {"role": "assistant", "content": "Let me call a and get the result", "tool_calls": [{"name": "foo", "arguments": "{}"}]}
 
-Encode the extracted message back is not equal to the original LLM generated response_ids.
+将提取的消息重新编码（encode）后，可能不等于原始的 LLM 生成 response_ids。
 
-Second,  the `decode-encode` may also lead to inconsistency: `Agent-R1 issue#30 <https://github.com/0russwest0/Agent-R1/issues/30#issuecomment-2826155367>`_.
+其次，`decode-encode` 过程也可能导致不一致：`Agent-R1 issue#30 <https://github.com/0russwest0/Agent-R1/issues/30#issuecomment-2826155367>`_。
 
-**What is the impact of this inconsistency?**
+**这种不一致的影响是什么？**
 
-This inconsistency is not a big problem for serving/agent system, but is critical to RL training.
-It causes the trajectory deviate from the policy model distribution. We have observed that apply_chat_template
-to the final chat history messages make PPO training not even converged in single-turn.
+这种不一致对服务/智能体系统而言不是大问题，但对 RL 训练至关重要。它会导致轨迹偏离策略模型分布。我们观察到，对最终聊天历史消息应用 apply_chat_template 会使单轮 PPO 训练甚至无法收敛。
 
 vLLM
 ^^^^
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/async_vllm.png?raw=true
 
-For vLLM, the Async LLM Engine is running in same process as the server, and ModelRunner is running in same process as FSDP/Megatron-LM workers.
-Async LLM Engine communicate with ModelRunner through ZeroMQ. When server receive a request, it directly call engine to generate response_ids.
+对于 vLLM，Async LLM Engine 在与服务器相同的进程中运行，而 ModelRunner 在与 FSDP/Megatron-LM worker 相同的进程中运行。Async LLM Engine 通过 ZeroMQ 与 ModelRunner 通信。当服务器接收请求时，它直接调用引擎生成 response_ids。
 
 SGLang
 ^^^^^^
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/async_sglang.png?raw=true
 
-For SGLang, the Async LLM Engine is running in same process as FSDP/Megatron-LM worker-0, and it spawn multiple subprocesses as ModelRunner.
-Also, Async LLM Engine communicate with ModelRunner through ZeroMQ. When server receive a request, it remote call the worker-0 and get response_ids.
+对于 SGLang，Async LLM Engine 在与 FSDP/Megatron-LM worker-0 相同的进程中运行，并生成多个子进程作为 ModelRunner。同时，Async LLM Engine 通过 ZeroMQ 与 ModelRunner 通信。当服务器接收请求时，它远程调用 worker-0 并获取 response_ids。
 
 AsyncLLMServerManager
 ~~~~~~~~~~~~~~~~~~~~~
 
-AsyncLLMServerManager serve as proxy to multiple AsyncLLMServer instances, provides:
+AsyncLLMServerManager 作为多个 AsyncLLMServer 实例的代理，提供：
 
-- load balance: select a server instance with least request in first turn and send request to it.
-- sticky session: bind request_id to server instance, so that the same request_id will be sent to the same server instance in following turns.
+- 负载均衡：在第一轮选择请求最少的服务器实例并发送请求。
+- 粘性会话（sticky session）：将 request_id 绑定到服务器实例，以确保同一 request_id 在后续轮次中发送到同一个服务器实例。
 
-AsyncLLMServerManager is passed to ``AgentLoopBase.__init__``, whenever user want to interact with LLM in agent loop,
-they can call ``AsyncLLMServerManager.generate`` to generate response_ids.
+AsyncLLMServerManager 被传递给 ``AgentLoopBase.__init__``，每当用户在 Agent 循环中想要与 LLM 互动时，可以调用 ``AsyncLLMServerManager.generate`` 来生成 response_ids。
 
 .. code:: python
 
@@ -230,9 +218,9 @@ they can call ``AsyncLLMServerManager.generate`` to generate response_ids.
            """
            ...
 
-Next
+下一步
 ----
 
-- :doc:`Agentic RL Training<../start/agentic_rl>`: Quick start agentic RL training with gsm8k dataset.
-- `LangGraph MathExpression <https://github.com/volcengine/verl/tree/main/recipe/langgraph_agent/example>`_: Demonstrate how to use LangGraph to build agent loop.
-- `Retool <https://github.com/volcengine/verl/tree/main/recipe/retool>`_: End-to-end retool paper reproduction using tool agent.
+- :doc:`Agentic RL Training<../start/agentic_rl>`：使用 gsm8k 数据集快速开始 Agentic RL 训练。
+- `LangGraph MathExpression <https://github.com/volcengine/verl/tree/main/recipe/langgraph_agent/example>`_：演示如何使用 LangGraph 构建 Agent 循环。
+- `Retool <https://github.com/volcengine/verl/tree/main/recipe/retool>`_：使用工具智能体的端到端 Retool 论文复现。

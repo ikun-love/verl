@@ -1,19 +1,12 @@
+使用 FSDP 后端添加模型
+============================
 
-Add models with the FSDP backend
-==================================
-
-Last updated: 02/09/2025.
+上次更新：02/09/2025。
 
 Model
 --------------------------
 
-In principle, our FSDP backend can support any HF model and we can
-sychronoize the actor model weight with vLLM using `hf_weight_loader.py` under `third_party/vllm`.
-However, ``hf_weight_loader`` is will gather the full state_dict of a
-model during synchronization, which may cause OOM. We suggest using
-``dtensor_weight_loader`` which gather the full model parameter layer by
-layer to reduce the peak memory usage. We already support dtensor weight
-loader for the models below in `dtensor_weight_loader.py` under `third_party/vllm`:
+原则上，我们的 FSDP 后端 可以支持任何 HF 模型，我们可以使用位于 `third_party/vllm` 中的 `hf_weight_loader.py` 来同步 actor 模型权重和 vLLM。然而，``hf_weight_loader`` 会在同步期间收集模型的完整 state_dict，这可能导致 OOM（内存溢出）。我们建议使用 ``dtensor_weight_loader``，它会逐层收集完整模型参数，以减少峰值内存使用。我们已经在位于 `third_party/vllm` 的 `dtensor_weight_loader.py` 中为以下模型支持了 dtensor 权重加载器：
 
 - ``GPT2LMHeadModel``
 - ``LlamaForCausalLM``
@@ -30,20 +23,13 @@ loader for the models below in `dtensor_weight_loader.py` under `third_party/vll
 - ``Qwen2ForCausalLM``
 - ``DeepseekV2ForCausalLM``
 
-To implement ``dtensor_weight_loader`` of a model that's supported in
-vLLM, follow the guide of gemma model below:
+要为 vLLM 支持的模型实现 ``dtensor_weight_loader``，请按照以下 gemma 模型的指南操作：
 
-1. Copy the
-   ``load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]])`` from the vllm model class
-   to ``dtensor_weight_loaders.py``
-2. Modify the arguments to
-   ``(actor_weights: Dict, vllm_model: nn.Module)``
-3. Replace the ``self`` to ``vllm_model``
-4. Add the
-   ``local_loaded_weight = redistribute_dtensor(param_name=name, loaded_weights=loaded_weight)``
-   before each ``param = params_dict[name]`` and modify the following
-   weight loading using ``local_loaded_weight``.
-5. Register the implemented dtensor weight loader to ``__MODEL_DTENSOR_WEIGHT_LOADER_REGISTRY__``.
+1. 将 ``load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]])`` 函数从 vLLM 模型类复制到 ``dtensor_weight_loaders.py`` 中。
+2. 将参数修改为 ``(actor_weights: Dict, vllm_model: nn.Module)``。
+3. 将 ``self`` 替换为 ``vllm_model``。
+4. 在每个 ``param = params_dict[name]`` 之前添加 ``local_loaded_weight = redistribute_dtensor(param_name=name, loaded_weights=loaded_weight)``，并修改后续的权重加载以使用 ``local_loaded_weight``。
+5. 将实现的 dtensor 权重加载器注册到 ``__MODEL_DTENSOR_WEIGHT_LOADER_REGISTRY__``。
 
 .. code-block:: diff
 

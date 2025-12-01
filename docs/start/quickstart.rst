@@ -4,6 +4,8 @@
 Quickstart: PPO training on GSM8K dataset
 =========================================================
 
+在 GSM8K 数据集上进行 PPO 训练。
+
 Post-train a LLM using GSM8K dataset.
 
 Introduction

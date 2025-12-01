@@ -1,22 +1,22 @@
-Verl LLM Best Practices (DAPO + Qwen3-235B)
+Verl LLM 最佳实践 (DAPO + Qwen3-235B)
 ===========================================
 
-Last updated: 11/03/2025.
+最后更新：11/03/2025。
 
-Purpose
+目的
 -------
 
-This guide uses DAPO training on Qwen3-235B as a concrete example. We unpack every parameter that appears in the optimization objective, map it to Verl configuration entries, and share field-tested recommendations so you can derive sensible settings for your own workloads.
+本指南以在 Qwen3-235B 上使用 DAPO 训练为例。我们将拆解优化目标中出现的每一个参数，将其映射到 Verl 配置条目，并分享经过实地测试的推荐设置，以便您为自己的工作负载推导出合理的设置。
 
 .. note::
 
-   1. The guide only covers the subset of parameters required to reproduce the DAPO experiments discussed here. For the full list, refer to the ``config`` components in the Verl source tree: https://github.com/volcengine/verl/tree/main/verl/trainer/config
-   2. PPO and GRPO introduce KL-constrained policies. We therefore include that setup in the explanations below. You can treat all configurations mentioned here as a DAPO pipeline augmented with a KL penalty.
+   1. 本指南仅涵盖重现此处讨论的 DAPO 实验所需的参数子集。如需完整列表，请参考 Verl 源代码树中的 ``config`` 组件： https://github.com/volcengine/verl/tree/main/verl/trainer/config
+   2. PPO 和 GRPO 引入了 KL 约束策略。因此，我们在下面的解释中包含了该设置。您可以将此处提到的所有配置视为一个带有 KL 惩罚的 DAPO 管道。
 
-Optimization Objectives
+优化目标
 -----------------------
 
-DAPO objective
+DAPO 目标
 ~~~~~~~~~~~~~~
 
 .. math::
@@ -33,7 +33,7 @@ DAPO objective
 
    \text {where} \quad r_{i, t}(\theta)=\frac{\pi_\theta\left(o_{i, t} \mid q, o_{i,<t}\right)}{\pi_{\theta_{\text {old }}}\left(o_{i, t} \mid q, o_{i,<t}\right)}, \quad \hat{A}_{i, t}=\frac{R_i-\operatorname{mean}\left(\left\{R_i\right\}_{i=1}^G\right)}{\operatorname{std}\left(\left\{R_i\right\}_{i=1}^G\right)}
 
-GRPO objective
+GRPO 目标
 ~~~~~~~~~~~~~~
 
 .. math::
@@ -43,196 +43,196 @@ GRPO objective
    \frac{1}{G} \sum_{i=1}^G \frac{1}{\left|o_i\right|} \sum_{t=1}^{\left|o_i\right|}\left\{\min \left[\frac{\pi_\theta\left(o_{i, t} \mid q, o_{i,<t}\right)}{\pi_{\theta_{\text {old }}}\left(o_{i, t} \mid q, o_{i,<t}\right)} \hat{A}_{i, t}, \operatorname{clip}\left(\frac{\pi_\theta\left(o_{i, t} \mid q, o_{i,<t}\right)}{\pi_{\theta_{\text {old }}}\left(o_{i, t} \mid q, o_{i,<t}\right)}, 1-\varepsilon, 1+\varepsilon\right) \hat{A}_{i, t}\right]-\beta \mathbb{D}_{K L}\left[\pi_\theta \| \pi_{r e f}\right]\right\},
    \end{aligned}
 
-Notation Overview
+符号说明
 -----------------
 
 :math:`(q,a)\sim D`
-  - :math:`D` denotes the training dataset. For each sample, :math:`q` is the input prompt (for math tasks, the question) and :math:`a` is the target output—typically the final answer without intermediate reasoning steps.
+  - :math:`D` 表示训练数据集。对于每个样本，:math:`q` 是输入提示（针对数学任务，就是问题），:math:`a` 是目标输出——通常是最终答案，不包含中间推理步骤。
 
 :math:`G`
-  - Group size. For every prompt we sample :math:`G` independent responses.
+  - 组大小。对于每个提示，我们采样 :math:`G` 个独立响应（即生成独立答案，以支持组内对比学习）。
 
 :math:`\theta`
-  - Actor model parameters.
+  - Actor（演员）模型的参数（即策略模型的权重）。
 
 :math:`\pi`
-  - Sampling strategy that bundles the rollout backend (vLLM, sglang, etc.) and all generation hyperparameters. Because LLMs generate tokens autoregressively, rollout dominates runtime, so backend-specific tuning is critical.
+  - 采样策略，它捆绑了 rollout 后端（如 vLLM 或 sglang）和所有生成超参数。由于 LLM 是自回归生成 token，rollout 占运行时主导，因此后端特定的调优至关重要。
 
 :math:`\pi_\theta`
-  - Actor policy obtained by instantiating :math:`\pi` with parameters :math:`\theta`.
+  - 通过使用参数 :math:`\theta` 实例化 :math:`\pi` 得到的 Actor 策略。
 
 :math:`\hat{A}_{i,t}`
-  - Advantage of the :math:`i`-th sample within the group at timestep :math:`t`.
+  - 组内第 :math:`i` 个样本在时间步 :math:`t` 的优势值（奖励的标准化差异，用于指导学习方向）。
 
 :math:`R_i`
-  - Reward assigned to the :math:`i`-th sample in the group.
+  - 组内第 :math:`i` 个样本分配的奖励分值。
 
 :math:`\mathbb{D}_{KL}`
-  - KL divergence between two policies.
+  - 两个策略之间的 KL 散度（衡量策略变化程度，用于防止过度偏离原有策略）。
 
 :math:`\beta`
-  - Coefficient that weights the KL term.
+  - 对 KL 项加权的系数（控制 KL 约束的强度）。
 
 :math:`\pi_{old}`
-  - Frozen “old” policy, updated after every :math:`\texttt{train_batch_size}` samples.
+  - 冻结的“旧”策略，在每处理 ``train_batch_size`` 个样本后更新。
 
 :math:`\pi_{ref}`
-  - Reference policy used to compute the KL divergence.
+  - 用于计算 KL 散度的参考策略（通常是训练初始时的策略，以稳定学习过程）。
 
 :math:`o_i, |o_i|`
-  - :math:`o_i` is the generated output sequence for the :math:`i`-th prompt; :math:`|o_i|` is its token length.
+  - :math:`o_i` 是针对第 :math:`i` 个提示生成的输出序列；:math:`|o_i|` 是其 token 长度。
 
 :math:`\pi_\theta(o_{i,t} \mid q_i, o_{i,<t})`
-  - Probability of emitting token :math:`o_{i,t}` at timestep :math:`t` given prompt :math:`q_i` and the previously generated prefix under parameters :math:`\theta`. In practice, the rollout engine first generates full responses, then concatenates prompts and outputs for each model; with attention masks we can compute all token probabilities in one pass.
+  - 在参数 :math:`\theta` 下，给定提示 :math:`q_i` 和之前生成的序列前缀，生成第 :math:`t` 个 token 的概率。在实践中，rollout 引擎首先生成完整响应，然后为每个模型连接提示和输出；借助注意力掩码，我们可以在一次传递中计算所有 token 概率。
 
-:math:`\varepsilon_{low}` and :math:`\varepsilon_{high}`
-  - Lower and upper clipping bounds for importance sampling. DAPO adopts a clip-higher strategy, so the upper bound is different from the lower bound to prevent overly large policy updates.
+:math:`\varepsilon_{low}` 和 :math:`\varepsilon_{high}`
+  - 重要性采样（importance sampling）的下限和上限裁剪边界。DAPO 采用剪辑更高的策略，因此上限不同于下限，以防止策略更新过大。
 
-Parameter Reference
+参数参考
 -------------------
 
 :math:`(q,a)\sim D`
-  - ``data.train_files`` / ``data.val_files``:
-    Training and validation datasets. They must be stored as ``.parquet``. Use the conversion scripts under ``examples/data_preprocess`` and make sure your ``data_source`` implements the matching reward function. You can also reuse the HuggingFace dataset ``BytedTsinghua-SIA/DAPO-Math-17k``.
-  - ``data.prompt_key``:
-    Column name for prompts. Keep the default ``prompt`` unless you have a clearer schema.
-  - ``data.max_prompt_length``:
-    Upper bound on prompt length. Set it to cover the longest prompt in the corpus; when long-tail samples make it too large, lower the value and combine with ``data.truncation``.
-  - ``data.truncation``:
-    Policy for over-length inputs (truncate-left/right or raise). ``left`` works for most runs. If training logs show large ``clip_ratio`` and poor metrics, increase ``data.max_prompt_length`` or clean the data. Set to ``error`` when strict validation is required.
+  - ``data.train_files`` / ``data.val_files``：
+    训练和验证数据集。它们必须以 ``.parquet`` 格式存储。使用 ``examples/data_preprocess`` 下的转换脚本，并确保您的 ``data_source`` 实现了匹配的奖励函数。您也可以复用 HuggingFace 数据集 ``BytedTsinghua-SIA/DAPO-Math-17k``。
+  - ``data.prompt_key``：
+    提示列名。除非您有更清晰的 schema，否则保持默认的 ``prompt``。
+  - ``data.max_prompt_length``：
+    提示长度的上限。设置为涵盖语料库中最长的提示；当长尾样本使其过大时，降低该值并结合 ``data.truncation`` 使用。
+  - ``data.truncation``：
+    超长输入的政策（从左/右截断，或引发错误）。``left`` 对大多数运行有效。如果训练日志显示 ``clip_ratio`` 较大且指标较差，请增加 ``data.max_prompt_length`` 或清理数据。当需要严格验证时，设置为 ``error``。
 
 :math:`G`
-  - ``actor_rollout_ref.rollout.n``:
-    Number of generations per prompt. Typical values: GRPO 64, DAPO 16.
+  - ``actor_rollout_ref.rollout.n``：
+    每个提示的生成数量。典型值：GRPO 为 64，DAPO 为 16。
 
 :math:`\theta`
-  - ``actor_rollout_ref.model.path``:
-    Path to the actor checkpoint in HuggingFace-compatible format.
-  - ``actor_rollout_ref.actor.megatron.use_mbridge``:
-    Enable mbridge format conversion when the model was trained with Megatron. Use the latest mbridge release: https://github.com/ISEEKYAN/mbridge.
+  - ``actor_rollout_ref.model.path``：
+    HuggingFace 兼容格式的 Actor 模型检查点路径。
+  - ``actor_rollout_ref.actor.megatron.use_mbridge``：
+    当模型使用 Megatron 训练时，启用 mbridge 格式转换。使用最新的 mbridge 版本： https://github.com/ISEEKYAN/mbridge。
 
 :math:`\pi`
-  - ``actor_rollout_ref.rollout.name``:
-    Rollout backend. Verl currently supports ``vllm`` and ``sglang``—benchmark and tune according to your infrastructure.
-  - ``actor_rollout_ref.rollout.response_length`` / ``data.max_response_length``:
-    Maximum generated tokens (rollout setting takes precedence). Larger values improve quality but consume more memory and latency. Monitor ``clip_ratio``; values above 0.1 often mean you are truncating too much.
-  - ``actor_rollout_ref.rollout.gpu_memory_utilization``:
-    Target GPU memory usage during rollout. Push it as high as possible without triggering OOM; with parameter/gradient/optimizer offload enabled, 0.8–0.9 is common.
-  - ``actor_rollout_ref.rollout.tensor_model_parallel_size``:
-    Tensor parallel degree for the inference engine. Ensure ``(memory_per_gpu * gpu_memory_utilization * TP) > 2 * model_parameters`` (bf16/fp16). Increase TP gradually to expand KV cache capacity while watching communication cost—especially once TP > 8.
-  - ``actor_rollout_ref.rollout.temperature`` / ``top_p`` / ``top_k``:
-    Sampling knobs for rollout. Keep enough randomness; ``temperature=1.0``, ``top_p=1.0``, ``top_k=-1`` are good defaults.
-  - ``actor_rollout_ref.rollout.val_kwargs.temperature`` / ``top_p`` / ``top_k`` / ``do_sample`` / ``n``:
-    Sampling options for validation. Set ``temperature > 0`` to prevent repetitive thinking chains. For small test sets (e.g., AIME24) raise ``n`` (64 is a common choice) to reduce variance. A practical starting point is ``temperature=1.0``, ``top_p=0.7``, ``top_k=-1``, ``do_sample=True``, ``n=1`` and then increase ``n`` as needed.
-  - ``+actor_rollout_ref.rollout.engine_kwargs.vllm.*`` / ``+actor_rollout_ref.rollout.engine_kwargs.sglang.*``:
-    Extra backend options injected via the ``+`` syntax. Consult backend docs for exact semantics. Some switches (for example ``pipeline_parallel_size``) may not be supported yet; when TP=32, ``enable_expert_parallel=True`` can even slow down DeepSeek-V3 rollout, so benchmark carefully.
+  - ``actor_rollout_ref.rollout.name``：
+    Rollout 后端。Verl 目前支持 ``vllm`` 和 ``sglang``——根据您的基础设施进行基准测试和调优。
+  - ``actor_rollout_ref.rollout.response_length`` / ``data.max_response_length``：
+    生成的最大 token 数（rollout 设置优先）。较大的值可提高质量，但会消耗更多内存和延迟。监控 ``clip_ratio``；高于 0.1 的值通常表示截断过多。
+  - ``actor_rollout_ref.rollout.gpu_memory_utilization``：
+    Rollout 期间的目标 GPU 内存使用率。在不触发 OOM 的情况下尽可能高；启用参数/梯度/优化器卸载时，0.8–0.9 是常见值。
+  - ``actor_rollout_ref.rollout.tensor_model_parallel_size``：
+    推理引擎的张量并行度。确保 ``(memory_per_gpu * gpu_memory_utilization * TP) > 2 * model_parameters``（bf16/fp16）。逐步增加 TP 以扩展 KV 缓存容量，同时观察通信成本——尤其在 TP > 8 时。
+  - ``actor_rollout_ref.rollout.temperature`` / ``top_p`` / ``top_k``：
+    Rollout 的采样调节旋钮。保持足够的随机性；``temperature=1.0``、``top_p=1.0``、``top_k=-1`` 是良好的默认值。
+  - ``actor_rollout_ref.rollout.val_kwargs.temperature`` / ``top_p`` / ``top_k`` / ``do_sample`` / ``n``：
+    验证用的采样选项。设置 ``temperature > 0`` 以防止重复思考链。对于小型测试集（如 AIME24），提高 ``n``（64 是常见选择）以减少方差。实用起点是 ``temperature=1.0``、``top_p=0.7``、``top_k=-1``、``do_sample=True``、``n=1``，然后根据需要增加 ``n``。
+  - ``+actor_rollout_ref.rollout.engine_kwargs.vllm.*`` / ``+actor_rollout_ref.rollout.engine_kwargs.sglang.*``：
+    通过 ``+`` 语法注入的额外后端选项。请查阅后端文档获取确切语义。某些开关（如 ``pipeline_parallel_size``）可能尚不支持；在 TP=32 时，``enable_expert_parallel=True`` 甚至可能减慢 DeepSeek-V3 rollout，所以请仔细基准测试。
 
 :math:`\pi_\theta`
-  - ``data.train_batch_size``:
-    Total batch size per training iteration. Each rollout produces ``train_batch_size * n`` samples. Larger values reduce the number of rollouts but increase off-policy drift.
-  - ``actor_rollout_ref.actor.ppo_mini_batch_size``:
-    Mini-batch size per optimization step. Tune it the same way you would for standard deep learning workloads.
-  - ``actor_rollout_ref.actor.ppo_micro_batch_size_per_gpu``:
-    Samples processed per forward pass on one GPU group (a Megatron group contains TP * PP * CP GPUs). Keep it ≤ ``ppo_mini_batch_size`` and as large as memory allows.
-  - ``actor_rollout_ref.actor.use_dynamic_bsz``:
-    Enable dynamic batch sizing to adapt to sequence length and improve throughput.
-  - ``actor_rollout_ref.rollout.log_prob_max_token_len_per_gpu``:
-    Maximum tokens per GPU when computing log probabilities under dynamic batching. Set it to at least a multiple of ``max_prompt_length + max_response_length`` to prevent truncation.
-  - Megatron parallelism parameters (``pipeline_model_parallel_size`` / ``tensor_model_parallel_size`` / ``expert_model_parallel_size`` / ``expert_tensor_parallel_size`` / ``context_parallel_size``):
-    Balance PP/TP/EP/ETP/CP to match memory and network constraints. In bf16/fp16, each parameter consumes roughly ``2 / TP`` bytes; if you keep FP32 master weights or skip optimizer offload, reserve another 4–8 bytes for Adam. Activations scale with ``micro_batch_size × sequence_length × hidden_size`` and can be mitigated with gradient checkpointing, dynamic batches, or offload. Prefer increasing TP first, add PP when necessary, extend sequence capacity with CP, align EP/ETP with TP for MoE models, and keep DP minimal on constrained clusters while combining with offload. Always align the setup with hardware topology and communication cost.
-  - ``actor_rollout_ref.model.use_fused_kernels``:
-    Enable Verl’s fused kernels for supported models to squeeze out additional performance.
+  - ``data.train_batch_size``：
+    每次训练迭代的总批大小。每次 rollout 产生 ``train_batch_size * n`` 个样本。较大的值减少 rollout 次数，但增加离策略漂移（off-policy drift）。
+  - ``actor_rollout_ref.actor.ppo_mini_batch_size``：
+    每次优化步骤的迷你批大小。像标准深度学习工作负载一样调优它。
+  - ``actor_rollout_ref.actor.ppo_micro_batch_size_per_gpu``：
+    每个 GPU 组上每次前向传递处理的样本数（Megatron 组包含 TP * PP * CP 个 GPU）。保持 ≤ ``ppo_mini_batch_size`` 且尽可能大以匹配内存。
+  - ``actor_rollout_ref.actor.use_dynamic_bsz``：
+    启用动态批大小，以适应序列长度并提高吞吐量。
+  - ``actor_rollout_ref.rollout.log_prob_max_token_len_per_gpu``：
+    在动态批处理下计算对数概率时，每个 GPU 的最大 token 数。设置为至少 ``max_prompt_length + max_response_length`` 的倍数，以防止截断。
+  - Megatron 并行参数（``pipeline_model_parallel_size`` / ``tensor_model_parallel_size`` / ``expert_model_parallel_size`` / ``expert_tensor_parallel_size`` / ``context_parallel_size``）：
+    平衡 PP/TP/EP/ETP/CP 以匹配内存和网络约束。在 bf16/fp16 中，每个参数消耗约 ``2 / TP`` 字节；如果保留 FP32 主权重或跳过优化器卸载，则为 Adam 额外保留 4–8 字节。激活值随 ``micro_batch_size × sequence_length × hidden_size`` 缩放，可通过梯度检查点、动态批或卸载缓解。首先优先增加 TP，必要时添加 PP，通过 CP 扩展序列容量，针对 MoE 模型将 EP/ETP 与 TP 对齐，并在约束集群上保持 DP 最小，同时结合卸载。始终与硬件拓扑和通信成本对齐。
+  - ``actor_rollout_ref.model.use_fused_kernels``：
+    为支持的模型启用 Verl 的融合内核，以榨取额外性能。
 
 :math:`\hat{A}_{i,t}`
-  - ``algorithm.adv_estimator``:
-    Advantage estimator. Set to ``grpo`` for DAPO/GRPO.
+  - ``algorithm.adv_estimator``：
+    优势估计器。针对 DAPO/GRPO，设置为 ``grpo``。
 
 :math:`R_i`
-  - ``reward_model.reward_manager``:
-    Reward aggregation strategy. Use ``dapo`` for DAPO and ``naive`` for GRPO.
+  - ``reward_model.reward_manager``：
+    奖励聚合策略。DAPO 使用 ``dapo``，GRPO 使用 ``naive``。
 
 :math:`D_{KL}`
-  - ``algorithm.use_kl_in_reward``:
-    Whether to add a KL term to the reward. ``True`` for PPO, ``False`` for GRPO and DAPO.
-  - ``actor_rollout_ref.actor.use_kl_loss``:
-    Whether to include a KL loss term. ``False`` for PPO, ``True`` for GRPO, ``False`` for DAPO.
+  - ``algorithm.use_kl_in_reward``：
+    是否将 KL 项添加到奖励中。PPO 为 ``True``，GRPO 和 DAPO 为 ``False``。
+  - ``actor_rollout_ref.actor.use_kl_loss``：
+    是否包含 KL 损失项。PPO 为 ``False``，GRPO 为 ``True``，DAPO 为 ``False``。
 
 :math:`\beta`
-  - ``actor_rollout_ref.actor.kl_loss_coef``:
-    Weight of the KL loss. Start around 0.001. Larger values curb reward hacking but reduce exploration.
-  - ``algorithm.kl_ctrl.kl_coef``:
-    KL coefficient applied within the reward. Adjust to match your tolerance for divergence.
+  - ``actor_rollout_ref.actor.kl_loss_coef``：
+    KL 损失的权重。从 0.001 左右开始。较大的值可遏制奖励黑客化（reward hacking），但减少探索。
+  - ``algorithm.kl_ctrl.kl_coef``：
+    应用于奖励内的 KL 系数。根据您对散度的容忍度调整。
 
 :math:`\pi_{old}`
-  - ``actor_rollout_ref.rollout.log_prob_use_dynamic_bsz``:
-    Enable dynamic batching when the old policy computes log-probabilities. Recommended.
+  - ``actor_rollout_ref.rollout.log_prob_use_dynamic_bsz``：
+    当旧策略计算对数概率时，启用动态批处理。推荐。
 
 :math:`\pi_{ref}`
-  - ``actor_rollout_ref.ref.log_prob_use_dynamic_bsz``:
-    Enable dynamic batching for the reference policy. Recommended.
-  - Reference Megatron parallelism:
-    Keep ``pipeline_model_parallel_size``, ``tensor_model_parallel_size``, ``expert_model_parallel_size``, ``expert_tensor_parallel_size``, and ``context_parallel_size`` in sync with the actor.
-  - ``actor_rollout_ref.ref.megatron.param_offload``:
-    Offload reference parameters to CPU when the actor does so. Even without gradients or optimizer states, parity helps with capacity planning.
+  - ``actor_rollout_ref.ref.log_prob_use_dynamic_bsz``：
+    为参考策略启用动态批处理。推荐。
+  - 参考 Megatron 并行：
+    将 ``pipeline_model_parallel_size``、``tensor_model_parallel_size``、``expert_model_parallel_size``、``expert_tensor_parallel_size`` 和 ``context_parallel_size`` 与 Actor 保持同步。
+  - ``actor_rollout_ref.ref.megatron.param_offload``：
+    当 Actor 卸载参数到 CPU 时，也卸载参考参数。即使没有梯度或优化器状态，对等性也有助于容量规划。
 
 :math:`o_i` / :math:`|o_i|`
-  - ``actor_rollout_ref.actor.loss_agg_mode``:
-    Loss aggregation mode. Token-level ``token-mean`` matches the recommendations from Dr.GRPO and DAPO; use ``seq-mean-token-mean`` to reproduce the original GRPO behavior.
+  - ``actor_rollout_ref.actor.loss_agg_mode``：
+    损失聚合模式。Token 级 ``token-mean`` 匹配 Dr.GRPO 和 DAPO 的推荐；使用 ``seq-mean-token-mean`` 以重现原始 GRPO 行为。
 
 :math:`\pi_\theta(o_{i,t} \mid q_i,o_{i,<t})`
-  - ``actor_rollout_ref.rollout.log_prob_micro_batch_size_per_gpu`` / ``actor_rollout_ref.ref.log_prob_micro_batch_size_per_gpu``:
-    Batch size while computing token probabilities. Rollout engines generate outputs and then concatenate inputs for each model, so balance memory against throughput.
+  - ``actor_rollout_ref.rollout.log_prob_micro_batch_size_per_gpu`` / ``actor_rollout_ref.ref.log_prob_micro_batch_size_per_gpu``：
+    计算 token 概率时的批大小。Rollout 引擎生成输出，然后为每个模型拼接输入，因此平衡内存与吞吐量。
 
 :math:`\epsilon_{low}` / :math:`\epsilon_{high}`
-  - ``actor_rollout_ref.actor.clip_ratio_low`` / ``actor_rollout_ref.actor.clip_ratio_high``:
-    Importance sampling clipping bounds. For DAPO, use ``clip_ratio_low=0.2`` and ``clip_ratio_high=0.28``.
+  - ``actor_rollout_ref.actor.clip_ratio_low`` / ``actor_rollout_ref.actor.clip_ratio_high``：
+    重要性采样裁剪边界。针对 DAPO，使用 ``clip_ratio_low=0.2`` 和 ``clip_ratio_high=0.28``。
 
-vLLM inference optimizations
-  - ``actor_rollout_ref.rollout.enable_chunked_prefill``:
-    Enables chunked prefill to boost GPU utilization (vLLM only). Tune together with ``max_num_batched_tokens``.
-  - ``actor_rollout_ref.rollout.max_num_batched_tokens``:
-    Maximum tokens per batch. A practical rule of thumb is ``max(8192, max_prompt_length + max_response_length, max_model_len)``; see the vLLM docs for details.
-  - ``actor_rollout_ref.rollout.enforce_eager``:
-    Disables CUDA graphs. By default vLLM leverages CUDA graphs for speed at the cost of extra memory (not limited by ``gpu_memory_utilization``); set this to ``True`` when memory is tight.
-  - ``actor_rollout_ref.rollout.cudagraph_capture_sizes``:
-    Explicit capture batch sizes for CUDA graphs. Default is ``null``; on memory-constrained systems try ``[1, 2, 4, 8, 16, 32]``.
+vLLM 推理优化
+  - ``actor_rollout_ref.rollout.enable_chunked_prefill``：
+    启用分块预填充以提升 GPU 利用率（仅 vLLM）。与 ``max_num_batched_tokens`` 一起调优。
+  - ``actor_rollout_ref.rollout.max_num_batched_tokens``：
+    每次批的最大 token 数。实用经验法则是 ``max(8192, max_prompt_length + max_response_length, max_model_len)``；详见 vLLM 文档。
+  - ``actor_rollout_ref.rollout.enforce_eager``：
+    禁用 CUDA 图表。默认情况下 vLLM 利用 CUDA 图表以速度为代价额外消耗内存（不受 ``gpu_memory_utilization`` 限制）；内存紧缺时设为 ``True``。
+  - ``actor_rollout_ref.rollout.cudagraph_capture_sizes``：
+    CUDA 图表的显式捕获批大小。默认为 ``null``；在内存受限系统上尝试 ``[1, 2, 4, 8, 16, 32]``。
 
-Optimizer settings
-  - ``actor_rollout_ref.actor.optim.lr``:
-    Learning rate. Start around ``1e-5`` or ``1e-6``.
-  - ``actor_rollout_ref.actor.optim.lr_warmup_steps``:
-    Number of warmup steps (e.g., 10).
-  - ``actor_rollout_ref.actor.optim.weight_decay``:
-    Weight decay coefficient, typically 0.1.
-  - ``actor_rollout_ref.actor.optim.clip_grad``:
-    Gradient clipping threshold, commonly 1.
-  - ``+actor_rollout_ref.actor.optim.override_optimizer_config.optimizer_offload_fraction``:
-    Portion of optimizer updates executed on CPU. Large models such as DeepSeek benefit from enabling it with value 1.
-  - ``+actor_rollout_ref.actor.optim.override_optimizer_config.overlap_cpu_optimizer_d2h_h2d`` / ``+...use_precision_aware_optimizer`` / ``+...optimizer_cpu_offload``:
-    Companion switches for hybrid optimizers. Turn them on alongside CPU offload.
+优化器设置
+  - ``actor_rollout_ref.actor.optim.lr``：
+    学习率。从 ``1e-5`` 或 ``1e-6`` 开始。
+  - ``actor_rollout_ref.actor.optim.lr_warmup_steps``：
+    预热步数（例如 10）。
+  - ``actor_rollout_ref.actor.optim.weight_decay``：
+    权重衰减系数，通常为 0.1。
+  - ``actor_rollout_ref.actor.optim.clip_grad``：
+    梯度裁剪阈值，通常为 1。
+  - ``+actor_rollout_ref.actor.optim.override_optimizer_config.optimizer_offload_fraction``：
+    CPU 上执行的优化器更新比例。大型模型如 DeepSeek 通过将其设为 1 来启用它。
+  - ``+actor_rollout_ref.actor.optim.override_optimizer_config.overlap_cpu_optimizer_d2h_h2d`` / ``+...use_precision_aware_optimizer`` / ``+...optimizer_cpu_offload``：
+    混合优化器的伴随开关。与 CPU 卸载一起启用。
 
-Megatron-related parameters
-  - ``actor_rollout_ref.actor.megatron.param_offload`` / ``optimizer_offload`` / ``grad_offload``:
-    Offload parameters, optimizer states, and gradients to CPU when GPU memory is insufficient.
-  - ``+actor_rollout_ref.actor.megatron.override_transformer_config.recompute_method`` / ``recompute_granularity`` / ``recompute_num_layers``:
-    Gradient checkpointing controls. Enable (e.g., ``uniform``, ``full``, ``1``) to trade computation for memory.
-  - ``+actor_rollout_ref.actor.megatron.override_transformer_config.moe_router_dtype`` / ``moe_shared_expert_overlap`` / ``moe_permute_fusion`` / ``moe_enable_deepep`` / ``moe_token_dispatcher_type``:
-    Recommended MoE knobs (sample values: ``fp32``, ``False``, ``True``, ``True``, ``flex``) for stable performance.
-  - ``+actor_rollout_ref.actor.megatron.override_transformer_config.gradient_accumulation_fusion``:
-    Enables fused gradient accumulation for additional speedup.
-  - ``+actor_rollout_ref.actor.megatron.override_transformer_config.account_for_embedding_in_pipeline_split`` / ``account_for_loss_in_pipeline_split`` / ``num_layers_in_last_pipeline_stage``:
-    Pipeline-parallel adjustments when layer counts do not divide evenly. Treat embedding and loss as standalone stages and set ``num_layers_in_last_pipeline_stage`` (0 or ``${LAST_LAYER}``) when you need manual control.
+Megatron 相关参数
+  - ``actor_rollout_ref.actor.megatron.param_offload`` / ``optimizer_offload`` / ``grad_offload``：
+    当 GPU 内存不足时，将参数、优化器状态和梯度卸载到 CPU。
+  - ``+actor_rollout_ref.actor.megatron.override_transformer_config.recompute_method`` / ``recompute_granularity`` / ``recompute_num_layers``：
+    梯度检查点控制。启用（例如 ``uniform``、``full``、``1``）以用计算换取内存。
+  - ``+actor_rollout_ref.actor.megatron.override_transformer_config.moe_router_dtype`` / ``moe_shared_expert_overlap`` / ``moe_permute_fusion`` / ``moe_enable_deepep`` / ``moe_token_dispatcher_type``：
+    推荐的 MoE 开关（示例值：``fp32``、``False``、``True``、``True``、``flex``）以实现稳定性能。
+  - ``+actor_rollout_ref.actor.megatron.override_transformer_config.gradient_accumulation_fusion``：
+    启用融合梯度累积以获取额外加速。
+  - ``+actor_rollout_ref.actor.megatron.override_transformer_config.account_for_embedding_in_pipeline_split`` / ``account_for_loss_in_pipeline_split`` / ``num_layers_in_last_pipeline_stage``：
+    当层数不能均匀划分时的管道并行调整。将嵌入和损失视为独立阶段，当需要手动控制时设置 ``num_layers_in_last_pipeline_stage``（0 或 ``${LAST_LAYER}``）。
 
-Trainer
-  - ``trainer.logger``:
-    Logging backends. Use ``['console', 'wandb']`` or, on Volcano Engine ML Platform, ``['console', 'vemlp_wandb']``.
-  - ``trainer.project_name`` / ``trainer.experiment_name``:
-    Hierarchical naming for projects and experiments so you can locate runs quickly.
-  - ``trainer.n_gpus_per_node`` / ``trainer.nnodes``:
-    Number of GPUs per node and total node count. Match your cluster allocation.
-  - ``trainer.test_freq`` / ``trainer.save_freq`` / ``trainer.total_epochs``:
-    Evaluation interval, checkpoint interval, and total epochs—configure for your SLA.
-  - ``trainer.log_val_generations``:
-    Number of validation samples stored in logs. Start with 10 and adjust as needed.
-  - ``trainer.val_before_train``:
-    Run validation before training begins when you require a baseline checkpoint.
+训练器
+  - ``trainer.logger``：
+    日志后端。在 Volcano Engine ML Platform 上使用 ``['console', 'wandb']`` 或 ``['console', 'vemlp_wandb']``。
+  - ``trainer.project_name`` / ``trainer.experiment_name``：
+    项目和实验的层次命名，以便快速定位运行。
+  - ``trainer.n_gpus_per_node`` / ``trainer.nnodes``：
+    每个节点和总节点数的 GPU 数量。与您的集群分配匹配。
+  - ``trainer.test_freq`` / ``trainer.save_freq`` / ``trainer.total_epochs``：
+    评估间隔、检查点间隔和总轮数——根据您的 SLA 配置。
+  - ``trainer.log_val_generations``：
+    日志中存储的验证样本数。从 10 开始，根据需要调整。
+  - ``trainer.val_before_train``：
+    当您需要一个基准检查点时，在训练开始前运行验证。

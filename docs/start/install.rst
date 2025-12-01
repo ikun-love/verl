@@ -7,33 +7,33 @@ Requirements
 - **Python**: Version >= 3.10
 - **CUDA**: Version >= 12.8
 
-verl supports various backends. Currently, the following configurations are available:
+verl 支持多种后端。目前，可用的配置包括：
 
-- **FSDP** and **Megatron-LM** (optional) for training.
-- **SGLang**, **vLLM** and **TGI** for rollout generation.
+- **FSDP** 和 **Megatron-LM**（可选）用于训练。
+- **SGLang**、**vLLM** 和 **TGI** 用于 rollout 生成（注：rollout 指生成推理过程，用于 RL 算法中的推理阶段）。
 
 Choices of Backend Engines
 ----------------------------
 
 1. Training:
 
-We recommend using **FSDP** backend to investigate, research and prototype different models, datasets and RL algorithms. The guide for using FSDP backend can be found in :doc:`FSDP Workers<../workers/fsdp_workers>`.
+我们推荐使用 **FSDP** 后端来调查、研究并原型化不同的模型、数据集和 RL 算法。此后端的使用指南可在 :doc:`FSDP Workers<../workers/fsdp_workers>` 中找到。
 
-For users who pursue better scalability, we recommend using **Megatron-LM** backend. Currently, we support `Megatron-LM v0.13.1 <https://github.com/NVIDIA/Megatron-LM/tree/core_v0.13.1>`_. The guide for using Megatron-LM backend can be found in :doc:`Megatron-LM Workers<../workers/megatron_workers>`.
+对于追求更好可扩展性的用户，我们推荐使用 **Megatron-LM** 后端。目前，我们支持 `Megatron-LM v0.13.1 <https://github.com/NVIDIA/Megatron-LM/tree/core_v0.13.1>`_。此后端的使用指南可在 :doc:`Megatron-LM Workers<../workers/megatron_workers>` 中找到。
 
 
 2. Inference:
 
-For inference, vllm 0.8.3 and later versions have been tested for stability. We recommend turning on env var `VLLM_USE_V1=1` for optimal performance.
+对于推理，我们已经测试了 vllm 0.8.3 及更高版本的稳定性。我们推荐启用环境变量 `VLLM_USE_V1=1` 以获得最佳性能。
 
-For SGLang, refer to the :doc:`SGLang Backend<../workers/sglang_worker>` for detailed installation and usage instructions. SGLang rollout is under extensive development and offers many advanced features and optimizations. We encourage users to report any issues or provide feedback via the `SGLang Issue Tracker <https://github.com/zhaochenyang20/Awesome-ML-SYS-Tutorial/issues/106>`_.
+对于 SGLang，请参考 :doc:`SGLang Backend<../workers/sglang_worker>` 以获取详细的安装和使用说明。SGLang rollout 正在积极开发中，并提供许多高级功能和优化。我们鼓励用户通过 `SGLang Issue Tracker <https://github.com/zhaochenyang20/Awesome-ML-SYS-Tutorial/issues/106>`_ 报告任何问题或提供反馈。
 
-For huggingface TGI integration, it is usually used for debugging and single GPU exploration.
+对于 Hugging Face TGI 集成，通常用于调试和单 GPU 探索。
 
 Install from docker image
 -------------------------
 
-Start from v0.6.0, we use vllm and sglang release image as our base image.
+从 v0.6.0 版本开始，我们使用 vllm 和 sglang 发布镜像作为基础镜像。
 
 Base Image
 ::::::::::
@@ -44,7 +44,7 @@ Base Image
 Application Image
 :::::::::::::::::
 
-Upon base image, the following packages are added:
+在基础镜像之上，添加了以下软件包：
 
 - flash_attn
 - Megatron-LM
@@ -52,14 +52,14 @@ Upon base image, the following packages are added:
 - TransformerEngine
 - DeepEP
 
-Latest docker file:
+最新 docker 文件：
 
 - `Dockerfile.stable.vllm <https://github.com/volcengine/verl/blob/main/docker/Dockerfile.stable.vllm>`_
 - `Dockerfile.stable.sglang <https://github.com/volcengine/verl/blob/main/docker/Dockerfile.stable.sglang>`_
 
-All pre-built images are available in dockerhub: `verlai/verl <https://hub.docker.com/r/verlai/verl>`_. For example, ``verlai/verl:sgl055.latest``, ``verlai/verl:vllm011.latest``.
+所有预构建镜像可在 Docker Hub 上找到：`verlai/verl <https://hub.docker.com/r/verlai/verl>`_。例如，``verlai/verl:sgl055.latest``、``verlai/verl:vllm011.latest``。
 
-You can find the latest images used for development and ci in our github workflows:
+您可以在我们的 GitHub 工作流中找到用于开发和 CI 的最新镜像：
 
 - `.github/workflows/vllm.yml <https://github.com/volcengine/verl/blob/main/.github/workflows/vllm.yml>`_
 - `.github/workflows/sgl.yml <https://github.com/volcengine/verl/blob/main/.github/workflows/sgl.yml>`_
@@ -68,9 +68,9 @@ You can find the latest images used for development and ci in our github workflo
 Installation from Docker
 ::::::::::::::::::::::::
 
-After pulling the desired Docker image and installing desired inference and training frameworks, you can run it with the following steps:
+拉取所需的 Docker 镜像并安装所需的推理和训练框架后，可以按照以下步骤运行：
 
-1. Launch the desired Docker image and attach into it:
+1. 启动所需的 Docker 镜像并连接到其中：
 
 .. code:: bash
 
@@ -79,7 +79,7 @@ After pulling the desired Docker image and installing desired inference and trai
     docker exec -it verl bash
 
 
-2.	If you use the images provided, you only need to install verl itself without dependencies:
+2.	如果您使用我们提供的镜像，只需安装 verl 本身，无需依赖项：
 
 .. code:: bash
 
@@ -87,7 +87,7 @@ After pulling the desired Docker image and installing desired inference and trai
     git clone https://github.com/volcengine/verl && cd verl
     pip3 install --no-deps -e .
 
-[Optional] If you hope to switch between different frameworks, you can install verl with the following command:
+[Optional] 如果您希望在不同框架之间切换，可以使用以下命令安装 verl：
 
 .. code:: bash
 
@@ -100,34 +100,34 @@ After pulling the desired Docker image and installing desired inference and trai
 Install from custom environment
 ---------------------------------------------
 
-We recommend to use docker images for convenience. However, if your environment is not compatible with the docker image, you can also install verl in a python environment.
+我们推荐使用 Docker 镜像以方便起见。但是，如果您的环境与 Docker 镜像不兼容，也可以在 Python 环境中安装 verl。
 
 .. note::
 
-    - Dockerfile provides more details than this installation instructions. You can find examples in each Dockerfile, for example `verl0.6-cu128-torch2.8.0-fa2.7.4 Dockerfile.base <https://github.com/volcengine/verl/blob/v0.6.0/docker/verl0.6-cu128-torch2.8.0-fa2.7.4/Dockerfile.base>`_ .
+    - Dockerfile 提供的详细信息比这个安装指南更多。您可以在每个 Dockerfile 中找到示例，例如 `verl0.6-cu128-torch2.8.0-fa2.7.4 Dockerfile.base <https://github.com/volcengine/verl/blob/v0.6.0/docker/verl0.6-cu128-torch2.8.0-fa2.7.4/Dockerfile.base>`_ 。
 
 
 Pre-requisites
 ::::::::::::::
 
-For training and inference engines to utilize better and faster hardware support, CUDA/cuDNN and other dependencies are required,
-and some of the dependencies are easy to be overridden when installing other packages,
-so we put them in the :ref:`Post-installation` step.
+为了让训练和推理引擎利用更好的硬件加速支持，需要安装 CUDA/cuDNN 和其他依赖项，
+而且一些依赖项在安装其他软件包时容易被覆盖，
+因此我们将它们放在 :ref:`Post-installation` 步骤中。
 
 .. note::
 
-    - The installation steps below are recommended configurations for the latest version of verl.
+    - 以下安装步骤是针对 verl 最新版本的推荐配置。
 
-    If you are trying to customize your own environment, please ignore the strict constraints.
+    如果您试图自定义自己的环境，请忽略严格的约束。
 
-We need to install the following pre-requisites:
+我们需要安装以下先决条件：
 
 - **CUDA**: Version >= 12.8
 - **cuDNN**: Version >= 9.10.0
 - **Apex**
 
-CUDA above 12.8 is recommended to use as the docker image,
-please refer to `NVIDIA's official website <https://developer.nvidia.com/cuda-toolkit-archive>`_ for other version of CUDA.
+推荐使用高于 12.8 的 CUDA，就像 Docker 镜像一样，
+请参考 `NVIDIA 的官方网站 <https://developer.nvidia.com/cuda-toolkit-archive>`_ 以获取 CUDA 的其他版本。
 
 .. code:: bash
 
@@ -140,8 +140,8 @@ please refer to `NVIDIA's official website <https://developer.nvidia.com/cuda-to
     update-alternatives --set cuda /usr/local/cuda-12-8
 
 
-cuDNN can be installed via the following command,
-please refer to `NVIDIA's official website <https://developer.nvidia.com/rdp/cudnn-archive>`_ for other version of cuDNN.
+cuDNN 可以通过以下命令安装，
+请参考 `NVIDIA 的官方网站 <https://developer.nvidia.com/rdp/cudnn-archive>`_ 以获取 cuDNN 的其他版本。
 
 .. code:: bash
 
@@ -157,16 +157,16 @@ Install dependencies
 
 .. note::
 
-    We recommend to use a fresh new conda environment to install verl and its dependencies.
+    我们推荐使用全新的 conda 环境来安装 verl 及其依赖项。
 
-    **Notice that the inference frameworks often strictly limit your pytorch version and will directly override your installed pytorch if not paying enough attention.**
+    **请注意，推理框架通常严格限制您的 PyTorch 版本，如果不小心，它们会直接覆盖您已安装的 PyTorch。**
 
-    As a countermeasure, it is recommended to install inference frameworks first with the pytorch they needed. For vLLM, if you hope to use your existing pytorch,
-    please follow their official instructions
-    `Use an existing PyTorch installation <https://docs.vllm.ai/en/latest/getting_started/installation/gpu.html#build-wheel-from-source>`_ .
+    作为应对措施，建议首先安装推理框架及其所需的 PyTorch。对于 vLLM，如果您希望使用现有的 PyTorch，
+    请遵循他们的官方说明
+    `Use an existing PyTorch installation <https://docs.vllm.ai/en/latest/getting_started/installation/gpu.html#build-wheel-from-source>`_ 。
 
 
-1. First of all, to manage environment, we recommend using conda:
+1. 首先，为了管理环境，我们推荐使用 conda：
 
 .. code:: bash
 
@@ -174,7 +174,7 @@ Install dependencies
    conda activate verl
 
 
-2. Then, execute the ``install.sh`` script that we provided in verl:
+2. 然后，执行我们在 verl 中提供的 ``install.sh`` 脚本：
 
 .. code:: bash
 
@@ -185,12 +185,12 @@ Install dependencies
     USE_MEGATRON=0 bash scripts/install_vllm_sglang_mcore.sh
 
 
-If you encounter errors in this step, please check the script and manually follow the steps in the script.
+如果在此步骤中遇到错误，请检查脚本并手动遵循脚本中的步骤。
 
-[Optional] NVIDIA Apex is recommended for Megatron-LM training, but it's not needed if you only use FSDP backend.
-You can install it via the following command, but notice that this steps can take a very long time.
-It is recommended to set the ``MAX_JOBS`` environment variable to accelerate the installation process,
-but do not set it too large, otherwise the memory will be overloaded and your machines may hang.
+[Optional] NVIDIA Apex 推荐用于 Megatron-LM 训练，但如果您仅使用 FSDP 后端，则不需要它。
+您可以通过以下命令安装它，但请注意，此步骤可能需要很长时间。
+建议设置 ``MAX_JOBS`` 环境变量以加速安装过程，
+但不要设置得太大，否则内存会过载，您的机器可能会挂起。
 
 .. code:: bash
 
@@ -202,9 +202,7 @@ but do not set it too large, otherwise the memory will be overloaded and your ma
 Install verl
 ::::::::::::
 
-For installing the latest version of verl, the best way is to clone and
-install it from source. Then you can modify our code to customize your
-own post-training jobs.
+要安装最新版本的 verl，最好的方法是从源代码克隆并安装。这样，您就可以修改我们的代码来自定义您自己的后训练作业。
 
 .. code:: bash
 
@@ -216,27 +214,27 @@ own post-training jobs.
 Post-installation
 :::::::::::::::::
 
-Please make sure that the installed packages are not overridden during the installation of other packages.
+请确保安装的其他软件包不会覆盖已安装的软件包。
 
-The packages worth checking are:
+值得检查的软件包包括：
 
-- **torch** and torch series
+- **torch** 和 torch 系列
 - **vLLM**
 - **SGLang**
 - **pyarrow**
 - **tensordict**
-- **nvidia-cudnn-cu12**: For Magetron backend
+- **nvidia-cudnn-cu12**：用于 Magetron 后端
 
-If you encounter issues about package versions during running verl, please update the outdated ones.
+如果在运行 verl 时遇到软件包版本问题，请更新过时的软件包。
 
 
 Install with AMD GPUs - ROCM kernel support
 ------------------------------------------------------------------
 
-When you run on AMD GPUs (MI300) with ROCM platform, you cannot use the previous quickstart to run verl. You should follow the following steps to build a docker and run it.
-If you encounter any issues in using AMD GPUs running verl, feel free to contact me - `Yusheng Su <https://yushengsu-thu.github.io/>`_.
+当您在配备 AMD GPU（MI300）和 ROCM 平台的系统上运行时，无法使用之前的快速入门来运行 verl。您应该按照以下步骤构建一个 Docker 镜像并运行它。
+如果在使用 AMD GPU 运行 verl 时遇到任何问题，请随时联系我 - `Yusheng Su <https://yushengsu-thu.github.io/>`_。
 
-Find the docker for AMD ROCm: `docker/Dockerfile.rocm <https://github.com/volcengine/verl/blob/main/docker/Dockerfile.rocm>`_
+查找 AMD ROCm 的 Docker：`docker/Dockerfile.rocm <https://github.com/volcengine/verl/blob/main/docker/Dockerfile.rocm>`_
 ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
 .. code-block:: bash
@@ -313,7 +311,7 @@ Launch the container
       verl-rocm \
       /bin/bash
 
-If you do not want to root mode and require assign yourself as the user,
-Please add ``-e HOST_UID=$(id -u)`` and ``-e HOST_GID=$(id -g)`` into the above docker launch script.
+如果您不想以 root 模式运行并需要将自己指定为用户，
+请在上述 Docker 启动脚本中添加 ``-e HOST_UID=$(id -u)`` 和 ``-e HOST_GID=$(id -g)``。
 
-verl with AMD GPUs currently supports FSDP as the training engine, vLLM and SGLang as the inference engine. We will support Megatron in the future.
+verl 与 AMD GPU 目前支持 FSDP 作为训练引擎、vLLM 和 SGLang 作为推理引擎。我们将来会支持 Megatron。

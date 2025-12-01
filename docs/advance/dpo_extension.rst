@@ -3,9 +3,9 @@ Extend to other RL(HF) algorithms
 
 Last updated: 02/25/2025.
 
-We already implemented the complete training pipeline of the PPO
+We have already implemented the complete training pipeline for the PPO
 algorithms. To extend to other algorithms, we analyze the high-level
-principle to use verl and provide a tutorial to implement the DPO
+principle of using verl and provide a tutorial to implement the DPO
 algorithm. Users can follow the similar paradigm to extend to other RL algorithms.
 
 .. note:: **Key ideas**: Single process drives multi-process computation and data communication.
@@ -121,7 +121,7 @@ API: Update actor model parameters
   ``@ray.remote``
 - Computation processes are all wrapped into a ``RayWorkerGroup``.
 
-Users can reuse most of the distribtued computation logics implemented
+Users can reuse most of the distributed computation logics implemented
 in PPO algorithm, including FSDP and Megatron-LM backend in
 verl/verl/trainer/ppo.
 
@@ -215,7 +215,7 @@ This single line includes data splitting, data distribution and
 computation, and data collection.
 
 Furthermore, the model parallelism size of each model is usually fixed,
-including dp, tp, pp. So for these common distributed scenarios, we have
+including dp, tp, pp. So for these common distributed scenarios, we have
 pre-implemented specific dispatch and collect methods,in `decorator.py <https://github.com/volcengine/verl/blob/main/verl/single_controller/base/decorator.py>`_, which can be directly used to wrap the computations.
 
 .. code:: python

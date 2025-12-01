@@ -1,25 +1,18 @@
-PPO Ray Trainer
+PPO Ray 训练器
 ===============
 
-Last updated: 02/12/2025.
+最后更新：02/12/2025。
 
-We implement the RayPPOTrainer, which is a trainer runs on the driver
-process on a single CPU/GPU node (default is CPU).
+我们实现了 `RayPPOTrainer`，这是一种运行在驱动进程（driver process）上的训练器，位于单个 CPU/GPU 节点上（默认为 CPU）。
 
-The PPORayTrainer include 3 core functions for data preparation,
-WorkerGroup initialization and PPO training loop.
+该 `PPORayTrainer` 包含 3 个核心函数，分别用于数据准备、WorkerGroup 初始化和 PPO 训练循环。
 
-Data Preparation
+数据准备
 ----------------
 
-The ``PPORayTrainer``, as a single process, is responsible for loading a
-complete batch of samples (prompts) from the dataset and then dispatch
-to different worker_groups running on different GPUs.
+`PPORayTrainer` 作为一个单进程，负责从数据集中加载一整批样本（提示词），然后分发到运行在不同 GPU 上的不同 `worker_groups`。
 
-To generalize the data loading, we implement the ``RLHFDataset`` class
-to load the preprocessed parquet files, apply chat templates to the
-prompts, add padding, truncate prompts that exceed max prompt length and
-then tokenize.
+为了通用化数据加载，我们实现了 ``RLHFDataset`` 类，用于加载预处理的 parquet 文件，对提示词应用对话模板（chat templates）、添加填充、截断超出最大提示长度的提示，然后进行分词（tokenize）。
 
 .. code:: python
 
@@ -27,48 +20,40 @@ then tokenize.
                                        tokenizer=self.tokenizer,
                                        config=self.config.data)
 
-Then, the dataloader will iterate the dataset under PPO mini batch size.
+然后，数据加载器将在 PPO 小批量大小下迭代该数据集。
 
-WorkerGroup Initialization
+WorkerGroup 初始化
 --------------------------
 
-We first introduce a basic implementation of initializing the
-``WorkerGroup`` of the actor model on a given set of GPUs.
+我们首先介绍在给定 GPU 集上初始化演员模型（actor model）的 ``WorkerGroup`` 的基本实现。
 
 .. code:: python
 
-   # max_colocate_count means the number of WorkerGroups (i.e. processes) in each RayResourcePool
-   # For FSDP backend, we recommend using max_colocate_count=1 that merge all WorkerGroups into one.
-   # For Megatron backend, we recommend using max_colocate_count>1 that can utilize different WorkerGroup for differnt models
+   # max_colocate_count 表示每个 RayResourcePool 中的 WorkerGroups（即进程）数量
+   # 对于 FSDP 后端，我们推荐使用 max_colocate_count=1，将所有 WorkerGroups 合并为一个，以避免冗余。
+   # 对于 Megatron 后端，我们推荐使用 max_colocate_count>1，可以为不同模型利用不同 WorkerGroup
    resource_pool = RayResourcePool(process_on_nodes=[config.trainer.n_gpus_per_node] * config.trainer.nnodes,
                                    use_gpu=True,
                                    max_colocate_count=1)
-   # define actor rollout cls to be init on remote
+   # 定义要在远程初始化的演员 rollout 类
    actor_rollout_cls = RayClassWithInitArgs(cls=ActorRolloutWorker)
-   # define actor_rollout worker group
+   # 定义演员 rollout worker group
    actor_rollout_worker_group = MegatronRayWorkerGroup(resource_pool=resource_pool,
                                                        ray_cls_with_init=actor_rollout_cls,
                                                        default_megatron_kwargs=config.actor_rollout.megatron)
 
-Different WorkerGroups, like ``actor_rollout_worker_group`` ,
-``critic_worker_group`` and ``ref_worker_group`` lies on a separate
-process in the above implementation.
+不同的 WorkerGroups，例如 ``actor_rollout_worker_group``、``critic_worker_group`` 和 ``ref_worker_group``，在上方实现中位于单独的进程中。
 
-The driver process can then call the distributed compute function within
-the ``actor_rollout_worker_group`` and other roles to construct the RL
-training loop.
+驱动进程随后可以通过调用 ``actor_rollout_worker_group`` 及其他角色的分布式计算函数来构建 RL 训练循环。
 
-For models colocated in the same set of GPUs, we further provide a
-fine-grain optimization, which merge the ``worker_group`` of different roles
-in the same process. This optimization can save the redundant
-CUDA/distributed context in different processes.
+对于位于同一组 GPU 上的共置模型，我们进一步提供了一种细粒度优化，将不同角色的 ``worker_group`` 合并到同一进程中。这种优化可以节省不同进程中的冗余 CUDA/分布式上下文。
 
 .. code:: python
 
-   # initialize WorkerGroup
-   # NOTE: if you want to use a different resource pool for each role, which can support different parallel size,
-   # you should not use `create_colocated_worker_cls`. Instead, directly pass different resource pool to different worker groups.
-   # See TODO(url) for more information.
+   # 初始化 WorkerGroup
+   # 注意：如果你希望为每个角色使用不同的资源池（以支持不同的并行大小），请不要使用 `create_colocated_worker_cls`。
+   # 相反，直接为不同 worker groups 传递不同的资源池。
+   # 有关更多信息，请参阅 TODO(url)。
    all_wg = {}
    for resource_pool, class_dict in self.resource_pool_to_cls.items():
        worker_dict_cls = create_colocated_worker_cls(class_dict=class_dict)
@@ -88,34 +73,27 @@ CUDA/distributed context in different processes.
        self.rm_wg = all_wg['rm']
        self.rm_wg.init_model()
 
-   # we should create rollout at the end so that vllm can have a better estimation of kv cache memory
+   # 我们应该在最后创建 rollout，以便 vllm 能更好地估算 KV 缓存内存
    self.actor_rollout_wg = all_wg['actor_rollout']
    self.actor_rollout_wg.init_model()
 
-.. note:: For megatron backend, if we merge the ``worker_groups`` into the same processes, all the roles will utilize the same 3D parallel size. To optimize this, we may need to maintain several 3D process groups for each role in the same distributed context. If you want to use different 3D parallel size for different roles, please follow the similar architecture of the first code block to initialize each role's ``worker_group``
+.. note:: 对于 Megatron 后端，如果将 ``worker_groups`` 合并到同一进程中，所有角色将使用相同的 3D 并行大小。为了优化这一点，我们可能需要在同一分布式上下文中为每个角色维护多个 3D 进程组。如果你希望为不同角色使用不同的 3D 并行大小，请遵循第一个代码块的类似架构来初始化每个角色的 ``worker_group``。
 
 
-PPO Training Loop
+PPO 训练循环
 -----------------
 
-We implement the PPO training loop by calling the functions in
-worker_group of each role. The input and output data of each function is
-a ``DataProto`` object implemented in `protocol.py <https://github.com/volcengine/verl/blob/main/verl/protocol.py>`_. In the training
-loop, trainer will dispatch/collect the data to/from different GPUs
-following the transfer protocols wrapped in the workers' functions. The
-computation of PPO micro batches is processed in ``update_actor`` and
-``update_critic`` functions.
+我们通过调用每个角色的 worker_group 中的函数来实现 PPO 训练循环。每个函数的输入和输出数据都是 `protocol.py`_ 中实现的 ``DataProto`` 对象。在训练循环中，训练器将遵循封装在 worker 函数中的传输协议，向不同 GPU 分发/收集数据。PPO 微批量的计算在 ``update_actor`` 和 ``update_critic`` 函数中处理。
 
-To extend to other RLHF algorithms, such as DPO, GRPO, please refer to
-:doc:`../advance/dpo_extension`.
+要扩展到其他 RLHF 算法，如 DPO、GRPO，请参考 :doc:`../advance/dpo_extension`。
 
 .. code:: python
 
    def fit(self):
        """
-       The training loop of PPO.
-       The driver process only need to call the compute functions of the worker group through RPC to construct the PPO dataflow.
-       The light-weight advantage computation is done on the driver process.
+       PPO 的训练循环。
+       驱动进程只需通过 RPC 调用 worker group 的计算函数，即可构建 PPO 数据流。
+       轻量级的优势计算在驱动进程上完成。
        """
        from verl.utils.tracking import Tracking
        from omegaconf import OmegaConf
@@ -127,8 +105,8 @@ To extend to other RLHF algorithms, such as DPO, GRPO, please refer to
 
        global_steps = 0
 
-       # perform validation before training
-       # currently, we only support validation using the reward_function.
+       # 在训练前执行验证
+       # 目前，我们仅支持使用 reward_function 进行验证。
        if self.val_reward_fn is not None:
            val_metrics = self._validate()
            pprint(f'Initial validation metrics: {val_metrics}')
@@ -140,10 +118,10 @@ To extend to other RLHF algorithms, such as DPO, GRPO, please refer to
                batch: DataProto = DataProto.from_single_dict(batch_dict)
                # batch = batch.to('cuda')
 
-               # pop those keys for generation
+               # 为生成弹出这些键
                gen_batch = batch.pop(batch_keys=['input_ids', 'attention_mask', 'position_ids'])
 
-               # generate a batch
+               # 生成一批数据
                with Timer(name='gen', logger=None) as timer:
                    gen_batch_output = self.actor_rollout_wg.generate_sequences(gen_batch)
                metrics['timing/gen'] = timer.last
@@ -151,45 +129,44 @@ To extend to other RLHF algorithms, such as DPO, GRPO, please refer to
                batch = batch.union(gen_batch_output)
 
                if self.use_reference_policy:
-                   # compute reference log_prob
+                   # 计算参考对数概率
                    with Timer(name='ref', logger=None) as timer:
                        ref_log_prob = self.ref_policy_wg.compute_ref_log_prob(batch)
                        batch = batch.union(ref_log_prob)
                    metrics['timing/ref'] = timer.last
 
-               # compute values
+               # 计算价值
                with Timer(name='values', logger=None) as timer:
                    values = self.critic_wg.compute_values(batch)
                    batch = batch.union(values)
                metrics['timing/values'] = timer.last
 
                with Timer(name='adv', logger=None) as timer:
-                   # compute scores. Support both model and function-based.
-                   # We first compute the scores using reward model. Then, we call reward_fn to combine
-                   # the results from reward model and rule-based results.
+                   # 计算分数。支持基于模型和基于函数的混合方式。
+                   # 我们首先使用奖励模型计算分数，然后调用 reward_fn 组合奖励模型和基于规则的结果。
                    if self.use_rm:
-                       # we first compute reward model score
+                       # 我们首先计算奖励模型分数
                        reward_tensor = self.rm_wg.compute_rm_score(batch)
                        batch = batch.union(reward_tensor)
 
-                   # we combine with rule-based rm
+                   # 我们与基于规则的 rm 组合
                    reward_tensor = self.reward_fn(batch)
                    batch.batch['token_level_scores'] = reward_tensor
 
-                   # compute rewards. apply_kl_penalty if available
+                   # 计算奖励。如果可用，则应用 KL 惩罚
                    batch, kl_metrics = apply_kl_penalty(batch,
                                                            kl_ctrl=self.kl_ctrl_in_reward,
                                                            kl_penalty=self.config.algorithm.kl_penalty)
                    metrics.update(kl_metrics)
 
-                   # compute advantages, executed on the driver process
+                   # 计算优势，在驱动进程上执行
                    batch = compute_advantage(batch,
                                                self.config.algorithm.gamma,
                                                self.config.algorithm.lam,
                                                adv_estimator=self.config.algorithm.adv_estimator)
                metrics['timing/adv'] = timer.last
 
-               # update critic
+               # 更新批评者模型
                if self.use_critic:
                    with Timer(name='update_critic', logger=None) as timer:
                        critic_output = self.critic_wg.update_critic(batch)
@@ -197,16 +174,16 @@ To extend to other RLHF algorithms, such as DPO, GRPO, please refer to
                    critic_output_metrics = reduce_metrics(critic_output.meta_info['metrics'])
                    metrics.update(critic_output_metrics)
 
-               # implement critic warmup
+               # 实现批评者预热
                if self.config.trainer.critic_warmup <= global_steps:
-                   # update actor
+                   # 更新演员模型
                    with Timer(name='update_actor', logger=None) as timer:
                        actor_output = self.actor_rollout_wg.update_actor(batch)
                    metrics['timing/update_actor'] = timer.last
                    actor_output_metrics = reduce_metrics(actor_output.meta_info['metrics'])
                    metrics.update(actor_output_metrics)
 
-               # validate
+               # 验证
                if self.val_reward_fn is not None and (global_steps + 1) % self.config.trainer.test_freq == 0:
                    with Timer(name='testing', logger=None) as timer:
                        val_metrics: dict = self._validate()
@@ -214,11 +191,11 @@ To extend to other RLHF algorithms, such as DPO, GRPO, please refer to
                    metrics['timing/testing'] = timer.last
                    metrics.update(val_metrics)
 
-               # collect metrics
+               # 收集数据指标
                data_metrics = compute_data_metrics(batch=batch)
                metrics.update(data_metrics)
 
-               # TODO: make a canonical logger that supports various backend
+               # TODO: 创建一个支持各种后端的规范日志记录器
                logger.log(data=metrics, step=global_steps)
 
                if self.config.trainer.save_freq > 0 and (global_steps + 1) % self.config.trainer.save_freq == 0:
@@ -235,7 +212,7 @@ To extend to other RLHF algorithms, such as DPO, GRPO, please refer to
 
                global_steps += 1
 
-       # perform validation after training
+       # 在训练后执行验证
        if self.val_reward_fn is not None:
            val_metrics = self._validate()
            pprint(f'Final validation metrics: {val_metrics}')

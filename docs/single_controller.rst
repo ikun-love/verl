@@ -8,64 +8,40 @@ Last updated: 05/21/2025.
 Preface
 -------
 
-We prepared this document for developers of ``verl``, particularly those
-interested in understanding or contributing to the
-``verl.single_controller`` module. It is not intended for end users, but
-for contributors seeking to understand the architectural rationale and
-internal mechanics.
+我们为 ``verl`` 的开发者准备了这份文档，特别是那些希望了解或为 ``verl.single_controller`` 模块做出贡献的人。这份文档并非面向最终用户，而是为那些希望理解架构设计 rationale （原因）以及内部机制的贡献者编写的。
 
 --------------
 
 Origin
 ------
 
-The ``single_controller`` module originated from a request I received —
-to adapt a toy single-process RLHF script into a distributed system with
-minimal changes, while maintaining ease of debugging.
+``single_controller`` 模块源于我收到的一项请求 —— 将一个玩具级的单进程 RLHF（Reinforcement Learning from Human Feedback）脚本适配成分布式系统，并尽可能少的修改代码，同时保持调试的便利性。
 
-Common practice — such as using PyTorch’s Distributed Data Parallel
-(DDP) — typically involves wrapping ``nn.Module`` and launching multiple
-processes that execute the same function under different ranks. However,
-this approach presents two main limitations in the context of
-distributed RLHF: - Difficulty representing multiple DAGs as required by
-PPO; - Difficulty inspecting intermediate tensors during training.
+常见的做法 —— 例如使用 PyTorch 的 Distributed Data Parallel (DDP) —— 通常涉及包装 ``nn.Module`` 并启动多个进程，这些进程在不同 rank 下执行相同的函数。然而，这种方法在分布式 RLHF 上下文中存在两个主要局限： - 难以表示 PPO（Proximal Policy Optimization）所需的多个 DAG（Directed Acyclic Graph，有向无环图）； - 难以在训练期间检查中间张量。
 
-To maintain debuggability, we opted for a different approach — breaking
-the training loop into well-defined stages like ``generate_sequences``,
-``compute_advantages``, and so on.
+为了保持调试能力，我们选择了一种不同的方法 —— 将训练循环分解为明确定义的阶段，例如 ``generate_sequences``、 ``compute_advantages`` 等。
 
-We selected `Ray <https://www.ray.io/>`__ as the initial backend for
-``verl`` due to its ability to expose Python class methods as RPC
-endpoints. However, Ray’s default model only supports **one method call,
-one RPC**, while training LLMs typically requires coordination across
-multiple processes.
+我们选择了 Ray `Ray <https://www.ray.io/>`__ 作为 ``verl`` 的初始后端，因为它能够将 Python 类方法公开为 RPC 端点。然而，Ray 的默认模型仅支持 “一条方法调用，一次 RPC”，而训练大语言模型通常需要跨多个进程的协调。
 
-To hide this multi-Ray actors invocation for a single method from users,
-we introduced the following components:
+为了向用户隐藏单个方法的多 Ray 演员（actors）调用，我们引入了以下组件：
 
--  ``WorkerGroup`` – manages a group of remote workers and provides
-   a unified interface for multi-process distributed computation;
--  ``ResourcePool`` – binds computational resources to worker
-   processes;
--  ``ClassWithArgs`` – enables delayed remote instantiation with
-   specified initialization arguments.
+-  ``WorkerGroup`` —— 管理一组远程工作者，并为多进程分布式计算提供统一的接口；
+-  ``ResourcePool`` —— 将计算资源绑定到工作者进程；
+-  ``ClassWithArgs`` —— 支持延迟远程实例化，并指定初始化参数。
 
 --------------
 
 A Running Example: ``generate_sequences``
 -----------------------------------------
 
-To illustrate the design, we walk through how the ``generate_sequences``
-method in the ``ActorRolloutRefWorker`` class is registered and invoked
-across distributed workers.
+为了说明设计思路，我们将逐步讲解 ``ActorRolloutRefWorker`` 类中的 ``generate_sequences`` 方法如何在分布式工作者间进行注册和调用。
 
 --------------
 
 Step 1: Register with a Decorator
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The first step is to define the ``generate_sequences`` and decorate it
-with ``@register`` as it will be called in driver script.
+第一步是定义 ``generate_sequences`` 方法，并使用 ``@register`` 装饰器进行装饰，因为它将在驱动脚本中被调用。
 
 **Source:**
 `fsdp_workers.py <https://github.com/volcengine/verl/blob/c59ab2f4788f9a910836a9f2f53dcdb62dfa314e/verl/workers/fsdp_workers.py#L528>`__
@@ -79,9 +55,7 @@ with ``@register`` as it will be called in driver script.
            prompts = prompts.to(torch.cuda.current_device())
            ...
 
-The ``@register`` decorator adds metadata to the ``generate_sequences``
-method. Currently, it doesn’t alter functionality, but attaches
-attributes via a magic key (``MAGIC_ATTR``):
+``@register`` 装饰器为 ``generate_sequences`` 方法添加了元数据。目前，它不会改变功能，但会通过一个魔法键（``MAGIC_ATTR``）附加属性：
 
 **Source:**
 `decorator.py <https://github.com/volcengine/verl/blob/c59ab2f4788f9a910836a9f2f53dcdb62dfa314e/verl/single_controller/base/decorator.py#L411>`__
@@ -103,17 +77,14 @@ attributes via a magic key (``MAGIC_ATTR``):
 
        return decorator
 
-As the code shows, values of ``dispatch_mode``, ``execute_mode`` and
-``blocking`` is attached the ``generate_sequences`` method.
+如代码所示，``dispatch_mode``、``execute_mode`` 和 ``blocking`` 的值被附加到 ``generate_sequences`` 方法上。
 
 --------------
 
 Step 2: Binding During Initialization
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-These attached attributes are extracted and utilized when
-``ActorRolloutRefWorker``, wrapped in a ``RayClassWithArgs``, is passed
-into a ``RayWorkerGroup``.
+在 ``ActorRolloutRefWorker`` 被包装在 ``RayClassWithArgs`` 中并传入 ``RayWorkerGroup`` 时，这些附加属性会被提取并使用。
 
 **Source:**
 `main_generation.py <https://github.com/volcengine/verl/blob/4ae9a0fdab229f75f080e9478807783ed4c97154/verl/trainer/main_generation.py#L82>`__
@@ -124,21 +95,19 @@ into a ``RayWorkerGroup``.
    resource_pool = RayResourcePool(process_on_nodes=[config.trainer.n_gpus_per_node] * config.trainer.nnodes)
    wg = RayWorkerGroup(resource_pool=resource_pool, ray_cls_with_init=ray_cls_with_init)
 
-During the
-`initialization <https://github.com/volcengine/verl/blob/c59ab2f4788f9a910836a9f2f53dcdb62dfa314e/verl/single_controller/ray/base.py#L184>`__
-of ``RayWorkerGroup``, two key steps occur:
+在 ``RayWorkerGroup``
+`的初始化过程中 <https://github.com/volcengine/verl/blob/c59ab2f4788f9a910836a9f2f53dcdb62dfa314e/verl/single_controller/ray/base.py#L184>`__
+，会发生两个关键步骤：
 
-1. Worker instances (Ray actors) are created:
-   `RayWorkerGroup._init_with_resource_pool <https://github.com/volcengine/verl/blob/c59ab2f4788f9a910836a9f2f53dcdb62dfa314e/verl/single_controller/ray/base.py#L211>`__
-2. Methods decorated with ``@register`` are bound to ``RayWorkerGroup``:
-   `RayWorkerGroup._bind_worker_method <https://github.com/volcengine/verl/blob/c59ab2f4788f9a910836a9f2f53dcdb62dfa314e/verl/single_controller/ray/base.py#L214>`__
+1. 创建工作者实例（Ray 演员）： `RayWorkerGroup._init_with_resource_pool <https://github.com/volcengine/verl/blob/c59ab2f4788f9a910836a9f2f53dcdb62dfa314e/verl/single_controller/ray/base.py#L211>`__
+2. 将使用 ``@register`` 装饰的方法绑定到 ``RayWorkerGroup``： `RayWorkerGroup._bind_worker_method <https://github.com/volcengine/verl/blob/c59ab2f4788f9a910836a9f2f53dcdb62dfa314e/verl/single_controller/ray/base.py#L214>`__
 
 .. figure:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/worker_group_init.png?raw=true
    :alt: initialization_and_binding_of_worker_group
 
    initialization_and_binding_of_worker_group
 
-The binding procedure is the heart of ``verl.single_controller``.
+绑定过程是 ``verl.single_controller`` 的核心。
 
 **Key function:**
 `WorkerGroup._bind_worker_method <https://github.com/volcengine/verl/blob/c59ab2f4788f9a910836a9f2f53dcdb62dfa314e/verl/single_controller/base/worker_group.py#L143>`__
@@ -155,8 +124,7 @@ The binding procedure is the heart of ``verl.single_controller``.
                continue  # Skip properties
            <<<to be continue 1>>>
 
-When a method has the ``MAGIC_ATTR``, the attributes set by
-``@register`` are extracted:
+如果方法具有 ``MAGIC_ATTR``，则会提取 ``@register`` 设置的属性：
 
 .. code:: python
 
@@ -169,12 +137,8 @@ When a method has the ``MAGIC_ATTR``, the attributes set by
 
                <<<to be continue 2>>>
 
-As show in the flow chart above, these attributes are fed into
-``func_generator``. However, ``func_generator`` takes ``method_name``,
-``dispatch_fn``, ``collect_fn``, ``execute_fn``, ``blocking``. We need
-to find the corresponding ``dispatch_fn`` and ``collect_fn`` associated
-with the ``dispatch_mode`` (``DP_COMPUTE_PROTO``) from
-`DISPATCH_MODE_FN_REGISTRY <https://github.com/volcengine/verl/blob/c59ab2f4788f9a910836a9f2f53dcdb62dfa314e/verl/single_controller/base/decorator.py#L387>`__:
+如上方的流程图所示，这些属性会被传入 ``func_generator``。但是，``func_generator`` 需要 ``method_name``、``dispatch_fn``、``collect_fn``、``execute_fn`` 和 ``blocking``。我们需要从 `DISPATCH_MODE_FN_REGISTRY``DISPATCH_MODE_FN_REGISTRY <https://github.com/volcengine/verl/blob/c59ab2f4788f9a910836a9f2f53dcdb62dfa314e/verl/single_controller/base/decorator.py#L387>`__
+中查找与 ``dispatch_mode`` （``DP_COMPUTE_PROTO``）对应的 ``dispatch_fn`` 和 ``collect_fn``：
 
 .. code:: python3
 
@@ -191,8 +155,7 @@ with the ``dispatch_mode`` (``DP_COMPUTE_PROTO``) from
        ...
    }
 
-Similarly, the ``execute_fn`` is selected by ``execute_mode`` and
-extracted by:
+类似地，``execute_fn`` 根据 ``execute_mode`` 选择，并通过以下方式提取：
 
 .. code:: python
 
@@ -210,7 +173,7 @@ extracted by:
                    raise
                <<<to be continue 3>>>
 
-In this ``generate_sequences`` cases: -
+在 ``generate_sequences`` 的情况下： -
 ``dispatch_mode = Dispatch.DP_COMPUTE_PROTO`` -
 ``dispatch_fn = dispatch_dp_compute_data_proto`` -
 ``collect_fn = collect_dp_compute_data_proto`` -
@@ -219,16 +182,11 @@ In this ``generate_sequences`` cases: -
 ONE_TO_ALL v.s. DP_COMPUTE_PROTO
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-``dispatch_mode`` is associated with a ``dispatch_fn`` and a
-``collect_fn``. As the name implies, ``dispatch_fn`` processes the input
-arguments in ``WorkerGroup`` and generate a batch (list) of input
-arguments, each of which will be fed into a worker attached to the
-``WorkerGroup``.
+``dispatch_mode`` 会关联一个 ``dispatch_fn`` 和一个 ``collect_fn``。顾名思义，``dispatch_fn`` 在 ``WorkerGroup`` 中处理输入参数，并生成一批（列表）输入参数，每个参数都会送入绑定到 ``WorkerGroup`` 的工作者。
 
-``dispatch_fn`` of ``ONE_TO_ALL`` is
-`dispatch_one_to_all <https://github.com/volcengine/verl/blob/c59ab2f4788f9a910836a9f2f53dcdb62dfa314e/verl/single_controller/base/decorator.py#L119>`__,
-which just duplicates all the input arguments into N replicas, where N
-equals the number of Workers attached to the ``worker_group``:
+``ONE_TO_ALL`` 的 ``dispatch_fn`` 是
+`dispatch_one_to_all <https://github.com/volcengine/verl/blob/c59ab2f4788f9a910836a9f2f53dcdb62dfa314e/verl/single_controller/base/decorator.py#L119>`__
+，它只是将所有输入参数复制成 N 个副本，其中 N 等于绑定到 ``worker_group`` 的工作者数量：
 
 .. code:: python
 
@@ -237,11 +195,9 @@ equals the number of Workers attached to the ``worker_group``:
        kwargs = {k: [v] * worker_group.world_size for k, v in kwargs.items()}
        return args, kwargs
 
-``dispatch_fn`` of ``DP_COMPUTE_PROTO`` is
-`dispatch_dp_compute_data_proto <https://github.com/volcengine/verl/blob/c59ab2f4788f9a910836a9f2f53dcdb62dfa314e/verl/single_controller/base/decorator.py#L350>`__,
-which uses ``DataProto.chunk`` to split a large ``DataProto`` into N
-smaller ``DataProto``, where N equals the world_size (number of the
-workers) of the ``worker_group``:
+``DP_COMPUTE_PROTO`` 的 ``dispatch_fn`` 是
+`dispatch_dp_compute_data_proto <https://github.com/volcengine/verl/blob/c59ab2f4788f9a910836a9f2f53dcdb62dfa314e/verl/single_controller/base/decorator.py#L350>`__
+，它使用 ``DataProto.chunk`` 将一个大的 ``DataProto`` 拆分成 N 个较小的 ``DataProto``，其中 N 等于 ``worker_group`` 的 world_size（工作者数量）：
 
 .. code:: python
 
@@ -257,13 +213,9 @@ workers) of the ``worker_group``:
        )
        return splitted_args, splitted_kwargs
 
-The ``collect_fn`` follows the same pattern and process a batch (list)
-of returned value from all workers of a ``WorkerGroup`` and merge it
-into a list as ``collect_all_to_all`` does or a large ``DataProto`` as
-``collect_dp_compute_data_proto`` does.
+``collect_fn`` 遵循相同的模式，处理来自 ``WorkerGroup`` 所有工作者的批量（列表）返回值，并像 ``collect_all_to_all`` 那样将其合并成一个列表，或像 ``collect_dp_compute_data_proto`` 那样合并成一个大的 ``DataProto``。
 
-Finally, a new method is dynamically generated using ``func_generator``
-and added to the ``WorkerGroup`` instance:
+最后，使用 ``func_generator`` 动态生成一个新方法，并将其添加到 ``WorkerGroup`` 实例中：
 
 .. code:: python
 
@@ -284,23 +236,21 @@ and added to the ``WorkerGroup`` instance:
                except Exception as e:
                    raise ValueError(f"Fail to set method_name {method_name}") from e
 
-This makes the method invocable via the ``WorkerGroup`` interface.
+这使得该方法可以通过 ``WorkerGroup`` 接口调用。
 
 --------------
 
 Step 3: Call Chain
 ~~~~~~~~~~~~~~~~~~
 
-All the machinery above ensures that distributed calls feel identical to
-single-process ones. In the original single-process script, the code
-looks like:
+上述所有机制确保分布式调用与单进程调用感觉完全一致。在原始单进程脚本中，代码如下：
 
 .. code:: python
 
    rollout = Rollout()
    rollout.generate_sequences(batch)
 
-With ``verl``, the multiprocess program becomes:
+使用 ``verl`` 时，多进程程序变为：
 
 .. code:: python
 
@@ -312,25 +262,17 @@ With ``verl``, the multiprocess program becomes:
 
    call_chain_of_generate_sequences
 
-Behind this simple call: - ``dispatch_fn`` splits input across workers -
-``execute_fn`` performs the actual remote invocation - ``collect_fn``
-gathers the results
+在这个简单的调用背后： - ``dispatch_fn`` 将输入拆分到工作者间 - ``execute_fn`` 执行实际的远程调用 - ``collect_fn`` 收集结果
 
-All of this is abstracted away, enabling developers to write distributed
-code with minimal changes to their existing logic.
+这一切都被抽象化，使得开发者只需对现有逻辑进行最小修改即可编写分布式代码。
 
 --------------
 
 Beyond RL Post-Training: Generalizing ``verl.single_controller``
 ----------------------------------------------------------------
 
-The ``verl.single_controller`` module generalizes well beyond
-reinforcement learning. It provides a clean abstraction to batch-process
-remote method calls, with automatic input/output handling.
+``verl.single_controller`` 模块不仅适用于强化学习，还适用于更广泛的场景。它提供了一种简洁的抽象，用于批量处理远程方法调用，并自动处理输入/输出。
 
-By minimizing the gap between single-process and multi-process scripts,
-``verl.single_controller`` opens the door to distributed computing in
-broader domains — not limited to RL post-training.
+通过最小化单进程脚本与多进程脚本间的差距，``verl.single_controller`` 为更广泛的分布式计算领域开辟了大门 —— 而不仅仅是 RL 后训练。
 
-We hope this design inspires more examples and extensions from the
-community.
+我们希望这个设计能激发社区中更多示例和扩展。

@@ -1,24 +1,24 @@
-Welcome to verl's documentation!
+欢迎使用 verl 文档！
 ================================================
 
-verl is a flexible, efficient and production-ready RL training framework designed for large language models (LLMs) post-training. It is an open source implementation of the `HybridFlow <https://arxiv.org/pdf/2409.19256>`_ paper.
+verl 是一个灵活、高效且生产就绪的 RL 训练框架，专为大型语言模型（LLMs）的后训练而设计。它是 `HybridFlow <https://arxiv.org/pdf/2409.19256>`_ 论文的开源实现。
 
-verl is flexible and easy to use with:
+verl 具有灵活性和易用性：
 
-- **Easy extension of diverse RL algorithms**: The hybrid programming model combines the strengths of single-controller and multi-controller paradigms to enable flexible representation and efficient execution of complex Post-Training dataflows. Allowing users to build RL dataflows in a few lines of code.
+- **轻松扩展多样化的 RL 算法**：混合编程模型结合了单控制器和多控制器范式的优势，能够灵活表示并高效执行复杂的后训练数据流。允许用户用几行代码构建 RL 数据流。
 
-- **Seamless integration of existing LLM infra with modular APIs**: Decouples computation and data dependencies, enabling seamless integration with existing LLM frameworks, such as PyTorch FSDP, Megatron-LM, vLLM and SGLang. Moreover, users can easily extend to other LLM training and inference frameworks.
+- **通过模块化 API 无缝集成现有 LLM 基础设施**：解耦计算和数据依赖，使框架能够无缝集成现有 LLM 框架，如 PyTorch FSDP、Megatron-LM、vLLM 和 SGLang。此外，用户可以轻松扩展到其他 LLM 训练和推理框架。
 
-- **Flexible device mapping and parallelism**: Supports various placement of models onto different sets of GPUs for efficient resource utilization and scalability across different cluster sizes.
+- **灵活的设备映射和并行性**：支持将模型放置在不同 GPU 集上，以实现高效的资源利用和跨不同集群规模的可扩展性。
 
-- Ready integration with popular HuggingFace models
+- 随时与热门的 HuggingFace 模型集成
 
 
-verl is fast with:
+verl 非常快速：
 
-- **State-of-the-art throughput**: By seamlessly integrating existing SOTA LLM training and inference frameworks, verl achieves high generation and training throughput.
+- **最先进的吞吐量**：通过无缝集成现有的最先进 LLM 训练和推理框架，verl 实现了高生成和训练吞吐量。
 
-- **Efficient actor model resharding with 3D-HybridEngine**: Eliminates memory redundancy and significantly reduces communication overhead during transitions between training and generation phases.
+- **使用 3D-HybridEngine 的高效 actor 模型重分片**：消除内存冗余，并在训练和生成阶段切换期间显著减少通信开销。
 
 --------------------------------------------
 
@@ -26,7 +26,7 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 2
-   :caption: Quickstart
+   :caption: 快速入门
 
    start/install
    start/quickstart
@@ -37,27 +37,27 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 2
-   :caption: Programming guide
+   :caption: 编程指南
 
    hybrid_flow
    single_controller
 
 .. toctree::
    :maxdepth: 1
-   :caption: Data Preparation
+   :caption: 数据准备
 
    preparation/prepare_data
    preparation/reward_function
 
 .. toctree::
    :maxdepth: 2
-   :caption: Configurations
+   :caption: 配置
 
    examples/config
 
 .. toctree::
    :maxdepth: 1
-   :caption: PPO Example
+   :caption: PPO 示例
 
    examples/ppo_code_architecture
    examples/gsm8k_example
@@ -66,7 +66,7 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 1
-   :caption: Algorithms
+   :caption: 算法
 
    algo/ppo.md
    algo/grpo.md
@@ -83,7 +83,7 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 1
-   :caption: PPO Trainer and Workers
+   :caption: PPO 训练器和 Worker
 
    workers/ray_trainer
    workers/fsdp_workers
@@ -93,7 +93,7 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 1
-   :caption: Performance Tuning Guide
+   :caption: 性能调优指南
 
    perf/dpsk.md
    perf/best_practices
@@ -105,14 +105,14 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 1
-   :caption: Adding new models
+   :caption: 添加新模型
 
    advance/fsdp_extension
    advance/megatron_extension
 
 .. toctree::
    :maxdepth: 1
-   :caption: Advanced Features
+   :caption: 高级功能
 
    advance/checkpoint
    advance/rope
@@ -135,7 +135,7 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 1
-   :caption: Hardware Support
+   :caption: 硬件支持
 
    amd_tutorial/amd_build_dockerfile_page.rst
    amd_tutorial/amd_vllm_page.rst
@@ -148,7 +148,7 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 1
-   :caption: API References
+   :caption: API 参考
 
    api/data
    api/single_controller.rst
@@ -158,48 +158,46 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 2
-   :caption: FAQ
+   :caption: 常见问题
 
    faq/faq
 
 .. toctree::
    :maxdepth: 1
-   :caption: Development Notes
+   :caption: 开发说明
 
    sglang_multiturn/sandbox_fusion.rst
 
-Contribution
+贡献
 -------------
 
-verl is free software; you can redistribute it and/or modify it under the terms
-of the Apache License 2.0. We welcome contributions.
-Join us on `GitHub <https://github.com/volcengine/verl>`_, `Slack <https://join.slack.com/t/verlgroup/shared_invite/zt-2w5p9o4c3-yy0x2Q56s_VlGLsJ93A6vA>`_ and `Wechat <https://raw.githubusercontent.com/eric-haibin-lin/verl-community/refs/heads/main/WeChat.JPG>`_ for discussions.
+verl 是自由软件，你可以根据 Apache License 2.0 的条款重新分发和修改它。我们欢迎贡献。请加入我们的 `GitHub <https://github.com/volcengine/verl>`_、`Slack <https://join.slack.com/t/verlgroup/shared_invite/zt-2w5p9o4c3-yy0x2Q56s_VlGLsJ93A6vA>`_ 和 `Wechat <https://raw.githubusercontent.com/eric-haibin-lin/verl-community/refs/heads/main/WeChat.JPG>`_ 进行讨论。
 
-Contributions from the community are welcome! Please check out our `project roadmap <https://github.com/volcengine/verl/issues/710>`_ and `good first issues <https://github.com/volcengine/verl/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22>`_ to see where you can contribute.
+社区贡献者欢迎！请查看我们的 `项目路线图 <https://github.com/volcengine/verl/issues/710>`_ 和 `新手友好问题 <https://github.com/volcengine/verl/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22>`_ 了解您可以贡献的地方。
 
-Code Linting and Formatting
+代码检查和格式化
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-We use pre-commit to help improve code quality. To initialize pre-commit, run:
+我们使用 pre-commit 来帮助提升代码质量。要初始化 pre-commit，请运行：
 
 .. code-block:: bash
 
    pip install pre-commit
    pre-commit install
 
-To resolve CI errors locally, you can also manually run pre-commit by:
+要本地解决 CI 错误，您也可以手动运行 pre-commit：
 
 .. code-block:: bash
 
    pre-commit run
 
-Adding CI tests
+添加 CI 测试
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-If possible, please add CI test(s) for your new feature:
+如果可能，请为您的新功能添加 CI 测试：
 
-1. Find the most relevant workflow yml file, which usually corresponds to a ``hydra`` default config (e.g. ``ppo_trainer``, ``ppo_megatron_trainer``, ``sft_trainer``, etc).
-2. Add related path patterns to the ``paths`` section if not already included.
-3. Minimize the workload of the test script(s) (see existing scripts for examples).
+1. 找到最相关的 workflow yml 文件，该文件通常对应一个 ``hydra`` 默认配置（例如 ``ppo_trainer``、``ppo_megatron_trainer``、``sft_trainer`` 等）。
+2. 如果尚未包含，请将相关路径模式添加到 ``paths`` 部分。
+3. 最小化测试脚本的工作负载（请查看现有脚本作为示例）。
 
-We are HIRING! Send us an `email <mailto:haibin.lin@bytedance.com>`_ if you are interested in internship/FTE opportunities in MLSys/LLM reasoning/multimodal alignment.
+我们正在招聘！如果您对 MLSys/LLM 推理/多模态对齐领域的实习/全职机会感兴趣，请发送 `电子邮件 <mailto:haibin.lin@bytedance.com>`_ 给我们。

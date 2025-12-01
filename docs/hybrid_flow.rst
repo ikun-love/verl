@@ -1,150 +1,148 @@
-=========================================================
-HybridFlow Programming Guide
+HybridFlow 编程指南
 =========================================================
 
-Last updated: 06/02/2025.
+最后更新：2025/06/02。
 
 .. _vermouth: https://github.com/vermouth1992
 
-Author: `Chi Zhang <https://github.com/vermouth1992>`_
+作者：`Chi Zhang <https://github.com/vermouth1992>`_
 
-verl is an open source implementation of the paper `HybridFlow <https://arxiv.org/abs/2409.19256v2>`_ [1]_. In this section, we will introduce the basic concepts of HybridFlow, the motivation and how to program with verl APIs.
+verl 是论文 `HybridFlow <https://arxiv.org/abs/2409.19256v2>`_ [1]_ 的开源实现。在本节中，我们将介绍 HybridFlow 的基本概念、动机以及如何使用 verl API 进行编程。
 
-Motivation and Design
+动机与设计
 ------------------------
-We use dataflow to represent RL systems. [4]_.
+我们使用数据流（dataflow）来表示强化学习（RL）系统。[4]_。
 
-DataFlow
+数据流
 ~~~~~~~~~~~~~~~~~~~~
 
-Dataflow is an abstraction of computations. Neural Network training is a typical dataflow. It can be represented by computational graph. 
+数据流是计算的抽象表示。神经网络训练是一种典型的数据流。它可以通过计算图（computational graph）来表示。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/dataflow.jpeg?raw=true
-   :alt: The dataflow graph from CS231n 2024 lecture 4
+   :alt: 该数据流图来自 CS231n 2024 年第 4 讲
 
-This figure [2]_ represents the computation graph of a polynomial function followed by a sigmoid function. In the data flow of neural network computation, each node represents an operator, and each edge represents the direction of forward/backward propagation. The computation graph determines the architecture of the neural network.
+该图 [2]_ 表示了一个多项式函数后接 sigmoid 函数的计算图。在神经网络计算的数据流中，每个节点表示一个运算符，每个边表示前向/反向传播的方向。计算图决定了神经网络的架构。
 
-RL as a dataflow problem
+RL 作为数据流问题
 ++++++++++++++++++++++++++++++++++++++++++++++
 
-Reinforcement learning (RL) training can also be represented as a dataflow. Below is the dataflow graph that represents the PPO algorithm used in RLHF [3]_:
+强化学习（RL）训练也可以表示为数据流。下面是表示 RLHF 中使用的 PPO 算法的数据流图 [3]_：
 
 .. image:: https://picx.zhimg.com/70/v2-cb8ab5ee946a105aab6a563e92682ffa_1440w.avis?source=172ae18b&biz_tag=Post
-  :alt: PPO dataflow graph, credit to Zhihu 低级炼丹师
+   :alt: PPO 数据流图，由知乎用户低级炼丹师提供
 
-However, the dataflow of RL has fundamental differences compared with dataflow of neural network training as follows:
+然而，RL 的数据流与神经网络训练的数据流有着根本区别，如下所示：
 
 +--------------------------+--------------------------------------------------+---------------------+
-| Workload                 | Node                                             | Edge                |
+| 工作负载                 | 节点                                             | 边                  |
 +--------------------------+--------------------------------------------------+---------------------+
-| Neural Network Training  | Operator (+/-/matmul/softmax)                    | Tensor movement     |
+| 神经网络训练             | 运算符 (+/-/matmul/softmax)                      | 张量移动            |
 +--------------------------+--------------------------------------------------+---------------------+
-| Reinforcement Learning   | High-level operators (rollout/model forward)     | Data Movement       |
+| 强化学习                 | 高层运算符 (rollout/模型前向)                    | 数据移动            |
 +--------------------------+--------------------------------------------------+---------------------+
 
-In the case of tabular reinforcement learning, each operator is a simple scalar math operation (e.g., bellman update). In deep reinforcement learning(DRL), each operator is a high-level neural network computation such as model inference/update. This makes RL a two-level dataflow problem:
+在表格强化学习的情况下，每个运算符都是简单的标量数学运算（例如 Bellman 更新）。在深度强化学习（DRL）中，每个运算符都是高层神经网络计算，例如模型推理/更新。这使得 RL 成为一个两级数据流问题：
 
-- Control flow: defines how the high-level operators are executed (e.g., In PPO, we first perform rollout. Then, we perform advantage computation. Finally, we perform training). It expresses the **core logics of RL algorithms**.
-- Computation flow: defines the dataflow of **neural network computation** (e.g., model forward/backward/optimizer).
+- 控制流：定义高层运算符的执行方式（例如，在 PPO 中，我们首先执行 rollout。然后执行优势计算。最后执行训练）。它表达了 **RL 算法的核心逻辑**。
+- 计算流：定义 **神经网络计算** 的数据流（例如，模型前向/反向/优化器）。
 
-
-Design Choices
+设计选择
 ~~~~~~~~~~~~~~~~~~~~
-The model size used in DRL before the LLM era is typically small. Thus, the high-level neural network computation can be done in a single process. This enables embedding the computation flow inside the control flow as a single process.
+LLM 时代之前，DRL 中使用的模型大小通常较小。因此，高层神经网络计算可以在单个进程中完成。这使得可以将计算流嵌入到控制流中作为一个单进程。
 
-However, in the LLM era, the computation flow (e.g., training neural network) becomes a multi-process program. This naturally leads to two design choices:
+然而，在 LLM 时代，计算流（例如，训练神经网络）变成了多进程程序。这自然导致了两种设计选择：
 
-1. Convert the control flow into a multi-process program as well. Then colocate with computation flow (unified multi-controller)
+1. 将控制流也转换为多进程程序。然后与计算流并置（统一的多控制器）。
 
-- Advantages:
+- 优点：
 
-  - Achieves the **optimal performance** under fixed computation flow and control flow as the communication overhead in both training and data transfer is minimized.
+  - 在固定的计算流和控制流下实现 **最佳性能**，因为训练和数据传输中的通信开销最小化。
 
-- Disadvantages:
+- 缺点：
 
-  - The computation and/or control flow is **hard to reuse** from software perspective as computation code is coupled with specific controller code. For example, the training loop of PPO is generic. Say we have an PPO training flow implemented with a specific computation flow such as FSDP. Neither the control flow or computation flow can be reused if we want to switch the computation flow from FSDP to Megatron, due to the coupling of control and computation flows.
-  - Requires more efforts from the user under flexible and dynamic control flows, due to the multi-process nature of the program.
+  - 从软件角度看，计算和/或控制流 **难以复用**，因为计算代码与特定控制器代码耦合。例如，PPO 的训练循环是通用的。假设我们有一个用特定计算流（如 FSDP）实现的 PPO 训练流，如果我们想要将计算流从 FSDP 切换到 Megatron，由于控制流和计算流的耦合，控制流和计算流都无法复用。
+  - 在灵活和动态控制流下，用户需要付出更多努力，因为程序的多进程特性。
 
-2. Separate the flows: single process for the control flow and multi-process for computation flow
+2. 分离流程：控制流使用单进程，计算流使用多进程。
 
-- Advantages:
+- 优点：
 
-  - The computation flow defined elsewhere can be **easily reused** after the decoupling.
-  - The controller runs on a single process. Implementing a new RL algorithm with a **different control flow is simple and easy**.
+  - 解耦后，其他地方定义的计算流可以 **轻松复用**。
+  - 控制器运行在单进程上。使用 **不同控制流实现新的 RL 算法简单且容易**。
 
-- Disadvantages:
+- 缺点：
 
-  - Additional **data communication overhead** each time the controller process and computatation processes interact. The data has to be sent back and forth.
+  - 每次控制器进程和计算进程交互时都会产生额外的 **数据通信开销**。数据必须来回发送。
 
-In verl, the latter strategy with separate control flow and computation flow is adopted. verl is designed to decouple the control flow of RL algorithms, and the implementation of computation engines.
+在 verl 中，采用了后一种策略，将控制流和计算流分离。verl 被设计为解耦 RL 算法的控制流，以及计算引擎的实现。
 
-Overall Execution Diagram
+整体执行图
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Below is a simplified diagram denoting the execution of a reinforcement learning job. In the diagram, the controller runs on a single process, while the generator/actor workers, critic workers run on multiple processes, placed with specific resource groups. For rollout, the controller passes the data to the generator to perform sample generation. When the rollout is done, the data is passed back to controller for the next step of the algorithm. Similar execution is done for other workers. With the hybrid controller design, the data flow and computation is decoupled to provide both efficiency in computation and flexibility in defining algorithm training loops.
+下面是一个简化的图，描述了强化学习作业的执行。在该图中，控制器运行在单进程上，而生成器/演员工作器（generator/actor workers）、批评家工作器（critic workers）运行在多进程上，放置在特定的资源组中。对于 rollout，控制器将数据传递给生成器以执行采样生成。rollout 完成后，数据传递回控制器以进行算法的下一步。其他工作器执行类似的执行。通过混合控制器设计，数据流和计算被解耦，从而在计算效率和定义算法训练循环的灵活性之间取得平衡。
 
 .. figure:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/driver_worker.png?raw=true
-   :alt: The execution diagram
+   :alt: 执行图
 
-Codebase walkthrough (PPO)
+代码库导览 (PPO)
 ------------------------------------------------
 
-Entry function
+入口函数
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Code: https://github.com/volcengine/verl/blob/main/verl/trainer/main_ppo.py
+代码：https://github.com/volcengine/verl/blob/main/verl/trainer/main_ppo.py
 
-In this file, we define a remote function `main_task` that serves as the controller (driver) process as shown in the above figure. We also define a ``RewardManager``, where users can customize their reward function based on the data source in the dataset. Note that `RewardManager` should return the final token-level reward that is optimized by RL algorithms. Note that users can combine model-based rewards and rule-based rewards.
-The ``main_task`` constructs a RayPPOTrainer instance and launch the fit. Note that ``main_task`` **runs as a single process**.
+在这个文件中，我们定义了一个远程函数 `main_task`，它作为控制器（driver）进程，如上图所示。我们还定义了一个 ``RewardManager``，用户可以基于数据集中的数据源自定义奖励函数。请注意，`RewardManager` 应返回最终由 RL 算法优化的 token 级奖励。请注意，用户可以将基于模型的奖励和基于规则的奖励结合起来。
+``main_task`` 构建了一个 RayPPOTrainer 实例并启动 fit。请注意，``main_task`` **作为单进程运行**。
 
-We highly recommend that the ``main_task`` is NOT scheduled on the head of the ray cluster because ``main_task`` will consume a lot of memory but the head usually contains very few resources.
+我们强烈推荐 **不要在 Ray 集群头上调度 ``main_task``**，因为 ``main_task`` 会消耗大量内存，而头节点通常资源很少。
 
-Ray trainer
+Ray 训练器
 ~~~~~~~~~~~~~~~~~~~~
-Code: https://github.com/volcengine/verl/blob/main/verl/trainer/ppo/ray_trainer.py
+代码：https://github.com/volcengine/verl/blob/main/verl/trainer/ppo/ray_trainer.py
 
-The RayPPOTrainer manages 
+RayPPOTrainer 管理：
 
-- Worker and WorkerGroup construction
-- Runs the main loop of PPO algorithm
+- 工作器和工作器组的构建
+- 运行 PPO 算法的主循环
 
-Note that, the fit function of RayPPOTrainer **runs as a single process**.
+请注意，RayPPOTrainer 的 fit 函数 **作为单进程运行**。
 
-Worker and WorkerGroup construction
+工作器和工作器组构建
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Each workerGroup manages a list of workers that runs remotely. Note that the worker group runs in the process of its constructor.
-Each worker inside the WorkerGroup runs on a GPU. The worker group serves as a proxy for the controller process to interact with a list of workers, in order to perform certain computations. **In order to do so, we have to bind the methods of the worker into the method of the WorkerGroup and define the data dispatch and data collection**. This is done via simple decoration that will be introduced in the Worker definition section.
+每个工作器组管理运行在远程的一组工作器。请注意，工作器组在其构造函数的进程中运行。
+每个工作器组内的每个工作器在 GPU 上运行。工作器组作为控制器进程与一组工作器交互的代理，以执行某些计算。**为了做到这一点，我们必须将工作器的方法绑定到工作器组的方法上，并定义数据分发和数据收集**。这通过简单装饰来实现，将在工作器定义部分介绍。
 
-For example, in PPO, we define 3 worker groups:
+例如，在 PPO 中，我们定义了 3 个工作器组：
 
-- ActorRolloutRef: manages actor, rollout and reference policy. ActorRolloutRefWorker can be instantiated as a single actor, a single rollout, a single reference policy, a combined actor/rollout or a combined actor/rollout/ref. This design is aimed for the maximum code reuse in various scenarios. The reason for colocating actor and rollout is for fast weight transfer using nccl. The reason for coloating actor and reference is to implement an efficient lora PPO as the reference policy is simply the base model of PPO in lora. The colocation is done via ``verl.single_controller.ray.base.create_colocated_worker_cls``, where it creates a single ray remote class exposing all class methods from these roles.
-- Critic: manages the critic model
-- Reward: manages the reward model
+- ActorRolloutRef：管理演员、rollout 和参考策略。ActorRolloutRefWorker 可以实例化为单个演员、单个 rollout、单个参考策略、组合演员/rollout 或组合演员/rollout/ref。这种设计旨在最大化代码复用以适应各种场景。将演员和 rollout 并置的原因是为了使用 nccl 进行快速权重传输。将演员和参考并置的原因是为了实现高效的 LoRA PPO，因为参考策略在 LoRA 中只是 PPO 的基础模型。并置通过 ``verl.single_controller.ray.base.create_colocated_worker_cls`` 完成，它创建一个暴露所有这些角色类方法的单个 Ray 远程类。
+- Critic：管理批评家模型
+- Reward：管理奖励模型
 
-The worker group will be constructed on the resource pool it designates. The resource pool is a set of GPUs in the ray cluster.
+工作器组将在其指定的资源池上构建。资源池是 Ray 集群中的一组 GPU。
 
-Worker definition
+工作器定义
 ~~~~~~~~~~~~~~~~~~~~
 
 .. _ActorRolloutRefWorker: https://github.com/volcengine/verl/blob/main/verl/workers/fsdp_workers.py
 
-We take `ActorRolloutRefWorker <https://github.com/volcengine/verl/blob/main/verl/workers/fsdp_workers.py>`_ for an example.
-The APIs it should expose to the controller process are:
+我们以 `ActorRolloutRefWorker <https://github.com/volcengine/verl/blob/main/verl/workers/fsdp_workers.py>`_ 为例。
+它应暴露给控制器进程的 API 包括：
 
-- init_model: build the underlying model
-- generate_sequences: given prompts, generate responses
-- compute_log_prob: compute the log-probability of a generated sequence using actor
-- compute_ref_log_prob: compute the log-probability of a generated sequence using reference policy
-- save_checkpoint: save the checkpoint
+- init_model：构建底层模型
+- generate_sequences：给定提示，生成响应
+- compute_log_prob：使用演员计算生成序列的对数概率
+- compute_ref_log_prob：使用参考策略计算生成序列的对数概率
+- save_checkpoint：保存检查点
 
-Note that these methods are defined in the worker that can only be invoked via remote calls. For example, if the controller process wants to initialize the model, it has to call
+请注意，这些方法定义在工作器中，只能通过远程调用调用。例如，如果控制器进程想要初始化模型，它必须调用：
 
 .. code-block:: python
 
    for worker in actor_rollout_ref_wg:
        worker.init_model.remote()
 
-If the controller process wants to generate sequences, it has to call
+如果控制器进程想要生成序列，它必须调用：
 
 .. code-block:: python
 
@@ -157,13 +155,13 @@ If the controller process wants to generate sequences, it has to call
        output_dp_lst.append(output_future)
    output = torch.cat(ray.get(output_dp_lst), dim=0)
 
-We observe that controller process calling worker group methods in general can be divided into 3 parts:
+我们观察到，控制器进程调用工作器组方法通常可以分为 3 个部分：
 
-- Split the data into data parallel sizes
-- Dispatch the corresponding data into each worker
-- Collect and concatenate the data when the computation finishes
+- 将数据分割成数据并行大小
+- 将相应数据分发到每个工作器
+- 计算完成后收集并连接数据
 
-In verl, we design a syntax sugar to encapsulate the 3 processes into a single call from the controller process.
+在 verl 中，我们设计了一个语法糖，将 3 个过程封装成控制器进程的单个调用。
 
 .. code-block:: python
 
@@ -174,12 +172,11 @@ In verl, we design a syntax sugar to encapsulate the 3 processes into a single c
    # on the driver
    output = actor_rollout_ref_wg.generate_sequences(data)
 
-We decorate the method of the worker with a ``register`` that explicitly defines how the input data should be split and dispatched to each worker, and how the output data should be collected and concatenated by the controller. For example, ``Dispatch.DP_COMPUTE_PROTO`` splits the input data into dp chunks, dispatch each data to each worker, collect the output and concatenate the results. Note that this function requires the input and output to be a DataProto defined here (https://github.com/volcengine/verl/blob/main/verl/protocol.py).
+我们用 ``register`` 装饰工作器的方法，它明确定义了如何分割和分发输入数据到每个工作器，以及输出数据如何被控制器收集和连接。例如，``Dispatch.DP_COMPUTE_PROTO`` 将输入数据分割成 dp 块，分发每个数据到每个工作器，收集输出并连接结果。请注意，此函数要求输入和输出是此处定义的 DataProto（https://github.com/volcengine/verl/blob/main/verl/protocol.py）。
 
-
-PPO main loop
+PPO 主循环
 ~~~~~~~~~~~~~~~~~~~~
-With the aforementioned APIs, we can implement the main loop of PPO as if it is a single process program
+使用上述 API，我们可以实现 PPO 的主循环，就像它是单进程程序一样：
 
 .. code-block:: python
 
@@ -200,67 +197,67 @@ With the aforementioned APIs, we can implement the main loop of PPO as if it is 
        actor_rollout_ref_wg.update_actor(output)
        critic.update_critic(output)
 
-Takeaways
+收获
 ~~~~~~~~~~~~~~~~~~~~
-- This programming paradigm enables users to use different computation backend without modification of the control process.
-- This programming paradigm enables flexible placement (by changing the mapping of WorkerGroup and ResourcePool) without modification of the control process.
+- 这种编程范式使用户能够使用不同的计算后端，而无需修改控制进程。
+- 这种编程范式通过更改工作器组和资源池的映射，实现灵活的位置放置，而无需修改控制进程。
 
-Repository organization
+仓库组织
 ------------------------------------------------
 
-Important code files in the repository are organized as below:
+仓库中重要的代码文件组织如下：
 
 .. code-block:: bash
 
-   verl # the verl package
+   verl # verl 包
      trainer
-       main_ppo.py  # the entrypoint for RL training
+       main_ppo.py  # RL 训练的入口点
        ppo
-         ray_trainer.py  # the training loop for RL algorithms such as PPO
-       fsdp_sft_trainer.py  # the SFT trainer with FSDP backend
+         ray_trainer.py  # RL 算法如 PPO 的训练循环
+       fsdp_sft_trainer.py  # 带 FSDP 后端的 SFT 训练器
      config
-       generation.yaml  # configuration template for rollout
-       ppo_trainer.yaml  # configuration template for the RL trainer
+       generation.yaml  # rollout 的配置模板
+       ppo_trainer.yaml  # RL 训练器的配置模板
      workers
-       protocol.py  # the interface of DataProto
-       fsdp_workers.py   # the FSDP worker interfaces: ActorRolloutRefWorker, CriticWorker, RewardModelWorker
-       megatron_workers.py  # the Megatron worker interfaces: ActorRolloutRefWorker, CriticWorker, RewardModelWorker
+       protocol.py  # DataProto 的接口
+       fsdp_workers.py   # FSDP 工作器接口：ActorRolloutRefWorker, CriticWorker, RewardModelWorker
+       megatron_workers.py  # Megatron 工作器接口：ActorRolloutRefWorker, CriticWorker, RewardModelWorker
        actor
-         dp_actor.py  #  data parallel actor with FSDP backend
-         megatron_actor.py  # nD parallel actor with Megatron backend
+         dp_actor.py  # 带 FSDP 后端的数据并行演员
+         megatron_actor.py  # 带 Megatron 后端的 nD 并行演员
        critic
-         dp_critic.py  # data parallel critic with FSDP backend
-         megatron_critic.py  # nD parallel critic with FSDP backend
+         dp_critic.py  # 带 FSDP 后端的数据并行批评家
+         megatron_critic.py  # 带 FSDP 后端的数据并行批评家（原文可能有误，应为 Megatron）
        reward_model
          megatron
-           reward_model.py  # reward model with Megatron backend
+           reward_model.py  # 带 Megatron 后端的奖励模型
        rollout
          vllm
-           vllm_rollout.py  # rollout with vllm backend
-         hf_rollout.py  # rollout with huggingface TGI backend
+           vllm_rollout.py  # 带 vllm 后端的 rollout
+         hf_rollout.py  # 带 HuggingFace TGI 后端的 rollout
        sharding_manager
-         fsdp_ulysses.py  # data and model resharding when using FSDP + ulysses
-         fsdp_vllm.py  # data and model resharding when using FSDP + ulysses + vllm
-         megatron_vllm.py  # data and model resharding when using Megatron + vllm
+         fsdp_ulysses.py  # 使用 FSDP + ulysses 时的数据和模型重分片
+         fsdp_vllm.py  # 使用 FSDP + ulysses + vllm 时的数据和模型重分片
+         megatron_vllm.py  # 使用 Megatron + vllm 时的数据和模型重分片
      utils
-       dataset  # datasets for SFT/RM/RL
-       reward_score  # function based reward
-         gsm8k.py  # reward function for gsm8k dataset
-         math.py  # reward function for math dataset
-       seqlen_balancing.py  # the sequence balance optimization
+       dataset  # SFT/RM/RL 的数据集
+       reward_score  # 函数式奖励
+         gsm8k.py  # gsm8k 数据集的奖励函数
+         math.py  # math 数据集的奖励函数
+       seqlen_balancing.py  # 序列平衡优化
      models
-       llama  # Megatron implementation for llama, deepseek, mistral, etc
-       transformers  # ulysses integration with transformer models such as llama, qwen, etc
-       weight_loader_registery.py  # registry of weight loaders for loading hf ckpt into Megatron
+       llama  # llama、deepseek、mistral 等 Megatron 实现
+       transformers  # ulysses 与 transformer 模型（如 llama、qwen 等）的集成
+       weight_loader_registery.py  # 将 HF 检查点加载到 Megatron 的权重加载器注册表
      third_party
-       vllm  # adaptor for vllm's usage in RL
-         vllm_spmd  # vllm >= v0.7 adaptor
-   examples  # example scripts
-   tests  # integration and unit tests
-   .github  # the configuration of continuous integration tests
+       vllm  # RL 中 vllm 使用适配器
+         vllm_spmd  # vllm >= v0.7 适配器
+   examples  # 示例脚本
+   tests  # 集成和单元测试
+   .github  # 持续集成测试配置
 
 
-.. [1] HybridFlow: A Flexible and Efficient RLHF Framework: https://arxiv.org/abs/2409.19256v2
-.. [2] Data flow graph credit to CS231n 2024 lecture 4: https://cs231n.stanford.edu/slides/2024/lecture_4.pdf
-.. [3] PPO dataflow graph credit to 低级炼丹师 from Zhihu​: https://zhuanlan.zhihu.com/p/635757674
+.. [1] HybridFlow：一个灵活高效的 RLHF 框架：https://arxiv.org/abs/2409.19256v2
+.. [2] 数据流图来源：CS231n 2024 年第 4 讲：https://cs231n.stanford.edu/slides/2024/lecture_4.pdf
+.. [3] PPO 数据流图来源：知乎低级炼丹师：https://zhuanlan.zhihu.com/p/635757674
 .. [4] RLFlow

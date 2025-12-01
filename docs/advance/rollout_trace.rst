@@ -110,7 +110,7 @@ Usage of mlflow
 ---------------
 
 1. Basic Configuration
-~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~
 
 1. Set the ``MLFLOW_TRACKING_URI`` environment variable, which can be:
 

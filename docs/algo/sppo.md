@@ -1,18 +1,18 @@
-# Recipe: Self-Play Preference Optimization (SPPO)
+# 配方：自竞赛偏好优化 (SPPO)
 
-Last updated: 05/28/2025.
+上次更新：05/28/2025.
 
-verl provides a community recipe implementation for the paper [Self-Play Preference Optimization for Language Model Alignment](https://arxiv.org/abs/2405.00675). SPPO can significantly enhance the performance of an LLM without strong external signals such as responses or preferences from GPT-4. It can outperform the model trained with iterative direct preference optimization (DPO), among other methods. SPPO is theoretically grounded, ensuring that the LLM can converge to the von Neumann winner (i.e., Nash equilibrium) under general, potentially intransitive preference, and empirically validated through extensive evaluations on multiple datasets.
+verl 提供了针对论文 [Self-Play Preference Optimization for Language Model Alignment](https://arxiv.org/abs/2405.00675) 的社区配方实现。 SPPO（自竞赛偏好优化）可以在没有强外部信号（如 GPT-4 的响应或偏好）的情况下显著提升大语言模型 (LLM) 的性能。它甚至能超越使用迭代直接偏好优化 (Iterative Direct Preference Optimization, DPO) 等方法训练的模型。SPPO 在理论上有坚实基础，能够在大语言模型在一般情况下（甚至是非传递性偏好）收敛到 von Neumann 赢家（即纳什均衡），并通过在多个数据集上的广泛评估得到了实证验证。
 
-Paper Authors: [Yue Wu](https://yuewu.us/)\*, [Zhiqing Sun](https://www.cs.cmu.edu/~zhiqings/)\*, [Huizhuo Yuan](https://scholar.google.com/citations?user=8foZzX4AAAAJ)\*, [Kaixuan Ji](https://scholar.google.com/citations?user=FOoKDukAAAAJ), [Yiming Yang](https://www.cs.cmu.edu/~yiming/), [Quanquan Gu](https://web.cs.ucla.edu/~qgu/)
+论文作者：[Yue Wu](https://yuewu.us/)\*、[Zhiqing Sun](https://www.cs.cmu.edu/~zhiqings/)\*、[Huizhuo Yuan](https://scholar.google.com/citations?user=8foZzX4AAAAJ)\*、[Kaixuan Ji](https://scholar.google.com/citations?user=FOoKDukAAAAJ)、[Yiming Yang](https://www.cs.cmu.edu/~yiming/)、[Quanquan Gu](https://web.cs.ucla.edu/~qgu/)
 
-verl Implementation Authors: [Yuhao Yang](https://github.com/yhyang201), [Chenyang Zhao](https://github.com/zhaochenyang20)
+verl 实现作者：[Yuhao Yang](https://github.com/yhyang201)、[Chenyang Zhao](https://github.com/zhaochenyang20)
 
 [[Webpage](https://uclaml.github.io/SPPO/)] [[Huggingface](https://huggingface.co/papers/2405.00675)] [[Paper](https://arxiv.org/abs/2405.00675)][[Original Implementation](https://github.com/uclaml/SPPO)]
 
-## Reproduce the Experiment
+## 重现实验
 
-We evaluate the performance of SPPO on the MATH dataset. Starting from an initial score of 46.6 with Qwen2.5-7B-Instruct, we achieve a score of 65.6 after 20 epochs of training, placing our model approximately in the top 20 on the [MATH leaderboard](https://paperswithcode.com/sota/math-word-problem-solving-on-math). It's important to note that verl's internal evaluation metrics may not perfectly align with the official evaluation methodology for Qwen2.5-7B-Instruct. Therefore, for consistency and fair comparison, we report only the results based on verl's evaluation framework.
+我们使用 MATH 数据集评估 SPPO 的性能。从 Qwen2.5-7B-Instruct 的初始得分 46.6 开始，经过 20 轮训练后，我们达到了 65.6 的得分，使我们的模型在 [MATH 排行榜](https://paperswithcode.com/sota/math-word-problem-solving-on-math) 上大约进入前 20 名。需要注意的是，verl 内部的评估指标可能与 Qwen2.5-7B-Instruct 的官方评估方法不完全一致。因此，为了保持一致性和公平比较，我们仅报告基于 verl 评估框架的结果。
 
 ```
 git clone git@github.com:volcengine/verl.git
@@ -28,7 +28,7 @@ export CUDA_VISIBLE_DEVICES=0,1,2,3
 bash recipe/sppo/run_qwen2.5-7b_rm.sh
 ```
 
-Note that the installation would occasionally fail to install flash-attn. If this happens, you can install it manually by running:
+请注意，安装过程偶尔可能会失败安装 flash-attn。如果发生这种情况，您可以通过运行以下命令手动安装：
 
 ```bash
 python3 -m uv pip install wheel
@@ -36,9 +36,9 @@ python3 -m uv pip install packaging
 python3 -m uv pip install flash-attn --no-build-isolation --no-deps
 ```
 
-## Acknowledgement
+## 致谢
 
-We sincerely thank the contribution and guidance from:
+我们衷心感谢以下人员的贡献和指导：
 
 - [Yue Wu](https://yuewu.us/)
 - [Chendong Wang](https://cdwang96.github.io/)

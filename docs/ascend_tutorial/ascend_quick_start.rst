@@ -1,9 +1,9 @@
-Ascend Quickstart
+昇腾快速开始
 ===================================
 
-Last updated: 11/14/2025.
+最后更新：11/14/2025。
 
-我们在 verl 上增加对华为昇腾设备的支持。
+我们已经在 verl 中添加了对华为昇腾设备的支持。
 
 硬件支持
 -----------------------------------
@@ -59,7 +59,7 @@ vllm & vllm-ascend
     cd vllm-ascend
     pip install -e .
 
-安装verl
+安装 verl
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. code-block:: bash
@@ -69,10 +69,10 @@ vllm & vllm-ascend
     pip install -r requirements-npu.txt
     pip install -e .
 
-DockerFile镜像构建
+DockerFile 镜像构建
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-如需要通过DockerFile构建镜像， 请参考 `文档 <https://github.com/volcengine/verl/tree/main/docs/ascend_tutorial/dockerfile_build_guidance.rst>`_ 。
+如需要通过 Dockerfile 构建镜像，请参考 `文档 <https://github.com/volcengine/verl/tree/main/docs/ascend_tutorial/dockerfile_build_guidance.rst>`_ 。
 
 其他三方库说明
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -89,11 +89,11 @@ DockerFile镜像构建
 | liger-kernel  | not supported  |
 +---------------+----------------+
 
-1. 支持通过 transformers 使能 --flash_attention_2， transformers 需大于等于 4.57.1版本。
-2. 需要安装triton-ascend，保障vLLM正常推理。
-3. 不支持通过 flash_attn 使能 flash attention 加速。
-4. 不支持 liger-kernel 使能。
-5. 针对 x86 服务器，需要安装 cpu 版本的 torchvision。
+1. 支持通过 transformers 启用 --flash_attention_2，transformers 需大于等于 4.57.1 版本。
+2. 需要安装 triton-ascend，以确保 vLLM 正常推理。
+3. 不支持通过 flash_attn 启用 flash attention 加速。
+4. 不支持 liger-kernel 启用。
+5. 针对 x86 服务器，需要安装 CPU 版本的 torchvision。
 
 .. code-block:: bash
 
@@ -102,15 +102,15 @@ DockerFile镜像构建
 
 快速开始
 -----------------------------------
-正式使用前，建议您通过对Qwen2.5-0.5B GRPO的训练尝试以检验环境准备和安装的正确性。
+正式使用前，建议您通过对 Qwen2.5-0.5B GRPO 的训练尝试以检验环境准备和安装的正确性。
 
-1.下载数据集并将数据集预处理为parquet格式，以便包含计算RL奖励所需的必要字段
+1. 下载数据集并将数据集预处理为 parquet 格式，以便包含计算 RL 奖励所需的必要字段
 
 .. code-block:: bash
 
     python3 examples/data_preprocess/gsm8k.py --local_save_dir ~/data/gsm8k
 
-2.执行训练
+2. 执行训练
 
 .. code-block:: bash
 
@@ -159,11 +159,11 @@ DockerFile镜像构建
         trainer.total_epochs=1 \
         trainer.device=npu $@
 
-(可选) 设置MindSpeed训练后端指导
+(可选) 设置 MindSpeed 训练后端指导
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 1. 参考 `MindSpeed README <https://gitcode.com/Ascend/MindSpeed>`_ 说明安装 MindSpeed 加速库。
 
-2. 使能 verl worker 模型 ``strategy`` 配置为 ``megatron`` ，例如 ``actor_rollout_ref.actor.strategy=megatron``。
+2. 启用 verl worker 模型 ``strategy`` 配置为 ``megatron`` ，例如 ``actor_rollout_ref.actor.strategy=megatron``。
 
 3. MindSpeed 自定义入参可通过 ``override_transformer_config`` 参数传入，例如对 actor 模型开启 FA 特性可使用 ``+actor_rollout_ref.actor.megatron.override_transformer_config.use_flash_attn=True``。
 
@@ -172,7 +172,7 @@ DockerFile镜像构建
 支持现状
 -----------------------------------
 
-**表1** RL类算法
+**表 1** RL 类算法
 
 +-----------------------+-------------------------+-------------------+-------------------+--------------------------+
 | algorithm             |         model           |   actor.strategy  |   rollout.name    |         hardware         |
@@ -208,7 +208,7 @@ DockerFile镜像构建
 |   One_Step_Off_Policy | Qwen3-8B                |        FSDP       |    vllm-ascend    |    Atlas 800T A3         |
 +-----------------------+-------------------------+-------------------+-------------------+--------------------------+
 
-**表2** SFT类算法
+**表 2** SFT 类算法
 
 +-----------+-------------------------+-------------------+----------------------+
 | algorithm |         model           |   actor.strategy  |        hardware      |
@@ -217,8 +217,6 @@ DockerFile镜像构建
 +-----------+-------------------------+-------------------+----------------------+
 | ReTool-SFT| Qwen2.5-7B-instruct     |        FSDP       |   Atlas 900 A2 PODc  |
 +-----------+-------------------------+-------------------+----------------------+
-
-
 
 计划
 -----------------------------------
@@ -229,4 +227,4 @@ DockerFile镜像构建
 
 声明
 -----------------------------------
-verl中提供的ascend支持代码、Dockerfile、镜像皆为参考样例，如在生产环境中使用请通过官方正式途径沟通，谢谢。
+verl 中提供的 ascend 支持代码、Dockerfile、镜像皆为参考样例，如在生产环境中使用请通过官方正式途径沟通，谢谢。

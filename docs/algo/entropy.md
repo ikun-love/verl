@@ -1,11 +1,11 @@
-# Recipe: Entropy Mechanism
+# 配方：熵机制
 
 Last updated: 06/27/2025.
 
 
 <div align="center">
 
-  The Entropy Mechanism of Reinforcement Learning for Large Language Model Reasoning.
+  大型语言模型推理中强化学习的环境机制。
 
 [![Paper](https://img.shields.io/badge/paper-A42C25?style=for-the-badge&logo=arxiv&logoColor=white)](https://arxiv.org/pdf/2505.22617)  [![Github](https://img.shields.io/badge/PRIME-000000?style=for-the-badge&logo=github&logoColor=000&logoColor=white)](https://github.com/PRIME-RL/Entropy-Mechanism-of-RL) [![alphaXiv](https://img.shields.io/badge/discussion-A42C25?style=for-the-badge&logo=arxiv&logoColor=white&color=blue
 )](https://www.alphaxiv.org/abs/2505.22617) [![Twitter](https://img.shields.io/badge/Twitter-%23000000.svg?style=for-the-badge&logo=twitter&logoColor=white)](https://x.com/stingning/status/1928088554166505667) [![Twitter](https://img.shields.io/badge/Twitter-%23000000.svg?style=for-the-badge&logo=twitter&logoColor=white)](https://x.com/charlesfornlp/status/1928089451080585283) [![Twitter-ak](https://img.shields.io/badge/Twitter-%23000000.svg?style=for-the-badge&logo=twitter&logoColor=white)](https://x.com/_akhaliq/status/1928077929105268861)
@@ -13,31 +13,31 @@ Last updated: 06/27/2025.
 
 <div align="center" style="font-family: Arial, sans-serif;">
   <p>
-    <a href="#🎉news" style="text-decoration: none; font-weight: bold;">🎉 News</a> •
-    <a href="#✨getting-started" style="text-decoration: none; font-weight: bold;">✨ Getting Started</a> •
-    <a href="#📖introduction" style="text-decoration: none; font-weight: bold;">📖 Introduction</a>
+    <a href="#🎉news" style="text-decoration: none; font-weight: bold;">🎉 新闻</a> •
+    <a href="#✨getting-started" style="text-decoration: none; font-weight: bold;">✨ 快速开始</a> •
+    <a href="#📖introduction" style="text-decoration: none; font-weight: bold;">📖 介绍</a>
   </p>
   <p>
-    <a href="#🎈citation" style="text-decoration: none; font-weight: bold;">🎈 Citation</a> •
-    <a href="#🌻acknowledgement" style="text-decoration: none; font-weight: bold;">🌻 Acknowledgement</a> •
-    <a href="#📬Contact" style="text-decoration: none; font-weight: bold;">📬 Contact</a> •
-    <a href="#📈star-history" style="text-decoration: none; font-weight: bold;">📈 Star History</a>
+    <a href="#🎈citation" style="text-decoration: none; font-weight: bold;">🎈 引用</a> •
+    <a href="#🌻acknowledgement" style="text-decoration: none; font-weight: bold;">🌻 致谢</a> •
+    <a href="#📬Contact" style="text-decoration: none; font-weight: bold;">📬 联系方式</a> •
+    <a href="#📈star-history" style="text-decoration: none; font-weight: bold;">📈 星标历史</a>
   </p>
 </div>
 
 </div>
 
 
-## 🎉News
+## 🎉新闻
 
-- **[2025/05/29]** 🎉 Ranked **#1** of the day on [Huggingface Daily Papers](https://huggingface.co/papers?date=2025-05-29).
-- **[2025/05/29]** Released our Paper on arXiv. See [here](https://arxiv.org/pdf/2505.22617). We provide insights into the entropy mechanism of RL for LLMs and propose two simple yet effective strategies to alleviate the entropy collapse. 
+- **[2025/05/29]** 🎉 在 [Huggingface Daily Papers](https://huggingface.co/papers?date=2025-05-29) 上排名当天第一。
+- **[2025/05/29]** 在 arXiv 上发布了我们的论文。详情请见 [这里](https://arxiv.org/pdf/2505.22617)。我们深入探讨了大型语言模型（LLMs）中强化学习（RL）的熵机制，并提出了两种简单但有效的策略来缓解熵崩溃问题（熵崩溃指的是模型在训练过程中策略熵急剧下降，导致过度自信和性能饱和）。
 
 
 
-## ✨Getting started
+## ✨快速开始
 
-After preparing the training data, for training Qwen2.5-7B on a single node, taking the KL-Cov approach as an example, you can simply run:
+准备好训练数据后，对于在单节点上训练 Qwen2.5-7B，以 KL-Cov 方法为例，你可以简单运行：
 
 ```
 cd verl
@@ -45,7 +45,7 @@ conda activate your_env
 bash recipe/dapo/7b_kl_cov.sh
 ```
 
-While for training Qwen2.5-32B on multi nodes, you can run the following commands:
+而对于在多节点上训练 Qwen2.5-32B，你可以运行以下命令：
 
 ```
 cd verl
@@ -53,29 +53,29 @@ conda activate your_env
 bash recipe/dapo/32b_kl_cov.sh
 ```
 
-## 📖Introduction
+## 📖介绍
 
 <div align="left">
   <img src="https://github.com/PRIME-RL/Entropy-Mechanism-of-RL/blob/main/figures/e2a.jpg?raw=true" alt="issue" style="width: 96%; height: auto;">
 </div>
 
-This paper addresses the entropy collapse issue in scaling reinforcement learning (RL) for large language models (LLMs), where policy entropy drops sharply during training, leading to overconfidence and performance saturation. We empirically establish a relationship between entropy ($H$) and performance ($R$): $R=−aexp(H)+b$, showing performance is bottlenecked by entropy exhaustion. 
+本文探讨了在为大型语言模型（LLMs）扩展强化学习（RL）时出现的熵崩溃问题，即策略熵在训练过程中急剧下降，导致模型过度自信和性能停滞。我们通过实验建立了熵（$H$）与性能（$R$）之间的关系：$R=−aexp(H)+b$，表明性能受到熵耗尽的瓶颈限制（这意味着如果熵不能被有效维持，模型的学习效果就会受阻）。
 
 <div align="left">
   <img src="https://github.com/PRIME-RL/Entropy-Mechanism-of-RL/blob/main/figures/cov.jpg?raw=true" alt="issue" style="width: 96%; height: auto;">
 </div>
 
-Theoretically, we find entropy changes are driven by the covariance between action probability and logit updates, which correlates with advantage in Policy Gradient methods. High-probability, high-advantage actions reduce entropy, while rare, high-advantage actions increase it. Empirically, the covariance term remains positive, explaining entropy’s monotonic decline. To mitigate this, we propose ​​Clip-Cov​​ and ​​KL-Cov​​, which restrict updates for high-covariance tokens. These methods effectively prevent entropy collapse, and improve performance. 
+从理论上讲，我们发现熵的变化是由动作概率与 logit 更新之间的协方差驱动的，这种协方差与策略梯度方法中的优势相关。高概率、高优势的动作会降低熵，而罕见但高优势的动作则会增加熵。实验中，协方差项始终为正，这解释了熵的单调下降。为缓解这一问题，我们提出了 Clip-Cov 和 KL-Cov 方法，这些方法通过限制高协方差 token 的更新，来有效防止熵崩溃并提升性能。
 
-## 📃Evaluation
+## 📃评估
 
 <div align="left">
   <img src="https://github.com/PRIME-RL/Entropy-Mechanism-of-RL/blob/main/figures/performance_fig.jpg?raw=true" alt="issue" style="width: 96%; height: auto;">
 </div>
 
 
-Our method is able to maintain a considerably higher level of entropy throughout training. For example, when the baseline's entropy reaches a plateau and can no longer be consumed, the KL-Cov method still sustains an entropy level over 10 times higher. Meanwhile, the response length of the policy model steadily increases, and its performance on the test set consistently surpasses that of the baseline. This indicates that our model is able to explore more freely during training, learning better policy through RL. 
-| **Method**        | **AIME24** | **AIME25** |  **AMC** | **MATH-500** | **OMNI-MATH** | **OlympiadBench** | **Minerva** | **Avg.** |
+我们的方法能够在整个训练过程中维持相当高的熵水平。例如，当基准方法的熵达到平稳期且无法进一步耗尽时，KL-Cov 方法仍能维持超过基准 10 倍的熵水平。同时，策略模型的响应长度稳步增加，在测试集上的性能始终优于基准 outperformed。这表明我们的模型在训练期间能够更自由地探索，通过强化学习学到更好的策略。
+| **方法**        | **AIME24** | **AIME25** |  **AMC** | **MATH-500** | **OMNI-MATH** | **OlympiadBench** | **Minerva** | **平均** |
 | ----------------- | ---------: | ---------: | -------: | -----------: | ------------: | ----------------: | ----------: | -------: |
 | *Qwen2.5-7B*      |            |            |          |              |               |                   |             |          |
 | GRPO              |       21.2 |        9.6 |     58.7 |         78.8 |          27.9 |              40.7 |        36.7 |     38.6 |
@@ -88,11 +88,11 @@ Our method is able to maintain a considerably higher level of entropy throughout
 | w. **`CLIP-Cov`** |       32.3 |       22.7 |     67.2 |     **87.0** |      **42.0** |          **57.2** |        46.0 |     50.3 |
 | w. **`KL-Cov`**   |   **36.8** |   **30.8** | **74.5** |         84.6 |          39.1 |              49.0 |    **46.3** | **52.2** |
 
-Our two approaches both achieve non-trivial improvements across all benchmarks. Compared to GRPO, our method outperforms it by 2.0% on average for the 7B model and by 6.4% for the 32B model. Moreover, we observe that our method yields more substantial gains on the larger Qwen2.5-32B. Specifically, our method achieves improvements of 15.0% and 14.6% compared to GRPO on the most challenging benchmarks, AIME24 and AIME25, respectively.
+我们的两种方法在所有基准测试中都实现了非平凡的改进。与 GRPO 相比，我们的方法在 7B 模型上平均提升了 2.0%，在 32B 模型上提升了 6.4%。此外，我们观察到，在更大的 Qwen2.5-32B 模型上，我们的方法获得了更显著的收益。具体来说，在最具挑战性的基准 AIME24 和 AIME25 上，我们的方法分别实现了 15.0% 和 14.6% 的提升。
 
 
-## 🎈Citation
-If you find this paper or repo helpful, please cite us.
+## 🎈引用
+如果您发现本文或这个仓库有帮助，请引用我们。
 
 ```bibtex
 @article{cui2025entropy,
@@ -102,14 +102,13 @@ If you find this paper or repo helpful, please cite us.
   year={2025}
 }
 ```
-## 🌻Acknowledgement
-We implement our reinforcement learning algorithm extending from [verl](https://github.com/volcengine/verl). We utilize [vLLM](https://github.com/vllm-project/vllm) for inference. Our models are trained primarily on [Qwen2.5 family](https://github.com/QwenLM/Qwen2.5). Our training data is built from [DAPO-MATH](https://huggingface.co/datasets/BytedTsinghua-SIA/DAPO-Math-17k). Thanks for their great contributions!
+## 🌻致谢
+我们基于 [verl](https://github.com/volcengine/verl) 实现了强化学习算法，并使用 [vLLM](https://github.com/vllm-project/vllm) 进行推理。我们的模型主要在 [Qwen2.5 系列](https://github.com/QwenLM/Qwen2.5) 上进行训练。训练数据来自于 [DAPO-MATH](https://huggingface.co/datasets/BytedTsinghua-SIA/DAPO-Math-17k)。感谢他们的重要贡献！
 
-## 📬 Contact
+## 📬 联系方式
 
-For questions, discussion, or collaboration opportunities, feel free to contact:
+如果您有疑问、讨论或合作机会，请随时联系：
 - Ganqu Cui: cuiganqu@pjlab.org.cn
 - Yuchen Zhang: yuchen.zhang2003@gmail.com
 - Jiacheng Chen: jackchan9345@gmail.com
 - Ning Ding: ningding.cs@gmail.com
-

@@ -1,39 +1,39 @@
-Ray Debug Tutorial
+Ray 调试教程
 ==================
 
-Last updated: 04/23/2025
+最后更新：04/23/2025
 
 
 .. _wuxibin89: https://github.com/wuxibin89
 
-Author: `Ao Shen <https://aoshen524.github.io/>`_.
+作者：`Ao Shen <https://aoshen524.github.io/>`_。
 
-How to debug?
+如何调试？
 ---------------------
 
 
-Ray Distributed Debugger VSCode Extension (Recommended)
+Ray 分布式调试器 VSCode 扩展（推荐）
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-1. Starting with Ray 2.39, Anyscale has introduced the `Ray Distributed Debugger <https://docs.ray.io/en/latest/ray-observability/ray-distributed-debugger.html>`_ VSCode extension. Follow the extension’s installation instructions, then add your cluster using the dashboard URL you obtained earlier.
+1. 从 Ray 2.39 开始，Anyscale 引入了 `Ray Distributed Debugger <https://docs.ray.io/en/latest/ray-observability/ray-distributed-debugger.html>`_ VSCode 扩展。按照扩展的安装说明进行操作，然后使用您之前获得的仪表板 URL 将集群添加到扩展中。
 
    .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/debugger.png?raw=true
       :alt: Ray Distributed Debugger VSCode extension screenshot
 
-2. Prerequisites.
+2. 先决条件。
 
-   Ensure the following are installed (see the extension README for more detail):
+   确保已安装以下组件（有关更多详细信息，请参阅扩展的 README）：
 
    - Visual Studio Code  
-   - `ray[default]` >= 2.9.1  
-   - `debugpy` >= 1.8.0  
+   - `ray[default]` >= 2.9.1  
+   - `debugpy` >= 1.8.0  
 
    .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/readme.png?raw=true
       :alt: VSCode with Ray prerequisites
 
-3. Environment Variables.
+3. 环境变量。
 
-   To enable post‑mortem debugging, set:
+   要启用事后调试（即程序崩溃后调试），请设置：
 
    .. code-block:: bash
 
@@ -42,46 +42,46 @@ Ray Distributed Debugger VSCode Extension (Recommended)
    .. admonition:: Note
       :class: important
 
-      Be sure to remove any legacy flags before starting Ray:
+      在启动 Ray 之前，请务必移除所有旧版标志：
 
       - `RAY_DEBUG=legacy`  
       - `--ray-debugger-external`
 
-4. Configuring BreakpointsSet up breakpoint() in your code, and submit job to cluster. Then the extension will show the breakpoint information.
+4. 配置断点 在代码中设置 breakpoint() ，然后将作业提交到集群。此时扩展将显示断点信息。
 
 
-   1. Insert `breakpoint()` calls into your remote functions.  
-   2. Submit your job to the cluster.  
+   1. 在远程函数中插入 `breakpoint()` 调用。  
+   2. 将作业提交到集群。  
 
-   The extension will detect active breakpoints and display them in VSCode.
+   扩展将检测活动断点，并在 VSCode 中显示它们。
 
-   **Note:** Breakpoints are only supported inside functions decorated with `@ray.remote`.
+   **注意：**断点仅在用 `@ray.remote` 装饰的函数内部受支持。
 
-5. Launching the Debugger.
+5. 启动调试器。
 
-   Run your job directly from the command line (do not use a `launch.json`):
+   直接从命令行运行作业（请勿使用 `launch.json`）：
 
    .. code-block:: bash
 
       python job.py
 
-6. Attaching to a Breakpoint.
+6. 附加到断点。
 
- Once the process hits the first `breakpoint()`, click the Ray Distributed Debugger icon in the VSCode sidebar to attach the debugger.
+   一旦进程遇到第一个 `breakpoint()`，请点击 VSCode 侧边栏中的 Ray Distributed Debugger 图标来附加调试器。
 
    .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/launch.png?raw=true
       :alt: Attaching VSCode debugger to Ray process
 
-7. Debugging With Multiple breakpoint().
+7. 使用多个 breakpoint() 进行调试。
 
-   For each subsequent task, first disconnect the current debugger session, then click the extension icon again to attach to the next breakpoint.
+   对于每个后续任务，首先断开当前调试器会话，然后再次点击扩展图标以附加到下一个断点。
 
    .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/disconnect.png?raw=true
       :alt: Disconnecting and reconnecting the debugger
 
-Legacy Ray Debugger
+旧版 Ray 调试器
 ~~~~~~~~~~~~~~~~~~~
-1. Ray has a builtin legacy `debugger <https://docs.ray.io/en/latest/ray-observability/user-guides/debug-apps/ray-debugging.html>`_ that allows you to debug your distributed applications. To enable debugger, start ray cluster with ``RAY_DEBUG=legacy`` and ``--ray-debugger-external``.
+1. Ray 内置了旧版 `debugger <https://docs.ray.io/en/latest/ray-observability/user-guides/debug-apps/ray-debugging.html>`_，允许您调试分布式应用程序。要启用调试器，请使用 ``RAY_DEBUG=legacy`` 和 ``--ray-debugger-external`` 启动 Ray 集群。
 
 .. code-block:: bash
 
@@ -90,7 +90,6 @@ Legacy Ray Debugger
     # start worker node
     RAY_DEBUG=legacy ray start --address='10.124.46.192:6379' --ray-debugger-external
 
-2. Set up breakpoint in your code, and submit job to cluster. Then run ``ray debug`` to wait breakpoint:
+2. 在代码中设置断点，然后将作业提交到集群。随后运行 ``ray debug`` 以等待断点：
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/legacy.png?raw=true
-

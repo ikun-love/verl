@@ -3,29 +3,15 @@ Hardware Resource Needed for RL
 
 Last updated: 06/25/2025.
 
-Since RL requires more resources compared to regular training, 
-determining how much resources are needed to successfully run it before training 
-is a relatively difficult task. To provide more people with reference points for 
-resource selection when dealing with different models and tasks, this section is 
-mainly dedicated to introducing the environmental requirements based on experiments 
-we have conducted.
+由于强化学习（RL）相比常规训练需要更多的资源，在实际训练前确定成功运行所需资源量相对困难。为让更多人在处理不同模型和任务时有资源选择的参考依据，本节主要介绍基于我们进行的实验得到的硬件环境要求。
 
-However, due to limited staff and equipment resources, we also hope for more 
-contributions from the open-source community. When submitting a PR, it is necessary 
-to provide a script to be added to the example/tuning scripts.
+然而，由于人员和设备资源的限制，我们也希望开源社区能提供更多贡献。在提交 PR 时，需要提供一个脚本添加到 example/tuning 脚本中。
 
-We need two types of scripts: one is the configuration that can run with the **minimum 
-resources(min)**, and the other is the configuration that runs with **recommended resources(recommended)**. For the former, 
-it can be understood as a script that can run after applying all memory optimization techniques 
-(e.g., offload, gradient checkpointing). For the latter, it can be understood as a script that 
-can run while avoiding operations that incur additional time overhead as much as possible (targetting best throughput).
+我们需要两种类型的脚本：一种是能在 **最小资源（min）** 下运行的配置，另一种是使用 **推荐资源（recommended）** 运行的配置。对于前者，可以理解为应用所有内存优化技术（例如 offload、gradient checkpointing）后仍能运行的脚本；对于后者，可以理解为尽可能避免增加时间开销的操作（追求最佳吞吐量）而能运行的脚本。
 
-When defining script names, please follow this format: 
-``[model]_[task]_[gpunums]_[device]_[train]_[infer].sh``. This will effectively improve 
-the script's recognizability. You can place the script under the ``examples/tuning/`` directory.
+定义脚本名称时，请遵循以下格式：``[model]_[task]_[gpunums]_[device]_[train]_[infer].sh``。这将有效地提高脚本的可识别性。你可以将脚本放在 ``examples/tuning/`` 目录下。
 
-If you happen to have a configuration that has already been tested, we welcome you to submit 
-a PR and include a screenshot from Wandb or other verifiable evidence.
+如果你碰巧有已经测试过的配置，我们欢迎你提交 PR，并附上 Wandb 或其他可验证的证据截图。
 
 ----------------------------------------
 
@@ -36,15 +22,15 @@ a PR and include a screenshot from Wandb or other verifiable evidence.
     :widths: auto
     :header-rows: 1
     
-    * - Tag
-      - Model
-      - Task
-      - Resource
-      - MaxBatch
-      - Train
-      - Infer
-      - Link
-      - Contributor
+    * - 标签
+      - 模型
+      - 任务
+      - 资源
+      - 最大批次
+      - 训练
+      - 推理
+      - 链接
+      - 贡献者
     * - MIN
       - Qwen2.5-0.5B
       - GRPO-LoRA
@@ -62,15 +48,15 @@ a PR and include a screenshot from Wandb or other verifiable evidence.
     :widths: auto
     :header-rows: 1
     
-    * - Tag
-      - Model
-      - Task
-      - Resource
-      - MaxBatch
-      - Train
-      - Infer
-      - Link
-      - Contributor
+    * - 标签
+      - 模型
+      - 任务
+      - 资源
+      - 最大批次
+      - 训练
+      - 推理
+      - 链接
+      - 贡献者
     * - MIN
       - Qwen2.5-1.5B
       - GRPO-LoRA
@@ -88,15 +74,15 @@ a PR and include a screenshot from Wandb or other verifiable evidence.
     :widths: auto
     :header-rows: 1
     
-    * - Tag
-      - Model
-      - Task
-      - Resource
-      - MaxBatch
-      - Train
-      - Infer
-      - Link
-      - Contributor
+    * - 标签
+      - 模型
+      - 任务
+      - 资源
+      - 最大批次
+      - 训练
+      - 推理
+      - 链接
+      - 贡献者
     * - MIN
       - Qwen2.5-3B
       - GRPO-LoRA
@@ -114,15 +100,15 @@ a PR and include a screenshot from Wandb or other verifiable evidence.
     :widths: auto
     :header-rows: 1
     
-    * - Tag
-      - Model
-      - Task
-      - Resource
-      - MaxBatch
-      - Train
-      - Infer
-      - Link
-      - Contributor
+    * - 标签
+      - 模型
+      - 任务
+      - 资源
+      - 最大批次
+      - 训练
+      - 推理
+      - 链接
+      - 贡献者
     * - MIN
       - Qwen2-7B
       - GRPO
@@ -149,15 +135,15 @@ a PR and include a screenshot from Wandb or other verifiable evidence.
     :widths: auto
     :header-rows: 1
     
-    * - Tag
-      - Model
-      - Task
-      - Resource
-      - MaxBatch
-      - Train
-      - Infer
-      - Link
-      - Contributor
+    * - 标签
+      - 模型
+      - 任务
+      - 资源
+      - 最大批次
+      - 训练
+      - 推理
+      - 链接
+      - 贡献者
     * - MIN
       - Qwen2-14B
       - GRPO
@@ -184,15 +170,15 @@ a PR and include a screenshot from Wandb or other verifiable evidence.
     :widths: auto
     :header-rows: 1
     
-    * - Tag
-      - Model
-      - Task
-      - Resource
-      - MaxBatch
-      - Train
-      - Infer
-      - Link
-      - Contributor
+    * - 标签
+      - 模型
+      - 任务
+      - 资源
+      - 最大批次
+      - 训练
+      - 推理
+      - 链接
+      - 贡献者
     * - MIN
       - Qwen2-32B
       - GRPO
@@ -219,15 +205,15 @@ a PR and include a screenshot from Wandb or other verifiable evidence.
     :widths: auto
     :header-rows: 1
 
-    * - Tag
-      - Model
-      - Task
-      - Resource
-      - MaxBatch
-      - Train
-      - Infer
-      - Link
-      - Contributor
+    * - 标签
+      - 模型
+      - 任务
+      - 资源
+      - 最大批次
+      - 训练
+      - 推理
+      - 链接
+      - 贡献者
     * - MIN
       - Qwen2-70B
       - GRPO
@@ -263,9 +249,9 @@ a PR and include a screenshot from Wandb or other verifiable evidence.
    :widths: auto
 
    ====== ====== ====== ======== ======== ====== ====== ======
-   tag    model  task   resource MaxBatch train  infer  link
+   标签  模型  任务  资源    最大批次 训练 推理  链接
    ====== ====== ====== ======== ======== ====== ====== ======
-   \      \      \        \        \      \      \
+   \      \      \     \        \        \      \      \
    ====== ====== ====== ======== ======== ====== ====== ======
 
 671B
@@ -275,7 +261,7 @@ a PR and include a screenshot from Wandb or other verifiable evidence.
    :widths: auto
 
    ====== ====== ====== ======== ======== ====== ====== ======
-   tag    model  task   resource MaxBatch train  infer  link
-   ====== ====== ====== ======== ======== ====== ====== ======
-   \      \      \        \        \      \      \
+   标签  模型  任务  资源    最大批次 训练 推理  链接
+   ====== ====== ====== ======== ======== ====== ====== ======  
+   \      \      \     \        \        \      \      \
    ====== ====== ====== ======== ======== ====== ====== ======

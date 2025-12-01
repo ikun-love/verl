@@ -1,10 +1,10 @@
-# Upgrading to vLLM >= 0.8
+# 升级至 vLLM >= 0.8
 
-Last updated: 05/04/2025.
+最后更新：05/04/2025.
 
-## Installation
+## 安装
 
-Note: This version of verl+vLLM 0.8+ supports **FSDP** for training and **vLLM** for rollout.
+注意：这个版本的 verl+vLLM 0.8+ 支持使用 **FSDP** 进行训练，并使用 **vLLM** 进行 rollout（即生成推理的步骤）。
 
 ```bash
 # Create the conda environment
@@ -24,29 +24,29 @@ pip3 install flash-attn --no-build-isolation
 
 ```
 
-We have a pre-built docker image for verl+vLLM 0.8.3. You can direct import it with the following command:
+我们为 verl+vLLM 0.8.3 提供了一个预构建的 Docker 镜像。你可以使用以下命令直接拉取：
 
 ```bash
 docker pull hiyouga/verl:ngc-th2.6.0-cu126-vllm0.8.3-flashinfer0.2.2-cxx11abi0
 ```
 
-## Features
+## 特性
 
-vLLM 0.8+ supports cuda graph and V1 engine by default in verl. To enable these features, remember to add the following lines to the bash script:
+vLLM 0.8+ 在 verl 中默认支持 cuda graph 和 V1 引擎。要启用这些特性，请记得在 bash 脚本中添加以下行：
 
 ```bash
 actor_rollout_ref.rollout.enforce_eager=False \
 actor_rollout_ref.rollout.free_cache_engine=True \
 ```
 
-and also **remove** the environment variable if it exists:
+同时，如果存在，请**移除**该环境变量：
 
-## Notes
+## 备注
 
-When you just directly upgrade vllm>=0.8, some dependency packages may undergo version changes. If you encounter the following problems:
+当你直接升级到 vllm >= 0.8 时，一些依赖包的版本可能会发生变化。如果你遇到以下问题：
 
 ```bash
 in <module> from torch.multiprocessing.reductions import ForkingPickler ImportError: cannot import name 'ForkingPickler' from 'torch.multiprocessing.reductions' (/opt/conda/lib/python3.11/site-packages/torch/multiprocessing/reductions.py)
 ```
 
-You need to upgrade `tensordict` to version 0.6.2 using the command `pip install tensordict==0.6.2`.
+你需要使用命令 `pip install tensordict==0.6.2` 升级 `tensordict` 到版本 0.6.2。

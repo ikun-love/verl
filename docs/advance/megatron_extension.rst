@@ -1,20 +1,20 @@
-Add models with the Megatron-LM backend
+使用 Megatron-LM 后端添加模型
 =========================================
 
-Last updated: 04/25/2025.
+最后更新：04/25/2025。
 
-Model
+模型
 -----------
 
 
-If use latest verl, we have direct support of ``GPTModel`` for Megatron backend. 
-You can use the similar way of using Megatron to pretrain custom models. 
-We list the steps here:
+如果使用最新版本的 verl，我们为 Megatron 后端提供了对 ``GPTModel`` 的直接支持。
+你可以使用与 Megatron 预训练自定义模型相似的方式。
+我们在这里列出步骤：
 
-1. Find `model_initializer.py <https://github.com/volcengine/verl/blob/main/verl/models/mcore/model_initializer.py>`_
-2. If your model is configurable by ``TransformerLayerSpec`` , you can
-   directly use ``GPTModel``. Otherwise, Please implement a new
-   ``ModelLayerSpec`` and ``ModelLayer`` here.
-3. Use the right ``LayerSpec`` , ``TransformerConfig`` and ``HuggingfaceConfig`` 
-   as arguments to initialize the GPTModel.
-4. Return the model at last.
+1. 找到 `model_initializer.py <https://github.com/volcengine/verl/blob/main/verl/models/mcore/model_initializer.py>`_
+2. 如果你的模型可以通过 ``TransformerLayerSpec`` 来配置，你可以
+   直接使用 ``GPTModel``。否则，请在这里实现一个新的
+   ``ModelLayerSpec`` 和 ``ModelLayer``。
+3. 使用正确的 ``LayerSpec``、``TransformerConfig`` 和 ``HuggingfaceConfig`` 
+   作为参数来初始化 GPTModel。
+4. 最后返回模型。

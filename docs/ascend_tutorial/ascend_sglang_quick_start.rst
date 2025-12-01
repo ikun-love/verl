@@ -35,9 +35,9 @@ Atlas 800T A3
 | torch_npu | == 2.6.0    |
 +-----------+-------------+
 
-**目前verl框架中sglang npu后端仅支持上述HDK、CANN和PTA版本, 商发可用版本预计2025年10月发布**
+**目前，verl 框架中的 SGLang NPU 后端仅支持上述 HDK、CANN 和 PTA 版本，商业可用版本预计于 2025 年 10 月发布**
 
-为了能够在 verl 中正常使用 sglang，需使用以下命令安装sglang、torch_memory_saver和verl。
+为了能够在 verl 中正常使用 sglang，需使用以下命令安装 sglang、torch_memory_saver 和 verl。
 
 sglang
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -50,7 +50,7 @@ sglang
     mv python/pyproject_other.toml python/pyproject.toml
     pip install -e "python[srt_npu]"
 
-安装torch_memory_saver
+安装 torch_memory_saver
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 .. code-block:: bash
     
@@ -60,7 +60,7 @@ sglang
     bash build.sh  -a memory-saver
     pip install output/torch_memory_saver*.whl
 
-安装verl
+安装 verl
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. code-block:: bash
@@ -82,9 +82,9 @@ sglang
 | triton_ascend| v3.2.0        |
 +--------------+---------------+
 
-1. sglang依赖 transformers v4.56.1
-2. sglang依赖triton_ascend v3.2.0
-3. 暂不支持多模态模型，卸载相关安装包torchvision、timm
+1. sglang 依赖 transformers v4.56.1
+2. sglang 依赖 triton_ascend v3.2.0
+3. 目前暂不支持多模态模型，请卸载相关安装包 torchvision 和 timm
 
 .. code-block:: bash
     
@@ -98,15 +98,15 @@ sglang
 
 快速开始
 -----------------------------------
-正式使用前，建议您通过对Qwen3-8B GRPO的训练尝试以检验环境准备和安装的正确性。
+在正式使用之前，建议您通过对 Qwen3-8B 模型进行 GRPO（一种强化学习算法）训练来验证环境准备和安装的正确性。
 
-1.下载数据集并将数据集预处理为parquet格式，以便包含计算RL奖励所需的必要字段
+1. 下载数据集，并将其预处理为 Parquet 格式，以包含计算 RL（强化学习）奖励所需的必要字段
 
 .. code-block:: bash
 
     python3 examples/data_preprocess/gsm8k.py --local_save_dir ~/data/gsm8k
 
-2.执行训练
+2. 执行训练
 
 .. code-block:: bash
 

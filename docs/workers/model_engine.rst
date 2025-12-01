@@ -24,9 +24,8 @@ Current Support Matrix
 |          |           |              | for all)    |                          |
 +----------+-----------+--------------+-------------+--------------------------+
 
--  We monkey patch attention function to support ulysses
--  We monkey patch VLM models to support FSDP with mixed data with and
-   without images
+-  我们通过猴子补丁（monkey patch）来修改注意力函数，以支持 ulysses
+-  我们通过猴子补丁来修改 VLM 模型，以支持 FSDP 处理混合数据（包括有图像和无图像的数据）
 
 Class Hierarchy
 ---------------
@@ -36,12 +35,9 @@ trainer is directly invoked by ``torchrun``. The Actor/Critic worker can
 also be invoked by a RayWorkerGroup and provides APIs to a single
 controller.
 
--  Base Engine level: implement model init, optimizer init, lr scheduler
-   init, sharding, checkpoint manager.
--  Full Engine level: subclass base engine and implement
-   ``forward_step``.
--  Worker/SPMD trainer level: **engine agnostic**, implement training
-   logics using abstract engine APIs
+-  基础引擎层级：实现模型初始化、优化器初始化、学习率调度器初始化、分片、检查点管理器
+-  完整引擎层级：继承基础引擎，并实现 ``forward_step``
+-  工作器/SPMD 训练器层级：**与引擎无关**，使用抽象引擎 API 实现训练逻辑
 
 RL trainer utilizes workers to construct HybridFlow program. This is out
 of the scope of model engine.
