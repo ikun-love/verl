@@ -1,66 +1,66 @@
-RL(HF) algorithms with LoRA Support
+RL(HF) アルゴリズムと LoRA サポート
 ===========================================
 
-Last updated: 06/05/2025.
+最終更新日: 06/05/2025.
 
-We support LoRA (Low-Rank Adaptation) for reinforcement learning algorithms such as PPO, GRPO, and others.
+PPO、GRPO などの強化学習アルゴリズムに対して、LoRA (Low-Rank Adaptation) をサポートしています。
 
-LoRA is a parameter-efficient fine-tuning technique that injects trainable low-rank matrices into pre-trained weights (typically linear layers). This reduces memory footprint and compute cost, making it possible to fine-tune large models with limited hardware.
+LoRA は、事前学習済みの重み（通常は線形層）に、学習可能な低ランク行列を挿入する、パラメーター効率の良いファインチューニング技術です。これにより、メモリフットプリントと計算コストが削減され、限られたハードウェアで大規模モデルをファインチューニングすることが可能になります。
 
-The benefits this brings include:
+これにより得られる利点は以下のとおりです。
 
-- reinforcement learning with very large models (e.g. 70B+) with modest hardware (e.g. 8x80G GPUs),
-- enable larger batch sizes due to reduced memory usage,
-- simplify model transfer and deployment, as only LoRA adapters need to be saved,
-- Combine with techniques like `SLoRA <https://arxiv.org/abs/2311.03285>`_ or `CCoE <https://arxiv.org/abs/2407.11686>`_ to serve multiple LoRA adapters efficiently
+- 控えめなハードウェア（例: 8x80G GPU）を用いた、非常に大きなモデル（例: 70B 以上）での強化学習の実行
+- メモリ使用量の削減による、より大きなバッチサイズの有効化
+- モデルの転送とデプロイメントの簡素化（保存が必要なのは LoRA アダプターのみ）
+- `SLoRA <https://arxiv.org/abs/2311.03285>`_ や `CCoE <https://arxiv.org/abs/2407.11686>`_ のような技術と組み合わせることで、複数の LoRA アダプターを効率的に提供可能
 
-This guide explains how to enable LoRA in RL training and configure related parameters.
+このガイドでは、RL トレーニングで LoRA を有効にする方法と、関連するパラメーターの設定方法について説明します。
 
-Usage Guide
+使用ガイド
 ------------------------
-1. Lora is available in the `verl.trainer.ppo.ray_trainer.RayPPOTrainer`. Examples are provided via the `verl.trainer.main_ppo` entry point.
+1. LoRA は `verl.trainer.ppo.ray_trainer.RayPPOTrainer` で利用可能です。具体的な例は、`verl.trainer.main_ppo` エントリポイントを通じて提供されています。
 
-2. Currently, LoRA is supported via huggingface peft, only with fsdp/fsdp2 and vllm backend (sglang support coming soon).
+2. 現在、LoRA は Hugging Face の PEFT を介してサポートされており、fsdp/fsdp2 および vllm バックエンドでのみ利用可能です（sglang サポートは近日公開予定）。
 
-- `strategy=fsdp` or `strategy=fsdp2`
+- `strategy=fsdp` または `strategy=fsdp2`
 - `rollout.name=vllm`
 
-3. Required configurations for LoRA:
+3. LoRA に必要な設定:
 
-- `actor_rollout_ref.model.lora_rank`: int, set to a reasonable value greater than 0 (e.g., 8, 16, 32, 64)
-- `actor_rollout_ref.model.lora_alpha`: float, the alpha term in LoRA
-- `actor_rollout_ref.rollout.load_format="safetensors"`: required. This enables vLLM to load the base model.
-- `actor_rollout_ref.model.target_modules`: the target modules for LoRA. Typically set to "all-linear".
+- `actor_rollout_ref.model.lora_rank`: int 型。0 より大きい適切な値（例: 8、16、32、64）に設定します。
+- `actor_rollout_ref.model.lora_alpha`: float 型。LoRA におけるアルファ項です。
+- `actor_rollout_ref.rollout.load_format="safetensors"`: 必須です。これにより、vLLM がベースモデルをロードできるようになります。
+- `actor_rollout_ref.model.target_modules`: LoRA のターゲットモジュール。通常は `"all-linear"` に設定されます。
 
-4. Optional configurations for LoRA:
+4. LoRA のオプション設定:
 
-- `actor_rollout_ref.model.lora_adapter_path`: string, path to a pretrained LoRA adapter directory. 
-   If provided, loads existing adapter instead of creating new one. Enables multi-stage training from previously saved adapters.
-   Directory need contain `adapter_model.safetensors` and `adapter_config.json`.
+- `actor_rollout_ref.model.lora_adapter_path`: string 型。事前学習済み LoRA アダプターのディレクトリへのパスです。
+  指定された場合、新しいアダプターを作成する代わりに既存のアダプターをロードします。これにより、以前保存されたアダプターからのマルチステージトレーニングが可能になります。
+  ディレクトリには `adapter_model.safetensors` と `adapter_config.json` が含まれている必要があります。
 
-5. Recommend options:
+5. 推奨されるオプション:
 
-- `actor_rollout_ref.model.use_shm=True`: preload the model into `/dev/shm` to improve model loading speed.
-- `actor_rollout_ref.rollout.layered_summon=True`: this enables the actor-model to gather the FSDP shards per layers when synchronizing the LoRA Adapter to vLLM, thereby reducing GPU peak memory. Recommended if the model is very large (70B+) or the GPU memory is limited (< 48GB)
+- `actor_rollout_ref.model.use_shm=True`: モデルを `/dev/shm` にプリロードし、モデルのロード速度を向上させます。
+- `actor_rollout_ref.rollout.layered_summon=True`: これを有効にすると、vLLM への LoRA アダプターの同期時に、アクターモデルがレイヤーごとに FSDP シャードを収集できるようになり、GPU のピークメモリが削減されます。モデルが非常に大きい（70B 以上）場合や、GPU メモリが限られている場合（48GB 未満）に推奨されます。
 
 
-Best Practices and Notes
+ベストプラクティスと注意点
 -------------------------
 
-1. **Learning rate**: it is recommended to increase the value of learning rate by an order of magnitude.
+1. **学習率 (Learning rate)**: 学習率の値を 1 桁大きく（10倍に）上げることが推奨されます。
 
-2. **LoRA Rank**:
+2. **LoRA ランク (LoRA Rank)**:
 
-- Too small a rank can hurt convergence.
-- LoRA rank recommendation from @thelongestusernameofall:
+- ランクが小さすぎると、収束が悪化する可能性があります。
+- @thelongestusernameofall からの LoRA ランクに関する推奨事項:
 
-  - A very small lora_rank can lead to slower convergence or worse training performance. It is recommended to set lora_rank to be>=32. Tests have shown that for a 0.5B model, with lora_rank=32,the training convergence speed and final performance are almost identical to non-LoRA training
-  - For a 32B model,with lora_rank=128,the training convergence speed and final performance are also almost identical to non-LoRA training.
-  - More comprehensive reference results are coming soon.
+  - 非常に小さい `lora_rank` は、収束の遅延やトレーニングパフォーマンスの悪化を招く可能性があります。`lora_rank` を `>=32` に設定することを推奨します。テストでは、0.5B モデルの場合、`lora_rank=32` であれば、トレーニングの収束速度と最終パフォーマンスが非 LoRA トレーニングとほぼ同等であることが示されています。
+  - 32B モデルの場合、`lora_rank=128` であっても、トレーニングの収束速度と最終パフォーマンスは非 LoRA トレーニングとほぼ同等です。
+  - より包括的な参照結果は近日公開予定です。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/f2b80b8b26829124dd393b7a795a0640eff11644/docs/lora.jpg?raw=true
 
-3. Reference configuration for RL training with the Qwen2.5-72B model using 8 x 80GB GPUs (increase lora_rank if needed):
+3. 8 x 80GB GPU を使用した Qwen2.5-72B モデルでの RL トレーニングの参照設定（必要に応じて `lora_rank` を増やしてください）:
 
 .. code-block::
 
@@ -85,10 +85,10 @@ Best Practices and Notes
     actor_rollout_ref.ref.fsdp_config.param_offload=True \
     actor_rollout_ref.actor.ulysses_sequence_parallel_size=1 \
 
-Example Scripts
+サンプルスクリプト
 -------------------
 
-For end-to-end examples, refer to the scripts below:
+エンドツーエンドの例については、以下のスクリプトを参照してください。
 
-- LoRA training from scratch: examples/grpo_trainer/run_qwen2_5-3b_gsm8k_grpo_lora.sh
-- LoRA training from adapter path: examples/grpo_trainer/run_qwen2_5-3b_gsm8k_grpo_lora_from_adapter.sh
+- スクラッチからの LoRA トレーニング: examples/grpo_trainer/run_qwen2_5-3b_gsm8k_grpo_lora.sh
+- アダプターパスからの LoRA トレーニング: examples/grpo_trainer/run_qwen2_5-3b_gsm8k_grpo_lora_from_adapter.sh

@@ -1,24 +1,23 @@
-Welcome to verl's documentation!
+verlのドキュメントへようこそ！
 ================================================
 
-verl is a flexible, efficient and production-ready RL training framework designed for large language models (LLMs) post-training. It is an open source implementation of the `HybridFlow <https://arxiv.org/pdf/2409.19256>`_ paper.
+verlは、大規模言語モデル（LLM）のポストトレーニング用に設計された、柔軟性が高く、効率的で、本番環境に対応可能な強化学習（RL）トレーニングフレームワークです。これは、`HybridFlow <https://arxiv.org/pdf/2409.19256>`\_ という論文のオープンソース実装です。
 
-verl is flexible and easy to use with:
+verlの柔軟性と使いやすさは以下の点で優れています:
 
-- **Easy extension of diverse RL algorithms**: The hybrid programming model combines the strengths of single-controller and multi-controller paradigms to enable flexible representation and efficient execution of complex Post-Training dataflows. Allowing users to build RL dataflows in a few lines of code.
+- **多様なRLアルゴリズムの容易な拡張**: ハイブリッドプログラミングモデルは、単一コントローラパラダイムとマルチコントローラパラダイムの強みを組み合わせることで、複雑なポストトレーニングデータフローの柔軟な表現と効率的な実行を可能にします。ユーザーは数行のコードでRLデータフローを構築できます。
 
-- **Seamless integration of existing LLM infra with modular APIs**: Decouples computation and data dependencies, enabling seamless integration with existing LLM frameworks, such as PyTorch FSDP, Megatron-LM, vLLM and SGLang. Moreover, users can easily extend to other LLM training and inference frameworks.
+- **既存のLLMインフラストラクチャとのシームレスな統合（モジュラーAPIによる）**: 計算とデータの依存関係を分離し、PyTorch FSDP、Megatron-LM、vLLM、SGLangなどの既存のLLMフレームワークとのシームレスな統合を可能にします。さらに、ユーザーは他のLLMトレーニングおよび推論フレームワークへ容易に拡張できます。
 
-- **Flexible device mapping and parallelism**: Supports various placement of models onto different sets of GPUs for efficient resource utilization and scalability across different cluster sizes.
+- **柔軟なデバイスマッピングと並列処理**: さまざまなクラスタサイズ間で効率的なリソース利用とスケーラビリティを実現するために、モデルを異なるGPUセットに配置することをサポートします。
 
-- Ready integration with popular HuggingFace models
+- 人気のある HuggingFace モデルとの既製の統合
 
+verlの高速性は以下の点に基づいています:
 
-verl is fast with:
+- **最先端のスループット**: 既存のSOTA LLMトレーニングおよび推論フレームワークとのシームレスな統合により、verlは高い生成およびトレーニングスループットを達成します。
 
-- **State-of-the-art throughput**: By seamlessly integrating existing SOTA LLM training and inference frameworks, verl achieves high generation and training throughput.
-
-- **Efficient actor model resharding with 3D-HybridEngine**: Eliminates memory redundancy and significantly reduces communication overhead during transitions between training and generation phases.
+- **3D-HybridEngineによる効率的なアクターモデル再シャーディング**: メモリの冗長性を排除し、トレーニングフェーズと生成フェーズ間の移行中の通信オーバーヘッドを大幅に削減します。
 
 --------------------------------------------
 
@@ -26,7 +25,7 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 2
-   :caption: Quickstart
+   :caption: クイックスタート
 
    start/install
    start/quickstart
@@ -37,27 +36,27 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 2
-   :caption: Programming guide
+   :caption: プログラミングガイド
 
    hybrid_flow
    single_controller
 
 .. toctree::
    :maxdepth: 1
-   :caption: Data Preparation
+   :caption: データ準備
 
    preparation/prepare_data
    preparation/reward_function
 
 .. toctree::
    :maxdepth: 2
-   :caption: Configurations
+   :caption: 設定
 
    examples/config
 
 .. toctree::
    :maxdepth: 1
-   :caption: PPO Example
+   :caption: PPOの例
 
    examples/ppo_code_architecture
    examples/gsm8k_example
@@ -66,7 +65,7 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 1
-   :caption: Algorithms
+   :caption: アルゴリズム
 
    algo/ppo.md
    algo/grpo.md
@@ -83,7 +82,7 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 1
-   :caption: PPO Trainer and Workers
+   :caption: PPOトレーナーとワーカー
 
    workers/ray_trainer
    workers/fsdp_workers
@@ -93,7 +92,7 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 1
-   :caption: Performance Tuning Guide
+   :caption: パフォーマンスチューニングガイド
 
    perf/dpsk.md
    perf/best_practices
@@ -105,14 +104,14 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 1
-   :caption: Adding new models
+   :caption: 新しいモデルの追加
 
    advance/fsdp_extension
    advance/megatron_extension
 
 .. toctree::
    :maxdepth: 1
-   :caption: Advanced Features
+   :caption: 高度な機能
 
    advance/checkpoint
    advance/rope
@@ -135,7 +134,7 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 1
-   :caption: Hardware Support
+   :caption: ハードウェアサポート
 
    amd_tutorial/amd_build_dockerfile_page.rst
    amd_tutorial/amd_vllm_page.rst
@@ -148,7 +147,7 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 1
-   :caption: API References
+   :caption: APIリファレンス
 
    api/data
    api/single_controller.rst
@@ -164,42 +163,40 @@ verl is fast with:
 
 .. toctree::
    :maxdepth: 1
-   :caption: Development Notes
+   :caption: 開発ノート
 
    sglang_multiturn/sandbox_fusion.rst
 
-Contribution
+コントリビューション
 -------------
 
-verl is free software; you can redistribute it and/or modify it under the terms
-of the Apache License 2.0. We welcome contributions.
-Join us on `GitHub <https://github.com/volcengine/verl>`_, `Slack <https://join.slack.com/t/verlgroup/shared_invite/zt-2w5p9o4c3-yy0x2Q56s_VlGLsJ93A6vA>`_ and `Wechat <https://raw.githubusercontent.com/eric-haibin-lin/verl-community/refs/heads/main/WeChat.JPG>`_ for discussions.
+verlはフリーソフトウェアであり、Apache License 2.0の条件の下で再頒布および/または改変することができます。皆様からのコントリビューションを歓迎します。議論のために、ぜひ `GitHub <https://github.com/volcengine/verl>`_、`Slack <https://join.slack.com/t/verlgroup/shared_invite/zt-2w5p9o4c3-yy0x2Q56s_VlGLsJ93A6vA>`_、および `Wechat <https://raw.githubusercontent.com/eric-haibin-lin/verl-community/refs/heads/main/WeChat.JPG>`_ にご参加ください。
 
-Contributions from the community are welcome! Please check out our `project roadmap <https://github.com/volcengine/verl/issues/710>`_ and `good first issues <https://github.com/volcengine/verl/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22>`_ to see where you can contribute.
+コミュニティからのコントリビューションを歓迎します！私たちの `プロジェクトロードマップ <https://github.com/volcengine/verl/issues/710>`_ と `最初の貢献者向けの課題 (good first issues) <https://github.com/volcengine/verl/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22>`_ を確認し、どこに貢献できるかをご確認ください。
 
-Code Linting and Formatting
+コードのリントとフォーマット
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-We use pre-commit to help improve code quality. To initialize pre-commit, run:
+コード品質向上のために、pre-commit を使用しています。pre-commit を初期化するには、以下を実行します:
 
 .. code-block:: bash
 
    pip install pre-commit
    pre-commit install
 
-To resolve CI errors locally, you can also manually run pre-commit by:
+CIエラーをローカルで解決するには、pre-commit を手動で実行することもできます:
 
 .. code-block:: bash
 
    pre-commit run
 
-Adding CI tests
+CIテストの追加
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-If possible, please add CI test(s) for your new feature:
+可能であれば、新しい機能に対して1つ以上のCIテストを追加してください:
 
-1. Find the most relevant workflow yml file, which usually corresponds to a ``hydra`` default config (e.g. ``ppo_trainer``, ``ppo_megatron_trainer``, ``sft_trainer``, etc).
-2. Add related path patterns to the ``paths`` section if not already included.
-3. Minimize the workload of the test script(s) (see existing scripts for examples).
+1. 最も関連性の高いワークフローymlファイルを見つけます。これは通常、``hydra`` のデフォルト設定（例: ``ppo_trainer``、``ppo_megatron_trainer``、``sft_trainer`` など）に対応します。
+2. まだ含まれていない場合は、``paths`` セクションに関連するパスパターンを追加します。
+3. テストスクリプトのワークロードを最小限に抑えます（例については既存のスクリプトを参照してください）。
 
-We are HIRING! Send us an `email <mailto:haibin.lin@bytedance.com>`_ if you are interested in internship/FTE opportunities in MLSys/LLM reasoning/multimodal alignment.
+採用活動中（We are HIRING!）！MLSys/LLM推論/マルチモーダルアライメント分野でインターンシップまたは常勤の機会にご興味がある方は、こちらに`Eメール <mailto:haibin.lin@bytedance.com>`_ をお送りください。

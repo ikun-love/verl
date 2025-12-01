@@ -1,7 +1,9 @@
-More Resources
-==============
+```rst
+リソース
+========
 
-Last updated: 06/30/2025.
+最終更新日: 2025/06/30.
 
-- Introduction to verl (`Slides <https://tongyx361.github.io/blogs/posts/verl-intro>`_)
-- verl Code Walkthrough (`Slides <https://tongyx361.github.io/blogs/posts/verl-tutorial>`_, `Talk in Chinese <https://hcqnc.xetlk.com/sl/3vACOK>`_) 
+- verl の紹介 (`Slides <https://tongyx361.github.io/blogs/posts/verl-intro>`_)
+- verl コードウォークスルー (`Slides <https://tongyx361.github.io/blogs/posts/verl-tutorial>`_, `中国語での講演 <https://hcqnc.xetlk.com/sl/3vACOK>`_)
+```

@@ -1,224 +1,200 @@
 Performance Tuning Guide
 ==============================
 
-Last updated: 07/17/2025.
+最終更新日: 2025/07/17
 
-Author: `Guangming Sheng <https://github.com/PeterSH6>`_, `Jiali Zheng <https://github.com/CurryRice233>`_
+著者: `Guangming Sheng <https://github.com/PeterSH6>`_, `Jiali Zheng <https://github.com/CurryRice233>`_
 
-In this section, we will discuss how to tune the performance of all the stages in verl, including:
+このセクションでは、verl の全ステージのパフォーマンス調整方法について説明します。これには以下が含まれます:
 
-1. Rollout generation throughput.
+1. ロールアウト生成のスループット調整。
 
-2. Enable ``use_remove_padding=True`` for sequence packing (i.e., data packing and remove padding).
+2. シーケンスパッキング（データパッキングとパディング除去）のための ``use_remove_padding=True`` の有効化。
 
-3. Batch size tuning for forward and backward computation
+3. フォワードおよびバックワード計算のためのバッチサイズチューニング。
 
-4. Enable ``use_dynamic_bsz=True`` for higher throughput.
+4. より高いスループットのための ``use_dynamic_bsz=True`` の有効化。
 
-5. Utilize Ulysses Sequence Parallel for Long Context Training
+5. 長文コンテキスト学習のための Ulysses Sequence Parallel の活用。
 
-6. LigerKernel for SFT performance optimization
+6. SFT パフォーマンス最適化のための LigerKernel。
 
-7. Forward prefetch in FSDP training backend
+7. FSDP トレーニングバックエンドにおけるフォワードプリフェッチ。
 
-8. Memory optimization for entropy calculation from logits
+8. ロジットからのエントロピー計算のためのメモリ最適化。
 
 Rollout Generation Tuning
 --------------------------
 
-verl currently supports two rollout backends: vLLM and TGI (with SGLang support coming soon). 
+verl は現在、2つのロールアウトバックエンド（vLLM および TGI（SGLang サポートは近日公開））をサポートしています。
 
-Below are key factors for tuning vLLM-based rollout. Before tuning, we recommend setting ``actor_rollout_ref.rollout.disable_log_stats=False`` so that rollout statistics are logged.
+以下は、vLLM ベースのロールアウトを調整するための主要な要因です。調整を行う前に、ロールアウト統計が記録されるように、``actor_rollout_ref.rollout.disable_log_stats=False`` を設定することを推奨します。
 
-- Increase ``gpu_memory_utilization``.
+- ``gpu_memory_utilization`` の増加。
 
-  - For vLLM v0.7.0 and later, the vLLM instance will only use gpu_memory_utilization of the **total** memory.
-  - For SGLang, it's the fraction of the free GPU memory used for **static** memory like model weights and KV cache. However, the remaining (1-gpu_memory_utilization) will also be used during inference.
+  - vLLM v0.7.0 以降では、vLLM インスタンスは**全**メモリの `gpu_memory_utilization` の割合のみを使用します。
+  - SGLang の場合、これはモデルの重みや KV キャッシュのような**静的**メモリに使用される利用可能な GPU メモリの割合です。ただし、残りの部分（`1-gpu_memory_utilization`）も推論中に使用されます。
 
-  However, if model parameters and optimizer states are not offloaded, using too high a fraction can lead to OOM. 
-  A value between 0.5 and 0.7 often strikes a good balance between high throughput and avoiding OOM.
+  しかし、モデルパラメータとオプティマイザの状態がオフロードされていない場合、高すぎる値を設定すると OOM（Out of Memory）を引き起こす可能性があります。通常、0.5 から 0.7 の間の値は、高いスループットと OOM 回避との間で良好なバランスを取ります。
 
-  Note: since the definition of ``gpu_memory_utilization`` varies across inference engines, a value that works well for one engine may cause OOM for another.
+  注: `gpu_memory_utilization` の定義は推論エンジンによって異なるため、あるエンジンでうまく機能する値が、別のエンジンでは OOM を引き起こす可能性があります。
 
-- Adjust ``max_num_seqs`` or ``max_num_batched_tokens``.
-  If the GPU cache utilization is relatively low in the log, increase ``max_num_seqs`` or ``max_num_batched_tokens`` 
-  can enlarge the effective batch size in the decoding stage, allowing more concurrent requests per batch. 
-  We recommend setting ``max_num_batched_tokens > 2048`` for higher throughput.
+- ``max_num_seqs`` または ``max_num_batched_tokens`` の調整。
+  ログで GPU キャッシュ利用率が比較的低い場合は、``max_num_seqs`` または ``max_num_batched_tokens`` を増やすことで、デコーディングステージでの実効バッチサイズを大きくし、バッチあたりの同時リクエスト数を増やし、スループットを向上させることができます。デコーディングステージでのスループット向上のため、``max_num_batched_tokens > 2048`` に設定することを推奨します。
 
-- Use a smaller ``tensor_parallel_size``. 
-  When GPU resources allow, a smaller tensor parallel size spawns more vLLM replicas. 
-  Data parallelism (DP) can yield higher throughput than tensor parallelism (TP), but also increases KVCache consumption. 
-  Carefully balance the trade-off between more replicas and higher memory usage.
-  Our experiment in Sec. 8.4 of `HybridFlow paper <https://arxiv.org/pdf/2409.19256v2>`_ evaluate this trade-off.
+- より小さい ``tensor_parallel_size`` の使用。
+  GPU リソースが許す場合、小さいテンソル並列サイズを使用すると、より多くの vLLM レプリカが起動されます。データ並列（DP）はテンソル並列（TP）よりも高いスループットをもたらす可能性がありますが、KVCache の消費も増加します。レプリカの増加と高いメモリ使用量のトレードオフを注意深くバランスさせる必要があります。
+  このトレードオフについては、`HybridFlow paper <https://arxiv.org/pdf/2409.19256v2>`_ のセクション 8.4 で実験を行っています。
 
-- Balance performance and memory using ``cudagraph_capture_sizes``.
-  If ``cudagraph_capture_sizes`` is set, vLLM will try to capture the model execution graph for different batch sizes.
-  Since cudagraph memory can not be offloaded to cpu, The memory stay in gpu when update actor is running. 
-  Using smaller batch sizes can avoid OOM but slightly reduce throughput.
-  Must to set ``enforce_eager=False`` to use ``cudagraph_capture_sizes``.
+- ``cudagraph_capture_sizes`` を使用したパフォーマンスとメモリのバランス。
+  `cudagraph_capture_sizes` が設定されている場合、vLLM は異なるバッチサイズに対してモデル実行グラフをキャプチャしようとします。cudagraph のメモリは CPU にオフロードできないため、アクターの更新が実行されている間、メモリは GPU に残ります。より小さいバッチサイズを使用すると OOM を回避できますが、スループットはわずかに低下します。``cudagraph_capture_sizes`` を使用するには、``enforce_eager=False`` を設定する必要があります。
 
-More tuning details such as dealing with Preemption and Chunked-prefill
-can be found in `vLLM official tuning guide <https://docs.vllm.ai/en/latest/performance/optimization.html>`_ 
+プレエンプションの処理やチャンク化されたプリフィルなど、より詳細な調整については、vLLM 公式のチューニングガイド <https://docs.vllm.ai/en/latest/performance/optimization.html>`_ を参照してください。
 
-For optimal performance, we recommend using vLLM v0.8.3 or later. See https://github.com/volcengine/verl/blob/main/docs/README_vllm0.8.md for details.
+最適なパフォーマンスを得るには、vLLM v0.8.3 以降の使用を推奨します。詳細は https://github.com/volcengine/verl/blob/main/docs/README_vllm0.8.md を参照してください。
 
 Enable remove padding (sequence packing)
 -----------------------------------------
 
-Currently, for llama, mistral, gemma1 and qwen based models, users can enable `use_remove_padding=True` to utilize the 
-sequence packing implementation provided by transformers library.
+現在、llama、mistral、gemma1、qwen ベースのモデルでは、`use_remove_padding=True` を有効にすることで、transformers ライブラリが提供するシーケンスパッキング実装を利用できます。
 
-For other models, transformers library may also support it but we haven't tested it yet.
-Users can add the desired model config to the  `test_transformer.py <https://github.com/volcengine/verl/blob/main/tests/models/test_transformer.py#L24>`_ file.
-And test its functionality by running the following command:
+他のモデルについても、transformers ライブラリがサポートしている可能性がありますが、まだテストは行われていません。ユーザーは、目的のモデル設定を `test_transformer.py <https://github.com/volcengine/verl/blob/main/tests/models/test_transformer.py#L24>`_ ファイルに追加できます。そして、以下のコマンドを実行してその機能をテストできます。
 
 .. code-block:: bash
 
   pytest -s tests/models/test_transformer.py
 
-If the test passes, you can add your desired model into the model `registry.py <https://github.com/volcengine/verl/blob/main/verl/models/registry.py#L24>`_ file.
-Then, you can enjoy the performance boost of sequence packing
-and welcome to PR your tested model to verl!
+テストに合格した場合、目的のモデルをモデルの `registry.py <https://github.com/volcengine/verl/blob/main/verl/models/registry.py#L24>`_ ファイルに追加できます。その後、シーケンスパッキングによるパフォーマンス向上を享受でき、テスト済みのモデルを verl に PR することを歓迎します！
 
 
 Batch Size Tuning
 -----------------
 
-To achieve higher throughput in experience preparation (i.e., model fwd) and model update (i.e., actor/critic fwd/bwd), 
-users may need to tune the ``*micro_batch_size_per_gpu`` for different computation.
+エクスペリエンス準備（モデルのフォワードパス）およびモデル更新（アクター/クリティックのフォワード/バックワードパス）におけるスループットを向上させるために、ユーザーは異なる計算に対して ``*micro_batch_size_per_gpu`` を調整する必要があるかもしれません。
 
-In verl, the core principle for setting batch sizes is:
+verl におけるバッチサイズ設定の基本原則は以下のとおりです。
 
-- **Algorithmic metrics** (train batch size, PPO mini-batch size) are *global* (from a single-controller perspective), 
-  normalized in each worker. See the `normalization code <https://github.com/volcengine/verl/blob/main/verl/workers/fsdp_workers.py#L120-L122>`_.
+- **アルゴリズムメトリクス**（トレーニングバッチサイズ、PPO ミニバッチサイズ）は**グローバル**（単一コントローラーの観点から）であり、各ワーカーで正規化されます。`normalization code <https://github.com/volcengine/verl/blob/main/verl/workers/fsdp_workers.py#L120-L122>`_ を参照してください。
 
-- **Performance-related parameters** (micro batch size, max token length for dynamic batch size) are *local* parameters that define the per-GPU data allocations. 
-  See the `normalization code <https://github.com/volcengine/verl/blob/main/verl/workers/fsdp_workers.py#L127>`_.
+- **パフォーマンス関連のパラメータ**（マイクロバッチサイズ、動的バッチサイズ用の最大トークン長）は、GPUごとのデータ割り当てを定義する**ローカル**パラメータです。`normalization code <https://github.com/volcengine/verl/blob/main/verl/workers/fsdp_workers.py#L127>`_ を参照してください。
 
-.. note:: In your training script, please use ``*micro_batch_size_per_gpu`` instead of ``*micro_batch_size``. 
-  So that you don't need to consider the normalization of the ``micro_batch_size`` and ``micro_batch_size`` will be deprecated.
+.. note:: トレーニングスクリプトでは、``micro_batch_size`` の正規化を考慮する必要がなくなり、``micro_batch_size`` は非推奨となるため、``*micro_batch_size_per_gpu`` を ``*micro_batch_size`` の代わりに使用してください。
 
 Batch Size Tuning tips
 """"""""""""""""""""""
 
-Therefore, users may need to tune the ``*micro_batch_size_per_gpu`` to accelerate training. Here're some tips:
+したがって、ユーザーはトレーニングを高速化するために ``*micro_batch_size_per_gpu`` を調整する必要があるかもしれません。ヒントを以下に示します。
 
-1. **Enable gradient checkpointing**: 
-   Set ``actor_rollout_ref.model.enable_gradient_checkpointing=True`` and ``critic.model.enable_gradient_checkpointing=True``. 
-   This often allows for larger micro-batch sizes and will be beneficial for large mini-batch training.
+1. **勾配チェックポインティングの有効化**:
+   ``actor_rollout_ref.model.enable_gradient_checkpointing=True`` および ``critic.model.enable_gradient_checkpointing=True`` を設定します。これは通常、より大きなマイクロバッチサイズの確保を可能にし、大きなミニバッチトレーニングに有益です。
 
-2. Increase the ``*micro_batch_size_per_gpu`` as much as possible till equals to normalized ``mini_batch_size``.
+2. ``*micro_batch_size_per_gpu`` を、正規化された ``mini_batch_size`` と等しくなるまで可能な限り大きくします。
 
-3. **Use larger forward-only parameters**: 
-   Forward only parameter, such as ``actor_rollout_ref.ref.log_prob_micro_batch_size_per_gpu``, 
-   ``actor_rollout_ref.rollout.log_prob_micro_batch_size_per_gpu``, ``critic.forward_micro_batch_size_per_gpu`` could be larger (e.g., 2x) than training related micro batch sizes,
-   such as ``actor_rollout_ref.actor.ppo_micro_batch_size_per_gpu``, ``critic.ppo_micro_batch_size_per_gpu``.
+3. **より大きなフォワード専用パラメータの使用**:
+   フォワード専用パラメータ（例：``actor_rollout_ref.ref.log_prob_micro_batch_size_per_gpu``、``actor_rollout_ref.rollout.log_prob_micro_batch_size_per_gpu``、``critic.forward_micro_batch_size_per_gpu``）は、トレーニング関連のマイクロバッチサイズ（例：``actor_rollout_ref.actor.ppo_micro_batch_size_per_gpu``、``critic.ppo_micro_batch_size_per_gpu``）よりも大きく（例えば 2 倍）することができます。
 
-4. **Allow larger micro-batch sizes for Critic and Reward models**:
-   micro batch size of Critic and Reward model could be larger than Actor model. This is because the actor model has much larger vocab size in the final layer.
+4. **クリティックおよび報酬モデルにより大きなマイクロバッチサイズの許可**:
+   クリティックおよび報酬モデルのマイクロバッチサイズは、アクターモデルのものよりも大きくすることができます。これは、アクターモデルの最終層の語彙サイズがはるかに大きいためです。
 
-5. **Enable activation offloading**:
-   Set ``actor_rollout_ref.model.enable_activation_offload=True`` and ``critic.model.enable_activation_offload=True``.
-   This often works together with gradient checkpointing to get larger micro-batch sizes and it's only available in FSDP backend now.
+5. **アクティベーションオフロードの有効化**:
+   ``actor_rollout_ref.model.enable_activation_offload=True`` および ``critic.model.enable_activation_offload=True`` を設定します。これは通常、勾配チェックポインティングと連携して、より大きなマイクロバッチサイズを実現するために機能し、FSDP バックエンドでのみ利用可能です。
 
 Tuning for Dynamic Batch Size
 -----------------------------
 
-Dynamic batch size is a technique that allows the model to process similar number of tokens in a single forward pass (with different actual batch sizes).
-This can significantly improve the training efficiency and reduce the memory usage.
+動的バッチサイズは、モデルが単一のフォワードパスで同程度の数のトークンを処理できるようにする技術です（バッチサイズは異なります）。これにより、トレーニング効率が大幅に向上し、メモリ使用量を削減できます。
 
-To utilize this technique, users can set ``use_dynamic_bsz=True`` in actor, ref, critic and reward models.
-With ``use_dynamic_bsz=True``, users don't need to tune ``*micro_batch_size_per_gpu``. 
-Instead, users should tune the following parameters:
+この技術を利用するには、アクター、リファレンス、クリティック、および報酬モデルで ``use_dynamic_bsz=True`` を設定できます。
+``use_dynamic_bsz=True`` を設定すると、ユーザーは ``*micro_batch_size_per_gpu`` を調整する必要がなくなります。
+代わりに、以下のパラメータを調整する必要があります。
 
-- ``actor_rollout_ref.actor.ppo_max_token_len_per_gpu``, ``critic.ppo_max_token_len_per_gpu``: 
-  The maximum number of tokens to be processed in fwd and bwd of ``update_policy`` and ``update_critic``.
+- ``actor_rollout_ref.actor.ppo_max_token_len_per_gpu``、``critic.ppo_max_token_len_per_gpu``:
+  ``update_policy`` および ``update_critic`` のフォワードおよびバックワードで処理される最大トークン数。
 
-- ``actor_rollout_ref.ref.log_prob_max_token_len_per_gpu`` and ``actor_rollout_ref.rollout.log_prob_max_token_len_per_gpu``: 
-  The maximum number of tokens to be processed in a the fwd computation of ``compute_log_prob`` and ``compute_ref_log_prob``.
+- ``actor_rollout_ref.ref.log_prob_max_token_len_per_gpu`` および ``actor_rollout_ref.rollout.log_prob_max_token_len_per_gpu``:
+  ``compute_log_prob`` および ``compute_ref_log_prob`` のフォワード計算で処理される最大トークン数。
 
-- ``critic.forward_micro_batch_size_per_gpu``, ``reward_model.forward_micro_batch_size_per_gpu``: 
-  The maximum number of tokens to be processed in a the fwd computation of ``compute_values``, ``compute_rm_score``.
+- ``critic.forward_micro_batch_size_per_gpu``、``reward_model.forward_micro_batch_size_per_gpu``:
+  ``compute_values``、``compute_rm_score`` のフォワード計算で処理される最大トークン数。
 
 Dynamic Batch Size Tuning tips
 """"""""""""""""""""""""""""""
 
-Here're some tips to tune the above parameters:
+上記パラメータを調整するためのヒントを以下に示します。
 
-1. **Increase** ``actor_rollout_ref.actor.ppo_max_token_len_per_gpu``  
-   Make it at least 2 x (max_prompt_length + max_response_length). We set it to 3x in `run_qwen2-7b_rm_seq_balance.sh <https://github.com/volcengine/verl/blob/main/examples/ppo_trainer/run_qwen2-7b_rm_seq_balance.sh#L25>`_.
-   Try to increase it to get higher throughput.
+1. ``actor_rollout_ref.actor.ppo_max_token_len_per_gpu`` の**増加**
+   少なくとも `2 x (max_prompt_length + max_response_length)` 以上に設定します。`run_qwen2-7b_rm_seq_balance.sh <https://github.com/volcengine/verl/blob/main/examples/ppo_trainer/run_qwen2-7b_rm_seq_balance.sh#L25>`_ では 3x に設定しています。スループットを向上させるために、この値を増やすことを試みてください。
 
-2. **Forward-only parameters can be larger**: 
-   Similar to the non-dynamic-batch scenario, forward-only token limits can exceed those used in forward/backward operations.
- 
-3. **Use larger limits for Critic and Reward models**:
-   Critic and Reward parameters can be set at least 2× the Actor’s limits. For instance, we set them to 4× here:  
+2. **フォワード専用パラメータはより大きくできる**:
+   非動的バッチシナリオと同様に、フォワード専用トークンリミットはフォワード/バックワード操作で使用されるリミットを超えることができます。
+
+3. **クリティックおよび報酬モデルにより大きなリミットを使用する**:
+   クリティックおよび報酬パラメータは、アクターのパラメータよりも少なくとも 2 倍大きく設定できます。例えば、ここでは 4 倍に設定しています:
    `run_qwen2-7b_rm_seq_balance.sh <https://github.com/volcengine/verl/blob/main/examples/ppo_trainer/run_qwen2-7b_rm_seq_balance.sh#L40>`_
-   
+
 .. :math:`\text{critic.ppo_max_token_len_per_gpu}  = 2 \times  \text{actor.ppo_max_token_len_per_gpu})`.
 
 Ulysses Sequence Parallel for Long Context Training
 ----------------------------------------------------
 
-To utilize this technique, users can set ``ulysses_sequence_parallel_size>1`` in actor, ref, critic and reward models.
+この技術を利用するには、アクター、リファレンス、クリティック、および報酬モデルで ``ulysses_sequence_parallel_size>1`` を設定できます。
 
-We support different model utilize different ulysses_sequence_parallel_size sizes.
+異なるモデルが異なる `ulysses_sequence_parallel_size` サイズを利用することをサポートしています。
 
-To train long sequence (>32k), users may need to decrease the ``*micro_batch_size_per_gpu`` and ``*max_token_len_per_gpu`` to avoid OOM.
+長いシーケンス（>32k）を学習する場合、OOM を回避するために ``*micro_batch_size_per_gpu`` および ``*max_token_len_per_gpu`` を減らす必要があるかもしれません。
 
 LigerKernel for SFT
 ----------------------
 
-LigerKernel is a high-performance kernel for Supervised Fine-Tuning (SFT) that can improve training efficiency. To enable LigerKernel in your SFT training:
+LigerKernel は、教師ありファインチューニング（SFT）のための高性能カーネルであり、トレーニング効率を向上させることができます。SFT トレーニングで LigerKernel を有効にするには：
 
-1. Install liger-kernel via ``pip3 install liger-kernel``. In your SFT configuration file (e.g., ``verl/trainer/config/sft_trainer.yaml``), set the ``use_liger`` parameter:
+1. ``pip3 install liger-kernel`` を介して liger-kernel をインストールします。SFT 設定ファイル（例：``verl/trainer/config/sft_trainer.yaml``）で、``use_liger`` パラメータを設定します。
 
    .. code-block:: yaml
 
       model:
-        use_liger: True  # Enable LigerKernel for SFT
+        use_liger: True  # LigerKernel を SFT 用に有効化
 
-2. The default value is ``False``. Enable it only when you want to use LigerKernel's optimizations.
+2. デフォルト値は ``False`` です。LigerKernel の最適化を使用する場合にのみ有効にしてください。
 
-3. LigerKernel is particularly useful for improving training performance in SFT scenarios.
+3. LigerKernel は、SFT シナリオでのトレーニングパフォーマンス向上に特に役立ちます。
 
 Forward prefetch in FSDP training backend
 ----------------------
 
-During the training phase, users can enable forward prefetching in FSDP by setting ``fsdp_config.forward_prefetch=True``. For example, ``actor_rollout_ref.actor.fsdp_config.forward_prefetch=True``. This configuration prefetches the next forward-pass all-gather operation before completing the current forward computation, overlapping communication with computation and improving efficiency. For further details, refer to the `FSDP forward_prefetch <https://docs.pytorch.org/docs/stable/fsdp.html#module-torch.distributed.fsdp>`_ documentation.
+トレーニングフェーズ中に、ユーザーは ``fsdp_config.forward_prefetch=True`` を設定することで FSDP でフォワードプリフェッチを有効にできます。例：``actor_rollout_ref.actor.fsdp_config.forward_prefetch=True``。この設定は、現在のフォワード計算が完了する前に次のフォワードパスの all-gather 操作をプリフェッチし、通信と計算をオーバーラップさせ、効率を向上させます。詳細については、`FSDP forward_prefetch <https://docs.pytorch.org/docs/stable/fsdp.html#module-torch.distributed.fsdp>`_ のドキュメントを参照してください。
 
 .. note::
-    Backward prefetch is unsupported because the ``BACKWARD_POST`` policy may prefetch incorrectly in nested-module cases. For details, see the `FSDP documentation <https://github.com/pytorch/torchtitan/blob/main/docs/fsdp.md?plain=1#L70>`_
+    バックワードプリフェッチはサポートされていません。これは、ネストされたモジュールのケースで ``BACKWARD_POST`` ポリシーが誤ってプリフェッチする可能性があるためです。詳細については、`FSDP documentation <https://github.com/pytorch/torchtitan/blob/main/docs/fsdp.md?plain=1#L70>`_ を参照してください。
 
 Migrating to FSDP2
 ----------------------
 
-FSDP2 offers notable improvements over FSDP1. According to `PyTorch TorchTitan benchmarks <https://arxiv.org/abs/2410.06511v1>`_:
+FSDP2 は FSDP1 に比べて顕著な改善をもたらします。`PyTorch TorchTitan benchmarks <https://arxiv.org/abs/2410.06511v1>`_ によると、以下の点が挙げられます。
 
-- 7% lower GPU memory usage on average
-- 1.5% throughput improvement with BF16 training
-- Better composability with DTensor and per-parameter sharding
+- 平均 GPU メモリ使用量が 7% 減少
+- BF16 トレーニングでのスループットが 1.5% 向上
+- DTensor およびパラメータごとのシャーディングとの組み合わせの改善
 
-**Enabling FSDP2 in VERL:**
+**VERL での FSDP2 の有効化:**
 
    .. code-block:: python
 
-    # Enable FSDP2 in actor configuration
+    # Actor 設定で FSDP2 を有効化
     actor_rollout_ref.actor.strategy="fsdp2"
 
-.. note:: 
-   FSDP2 requires PyTorch 2.1+ and is recommended for models with transformer architecture.
+.. note::
+   FSDP2 は PyTorch 2.1 以降を必要とし、トランスフォーマーアーキテクチャを持つモデルに推奨されます。
 
 Memory optimization for entropy calculation from logits
 ----------------------
 
-The ``logits`` tensor (typically of shape ``[bsz*seq_len, voc]``) can consume significant memory. When using ``compute_entropy_from_logits``, memory usage reaches approximately ``[bsz*seq_len, voc] × (4 bytes (float32) + 2 bytes (autocast for softmax+logsumexp) + 1 byte (softmax output))``.
+``logits`` テンソル（通常、形状は ``[bsz*seq_len, voc]``）は大幅なメモリを消費する可能性があります。``compute_entropy_from_logits`` を使用する場合、メモリ使用量は約 ``[bsz*seq_len, voc] × (4 バイト (float32) + 2 バイト (softmax+logsumexp のための autocast) + 1 バイト (softmax 出力))`` に達します。
 
-To reduce this memory peak, enable chunked computation by setting:
+このメモリのピークを削減するために、以下の設定を行い、チャンク計算を有効にします。
 ``actor_rollout_ref.ref.entropy_from_logits_with_chunking = True``
-This processes the tensor in chunks of shape ``[chunk_size, voc]`` (e.g., 2048) rather than the full sequence length, exclusively during the model's forward pass.
+これにより、モデルのフォワードパス中のみ、テンソルが全シーケンス長ではなく、形状 ``[chunk_size, voc]``（例：2048）のチャンクに処理されます。
 
-Additionally, during training, standard gradient checkpointing (``enable_gradient_checkpointing=True``) does not apply to entropy calculations. To reduce memory peaks in this context, set:
+さらに、トレーニング中、標準の勾配チェックポインティング（``enable_gradient_checkpointing=True``）はエントロピー計算には適用されません。このコンテキストでメモリピークを削減するには、以下を設定します。
 ``actor_rollout_ref.actor.entropy_checkpointing = True``
-This enables entropy recomputation specifically for the entropy calculation, lowering memory usage during training.
+これにより、エントロピー計算専用の再計算が有効になり、トレーニング中のメモリ使用量が削減されます。

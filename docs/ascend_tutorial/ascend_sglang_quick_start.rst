@@ -1,11 +1,11 @@
-Ascend Quickstart with SGLang Backend
-===================================
+Ascend SGLangバックエンドによるクイックスタート
+==================================================
 
-Last updated: 09/25/2025.
+最終更新日: 09/25/2025.
 
-我们在 verl 上增加对华为昇腾设备的支持。
+Verl で、HUAWEI Ascend デバイスのサポートを追加しました。
 
-硬件支持
+ハードウェア サポート
 -----------------------------------
 
 Atlas 200T A2 Box16
@@ -15,29 +15,29 @@ Atlas 900 A2 PODc
 Atlas 800T A3
 
 
-安装
+インストール
 -----------------------------------
 
-基础环境准备
+基本環境の準備
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-+-----------+-------------+
-| software  | version     |
-+-----------+-------------+
-| Python    | == 3.11     |
-+-----------+-------------+
-| CANN      | == 8.3.RC1  |
-+-----------+-------------+
-| HDK       | == 25.3.RC1 |
-+-----------+-------------+
-| torch     | == 2.6.0    |
-+-----------+-------------+
-| torch_npu | == 2.6.0    |
-+-----------+-------------+
++----------+-------------+
+| software | version     |
++----------+-------------+
+| Python   | == 3.11     |
++----------+-------------+
+| CANN     | == 8.3.RC1  |
++----------+-------------+
+| HDK      | == 25.3.RC1 |
++----------+-------------+
+| torch    | == 2.6.0    |
++----------+-------------+
+| torch_npu| == 2.6.0    |
++----------+-------------+
 
-**目前verl框架中sglang npu后端仅支持上述HDK、CANN和PTA版本, 商发可用版本预计2025年10月发布**
+**現在、verl フレームワーク内の sglang NPU バックエンドは、上記の HDK、CANN、および PTA のバージョンのみをサポートしています。商用利用可能なバージョンは 2025 年 10 月にリリースされる予定です。**
 
-为了能够在 verl 中正常使用 sglang，需使用以下命令安装sglang、torch_memory_saver和verl。
+verl で `sglang` を正常に使用するには、以下のコマンドを使用して `sglang`、`torch_memory_saver`、および `verl` をインストールする必要があります。
 
 sglang
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -50,7 +50,7 @@ sglang
     mv python/pyproject_other.toml python/pyproject.toml
     pip install -e "python[srt_npu]"
 
-安装torch_memory_saver
+torch_memory_saver のインストール
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 .. code-block:: bash
     
@@ -60,7 +60,7 @@ sglang
     bash build.sh  -a memory-saver
     pip install output/torch_memory_saver*.whl
 
-安装verl
+verl のインストール
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. code-block:: bash
@@ -71,7 +71,7 @@ sglang
     pip install -r requirements-npu.txt 
 
 
-其他三方库说明
+その他のサードパーティ ライブラリに関する注記
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 +--------------+---------------+
@@ -82,9 +82,9 @@ sglang
 | triton_ascend| v3.2.0        |
 +--------------+---------------+
 
-1. sglang依赖 transformers v4.56.1
-2. sglang依赖triton_ascend v3.2.0
-3. 暂不支持多模态模型，卸载相关安装包torchvision、timm
+1. `sglang` は `transformers` v4.56.1 に依存します
+2. `sglang` は `triton_ascend` v3.2.0 に依存します
+3. マルチモーダルモデルは現在サポートされていません。関連するインストールパッケージ `torchvision` および `timm` をアンインストールしてください。
 
 .. code-block:: bash
     
@@ -96,17 +96,17 @@ sglang
     pip install -i https://test.pypi.org/simple/ triton-ascend==3.2.0.dev20250925
 
 
-快速开始
+クイックスタート
 -----------------------------------
-正式使用前，建议您通过对Qwen3-8B GRPO的训练尝试以检验环境准备和安装的正确性。
+本番環境での使用を開始する前に、Qwen3-8B GRPO のトレーニングを試行して、環境の準備とインストールの正しさを検証することを推奨します。
 
-1.下载数据集并将数据集预处理为parquet格式，以便包含计算RL奖励所需的必要字段
+1. データセットをダウンロードし、計算された RL 報酬に必要なフィールドが含まれるように、データセットを parquet 形式に前処理します。
 
 .. code-block:: bash
 
     python3 examples/data_preprocess/gsm8k.py --local_save_dir ~/data/gsm8k
 
-2.执行训练
+2. トレーニングを実行します。
 
 .. code-block:: bash
 

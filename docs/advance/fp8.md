@@ -1,111 +1,107 @@
-# FP8 rollout for verl
+# verl における FP8 ロールアウト
 
-Last updated: 11/19/2025
+最終更新日: 2025/11/19
 
-This document introduces FP8 rollout with vllm inference backend in verl.
+本ドキュメントでは、verl 内で vLLM 推論バックエンドを使用した FP8 ロールアウトについて紹介します。
 
+FP8 ロールアウトを強化学習（reinforcement learning）で有効にするため、いくつかの vLLM 関数をモンキーパッチ（monkey patch）します。
+1. **`load_weights`**: 高精度フォーマットから FP8 へのモデルウェイトのオンザフライ量子化を有効にするためのカスタム `load_weights` 関数。
+2. **`process weights after loading`**: 量子化後のモデルウェイトのロードを処理するために、`vllm.model_executor.layers.quantization.fp8.Fp8LinearMethod.process_weights_after_loading` 関数を置き換えます。
 
-We monkey patch several vLLM functions to enable FP8 rollout for reinforcement learning.
-1. **load_weights**: A custom `load_weights` function to quantize the on-the-fly model weights from a higher-precision format to FP8.
-2. **process weights after loading**: Replace `vllm.model_executor.layers.quantization.fp8.Fp8LinearMethod.process_weights_after_loading`
-function to handle model weights loading after quantization.
+## サポートマトリックス
+- ロールアウト用の FP8 ブロックワイズ量子化
+  - Deepseek で使用されています。これは、アクティベーションに対して 1x128 量子化、モデルウェイトに対して 128x128 量子化を使用します。
+- 密（Dense）モデルおよび MoE モデル
+- 非同期ロールアウトインターフェース
+- vLLM 0.10.x および vLLM 0.11
+- FSDP および Megatron トレーニングバックエンド
 
-## Support Matrix
-- FP8 blockwise quantization for rollout
-  - Used in Deepseek,
-which is 1x128 quantization for activations and 128x128 quantization for model weights
-- Dense models and MoE models
-- Async rollout interfaces
-- vLLM 0.10.x & vLLM 0.11
-- FSDP and Megatron training backends
+## 実験と結果
 
-## Experiments and Outcomes
-### Qwen3-8B-Base Dense Model
+### Qwen3-8B-Base 密モデル
 
-**Configuration**
-- DAPO recipe. AIME24 online validation.
-- vLLM(FP8 spmd rollout) + FSDP
-  - Note that SPMD rollout has been deprecated, so we removed the FP8 SPMD rollout.
-- Prompt batch size 32, n=16.
-- Rollout batch size: 32\*3*16
-- Train_batch_size & ppo_mini_batch_size 32
-- Max response length 20K
-- Token-level TIS, C=2
-- 8*H100
-- vLLM 0.10.0+CUDA 12.6 vs vLLM 0.11.0+CUDA 12.9
+**設定**
+- DAPO レシピ。AIME24 オンライン検証。
+- vLLM(FP8 spmd ロールアウト) + FSDP
+  - SPMD ロールアウトは非推奨（deprecated）になったため、FP8 SPMD ロールアウトは削除したことに注意してください。
+- プロンプトバッチサイズ 32、n=16。
+- ロールアウトバッチサイズ: 32\*3\*16
+- `Train_batch_size` & `ppo_mini_batch_size` 32
+- 最大応答長 20K
+- トークンレベル TIS、C=2
+- 8\*H100
+- vLLM 0.10.0+CUDA 12.6 対 vLLM 0.11.0+CUDA 12.9
 
-**Accuracy**
+**精度（Accuracy）**
 ![Qwen3-8b-base_fp8_acc](
 https://github.com/Agoniii/verl/blob/xueh/fp8_pr_images/docs/advance/images/Qwen3-8b-base_fp8_acc.png?raw=true)
-*dark green: BF16, orange: FP8 rollout + token-level TIS, light green: FP8 rollout without TIS*
+*濃い緑: BF16、オレンジ: FP8 ロールアウト + トークンレベル TIS、薄い緑: TIS なしの FP8 ロールアウト*
 
-Results and observations:
-- With TIS, FP8 rollout aligns with BF16
-- Obvious accuracy drop when TIS is not enabled
-- Higher mismatch kl but within acceptable range throughout the training
+結果と考察:
+- TIS を使用すると、FP8 ロールアウトは BF16 と一致します。
+- TIS が有効になっていない場合、明らかな精度低下が見られます。
+- 誤り率（mismatch kl）は高くなりますが、トレーニング期間全体で許容範囲内です。
 
-
-**Performance**
+**パフォーマンス**
 
 ![Qwen3-8b-base_fp8_rollout_perf](
 https://github.com/Agoniii/verl/blob/xueh/fp8_pr_images/docs/advance/images/Qwen3-8b-base_fp8_rollout_perf.png?raw=true)
-*green: BF16, orange: FP8 rollout + CUDA12.6 + DeepGemm, purple: FP8 rollout + CUDA 12.9 + DeepGemm*
+*緑: BF16、オレンジ: FP8 ロールアウト + CUDA12.6 + DeepGemm、紫: FP8 ロールアウト + CUDA 12.9 + DeepGemm*
 
-Results and observations:
-- FP8 rollout leads to around ~12% rollout speedup with CUDA 12.6 + DeepGemm
-- When upgrading to CUDA 12.9, speedup can be up to ~18%
+結果と考察:
+- FP8 ロールアウトは、CUDA 12.6 + DeepGemm で約 12% のロールアウト速度向上をもたらします。
+- CUDA 12.9 にアップグレードすると、速度向上は最大で約 18% になります。
 
-### Qwen3-30B-A3B-Base MoE Model
+### Qwen3-30B-A3B-Base MoE モデル
 
-**Configuration**
-- DAPO recipe. AIME24 online validation.
-- FP8 async rollout, vLLM+FSDP
-- Prompt batch size 32
-- Rollout batch size: 32\*3*16
-- Train_batch_size & ppo_mini_batch_size 32
-- Max response length 20K
-- Token-level TIS, C=2
+**設定**
+- DAPO レシピ。AIME24 オンライン検証。
+- FP8 非同期ロールアウト、vLLM+FSDP
+- プロンプトバッチサイズ 32
+- ロールアウトバッチサイズ: 32\*3\*16
+- `Train_batch_size` & `ppo_mini_batch_size` 32
+- 最大応答長 20K
+- トークンレベル TIS、C=2
 - 2\*8*H100
 - vLLM 0.10.0+CUDA 12.6
 
-Please refer to `recipe/dapo/run_dapo_qwen3_moe_30b_vllm_fp8_rollout.sh`
+`recipe/dapo/run_dapo_qwen3_moe_30b_vllm_fp8_rollout.sh` を参照してください。
 
-**Accuracy**
+**精度（Accuracy）**
 ![Qwen3-30b-a3b_fp8_acc](
 https://github.com/Agoniii/verl/blob/xueh/fp8_pr_images/docs/advance/images/Qwen3-30b-a3b_fp8_acc.png?raw=true)
-*grey: BF16 + token-level TIS, red: FP8 rollout + token-level TIS*
+*グレー: BF16 + トークンレベル TIS、赤: FP8 ロールアウト + トークンレベル TIS*
 
-Results and observations:
-- Rollout & training distribution mismatch is in general higher for MoE
-- Rollout correction required even for BF16
-- FP8 rollout with token-level TIS aligns with BF16
+結果と考察:
+- MoE の場合、ロールアウトとトレーニングの分布の不一致（mismatch）は一般的に高くなります。
+- BF16 においてもロールアウト補正が必要になります。
+- トークンレベル TIS を使用した FP8 ロールアウトは BF16 と一致します。
 
-
-**Performance**
+**パフォーマンス**
 
 ![Qwen3-30b-a3b_fp8_perf](
 https://github.com/Agoniii/verl/blob/xueh/fp8_pr_images/docs/advance/images/Qwen3-30b-a3b_fp8_perf.png?raw=true)
-*grey: BF16 + token-level TIS, red: FP8 rollout + token-level TIS​*
+*グレー: BF16 + トークンレベル TIS、赤: FP8 ロールアウト + トークンレベル TIS​*
 
-Results and observations:
-- FP8 rollout : over 35% rollout speedup
-- Expecting more perf gain with CUDA 12.9
+結果と考察:
+- FP8 ロールアウト: 35% を超えるロールアウト速度向上
+- CUDA 12.9 ではさらなるパフォーマンス向上が期待されます。
 
-## Usage
+## 使用方法
 
-FP8 can be enabled in the config file `verl/trainer/config/ppo_megatron_trainer.yaml`:
+FP8 は、設定ファイル `verl/trainer/config/ppo_megatron_trainer.yaml` で有効にできます。
 
-```
+```yaml
   rollout:
     quantization: "fp8"
 ```
 
-Or it can be enabled by command line:
+または、コマンドラインで有効にすることもできます。
 - `actor_rollout_ref.rollout.quantization=fp8`
 
-Please refer to `recipe/dapo/run_dapo_qwen3_moe_30b_vllm_fp8_rollout.sh`
+`recipe/dapo/run_dapo_qwen3_moe_30b_vllm_fp8_rollout.sh` を参照してください。
 
-## Plans
+## 今後の予定
 
-- will open another PR to support FP8 rollout in SGLang
-- further to enable FP8 training in megatron
+- SGLang で FP8 ロールアウトをサポートするための別の PR を出します。
+- Megatron で FP8 トレーニングを有効にする予定です。

@@ -1,29 +1,29 @@
-Trace Function Usage Instructions
+トレース機能の使用方法
 ========================================
 
-Last updated: 07/10/2025.
+最終更新日: 2025/07/10。
 
-Applicable Scenarios
+適用シナリオ
 --------------------
 
-Agentic RL involves multiple turns of conversations, tool invocations, and user interactions during the rollout process. During the Model Training process, it is necessary to track function calls, inputs, and outputs to understand the flow path of data within the application. The Trace feature helps, in complex multi-round conversations, to view the transformation of data during each interaction and the entire process leading to the final output by recording the inputs, outputs, and corresponding timestamps of functions, which is conducive to understanding the details of how the model processes data and optimizing the training results.
+エージェントRL（Agentic RL）では、ロールアウトプロセス中に複数のターンにわたる対話、ツール呼び出し、ユーザーインタラクションが発生します。モデルトレーニングプロセス中、アプリケーション内のデータフローパスを理解するためには、関数呼び出し、入力、および出力を追跡することが不可欠です。トレース機能は、複雑なマルチターン対話において、各インタラクション中にデータがどのように変換されるか、そして最終的な出力に至るプロセス全体を、関数の入力、出力、および対応するタイムスタンプを記録することで表示するのに役立ちます。これにより、モデルがデータを処理する方法の詳細を理解し、トレーニング結果を最適化することが容易になります。
 
-The Trace feature integrates commonly used Agent trace tools, including wandb weave and mlflow, which are already supported. Users can choose the appropriate trace tool according to their own needs and preferences. Here, we introduce the usage of each tool.
+トレース機能は、`wandb weave` や `mlflow` といった、一般的に使用されるエージェントトレースツールを統合しており、これらはすでにサポートされています。ユーザーは自分のニーズと好みに応じて適切なトレースツールを選択できます。ここでは、各ツールの使用方法を紹介します。
 
 
-Trace Parameter Configuration
+トレースパラメータの設定
 -----------------------------
 
-- ``actor_rollout_ref.rollout.trace.backend=mlflow|weave`` # the trace backend type
-- ``actor_rollout_ref.rollout.trace.token2text=True`` # To show decoded text in trace view
-- ``actor_rollout_ref.rollout.trace.max_samples_per_step_per_worker=N`` # Limit traces per worker (optional)
+- ``actor_rollout_ref.rollout.trace.backend=mlflow|weave`` # トレースバックエンドのタイプ
+- ``actor_rollout_ref.rollout.trace.token2text=True`` # トレースビューでデコードされたテキストを表示する場合
+- ``actor_rollout_ref.rollout.trace.max_samples_per_step_per_worker=N`` # ワーカーごとのトレースサンプル数を制限（オプション）
 
-Limiting Trace Volume
+トレース量の制限
 ~~~~~~~~~~~~~~~~~~~~~~
 
-By default, all samples are traced, which can generate large amounts of data and incur significant costs with trace backends like Weave or MLflow. To limit trace volume while maintaining representative coverage, use ``max_samples_per_step_per_worker``.
+デフォルトでは、すべてのサンプルがトレースされるため、`Weave` や `MLflow` のようなトレースバックエンドでは大量のデータを生成し、かなりのコストが発生する可能性があります。代表的なカバレッジを維持しつつトレース量を制限するには、``max_samples_per_step_per_worker`` を使用します。
 
-Example configuration:
+設定例:
 
 .. code-block:: yaml
 
@@ -32,115 +32,115 @@ Example configuration:
        trace:
          backend: weave
          token2text: False
-         max_samples_per_step_per_worker: 5  # Each worker traces 5 random samples
+         max_samples_per_step_per_worker: 5  # 各ワーカーはランダムに5つのサンプルをトレース
 
-Each agent loop worker independently selects up to N unique samples to trace per training step. For GRPO (``n > 1``), all rollouts for selected samples are traced. Total traces per step = max_samples_per_step_per_worker * num_workers * n.
+各エージェントループワーカーは、トレーニングステップごとに最大 N 個の固有サンプルを独立して選択し、トレースします。GRPO（``n > 1``）の場合、選択されたサンプルのすべてのロールアウトがトレースされます。ステップごとの合計トレース数 = ``max_samples_per_step_per_worker`` * `num_workers` * `n` となります。
 
-Example: With 4 workers, max_samples_per_step_per_worker=5, and GRPO n=4, you get 4 * 5 * 4 = 80 traces per step instead of tracing all samples. Set to null (default) to trace all samples.
+例: ワーカーが4つ、``max_samples_per_step_per_worker`` が5、GRPO の n が4の場合、すべてのサンプルをトレースする代わりに、ステップごとに 4 * 5 * 4 = 80 個のトレースが得られます。すべてのサンプルをトレースするには、これを null（デフォルト）に設定します。
 
 
-Glossary
+用語集
 --------
 
 +----------------+------------------------------------------------------------------------------------------------------+
-| Object         | Explaination                                                                                         |
+| オブジェクト     | 説明                                                                                                 |
 +================+======================================================================================================+
-| trajectory     | A complete multi-turn conversation includes:                                                         |
-|                | 1. LLM output at least once                                                                          |
-|                | 2. Tool Call                                                                                         |
+| trajectory     | 完全なマルチターン対話。以下を含む:                                                                  |
+|                | 1. LLM出力が最低1回                                                                                  |
+|                | 2. ツール呼び出し                                                                                    |
 +----------------+------------------------------------------------------------------------------------------------------+
-| step           | The training step corresponds to the global_steps variable in the trainer                            |
+| step           | トレーニングステップ。トレーナー内の `global_steps` 変数に対応します。                               |
 +----------------+------------------------------------------------------------------------------------------------------+
-| sample_index   | The identifier of the sample, defined in the extra_info.index of the dataset. It is usually a number,|
-|                | but may also be a uuid in some cases.                                                                |
+| sample_index   | サンプルの識別子。データセットの `extra_info.index` で定義されます。通常は数値ですが、場合により UUID |
+|                | であることもあります。                                                                               |
 +----------------+------------------------------------------------------------------------------------------------------+
-| rollout_n      | In the GROP algorithm, each sample is rolled out n times. rollout_n represents the serial number of  |
-|                | the rollout.                                                                                         |
+| rollout_n      | GROPアルゴリズムでは、各サンプルは n 回ロールアウトされます。`rollout_n` はロールアウトの通し番号を |
+|                | 表します。                                                                                           |
 +----------------+------------------------------------------------------------------------------------------------------+
-| validate       | Whether the test dataset is used for evaluation?                                                     |
+| validate       | テストデータセットが評価に使用されるかどうかを示します。                                               |
 +----------------+------------------------------------------------------------------------------------------------------+
 
-Rollout trace functions
+ロールアウトトレース関数
 -----------------------
 
-There are 2 functions used for tracing:
+トレースに使用される関数は2つあります:
 
-1. ``rollout_trace_op``: This is a decorator function used to mark the functions to trace. In default, only few method has it, you can add it to more functions to trace more infor.
-2. ``rollout_trace_attr``: This function is used to mark the entry of a trajectory and input some info to trace. If you add new type of agent, you may need to add it to enable trace.
+1. ``rollout_trace_op``: これは、トレースする関数をマークするために使用されるデコレータ関数です。デフォルトでは、少数のメソッドにのみ適用されています。より多くの情報をトレースしたい場合は、他の関数に追加できます。
+2. ``rollout_trace_attr``: この関数は、トラジェクトリのエントリをマークし、トレースするための情報を入力するために使用されます。新しいタイプのエージェントを追加する場合、トレースを有効にするために追加する必要があるかもしれません。
 
 
-Usage of wandb weave
---------------------
+wandb weave の使用法
+------------------
 
-1.1 Basic Configuration
+1.1 基本設定
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-1. Set the ``WANDB_API_KEY`` environment variable
-2. Configuration Parameters
+1. 環境変数 ``WANDB_API_KEY`` を設定します。
+2. 設定パラメータ
 
    1. ``actor_rollout_ref.rollout.trace.backend=weave``
-   2. ``trainer.logger=['console', 'wandb']``: This item is optional. Trace and logger are independent functions. When using Weave, it is recommended to also enable the wandb logger to implement both functions in one system.
+   2. ``trainer.logger=['console', 'wandb']``: この項目はオプションです。トレースとロガーは独立した機能です。Weave を使用する場合、両方の機能を単一システムで実装するために、wandb ロガーも有効にすることが推奨されます。
    3. ``trainer.project_name=$project_name``
    4. ``trainer.experiment_name=$experiment_name``
-   5. ``actor_rollout_ref.rollout.mode=async``: Since trace is mainly used for agentic RL, need to enable agent toop using async mode for either vllm or sglang.
+   5. ``actor_rollout_ref.rollout.mode=async``: トレースは主にエージェントRLに使用されるため、vllm または sglang のいずれかを使用してエージェントツールを有効にするには、async モードにする必要があります。
 
-Note:
-The Weave Free Plan comes with a default monthly network traffic allowance of 1GB. During the training process, the amount of trace data generated is substantial, reaching dozens of gigabytes per day, so it is necessary to select an appropriate wandb plan.
+注記:
+Weave の無料プランには、デフォルトで月間 1GB のネットワークトラフィック割り当てがあります。トレーニングプロセス中、生成されるトレースデータ量は多く、1日あたり数十ギガバイトに達するため、適切な wandb プランを選択する必要があります。
 
 
-1.2 View Trace Logs
+1.2 トレースログの表示
 ~~~~~~~~~~~~~~~~~~~
 
-After executing the training, on the project page, you can see the WEAVE sidebar. Click Traces to view it.
+トレーニング実行後、プロジェクトページに WEAVE サイドバーが表示されます。「Traces」をクリックして表示します。
 
-Each Trace project corresponds to a trajectory. You can filter and select the trajectories you need to view by step, sample_index, rollout_n, and experiment_name.
+各トレースプロジェクトは1つのトラジェクトリに対応します。ステップ、`sample_index`、`rollout_n`、および `experiment_name` でフィルタリングおよび選択して、表示したいトラジェクトリを選択できます。
 
-After enabling token2text, prompt_text and response_text will be automatically added to the output of ToolAgentLoop.run, making it convenient to view the input and output content.
+`token2text` を有効にすると、`prompt_text` と `response_text` が自動的に `ToolAgentLoop.run` の出力に追加され、入力および出力内容の確認が容易になります。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/weave_trace_list.png?raw=true
 
-1.3 Compare Trace Logs
+1.3 トレースログの比較
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Weave can select multiple trace items and then compare the differences among them.
+Weave では複数のトレース項目を選択し、それらの違いを比較できます。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/weave_trace_compare.png?raw=true
 
-Usage of mlflow
+mlflow の使用法
 ---------------
 
-1. Basic Configuration
+1. 基本設定
 ~~~~~~~~~~~~~~~~~~~~~~
 
-1. Set the ``MLFLOW_TRACKING_URI`` environment variable, which can be:
+1. 環境変数 ``MLFLOW_TRACKING_URI`` を設定します。これは以下に対応します:
 
-   1. Http and https URLs corresponding to online services
-   2. Local files or directories, such as ``sqlite:////tmp/mlruns.db``, indicate that data is stored in ``/tmp/mlruns.db``. When using local files, it is necessary to initialize the file first (e.g., start the UI: ``mlflow ui --backend-store-uri sqlite:////tmp/mlruns.db``) to avoid conflicts when multiple workers create files simultaneously.
+   1. オンラインサービスに対応する Http および https URL
+   2. ローカルファイルまたはディレクトリ。例: ``sqlite:////tmp/mlruns.db`` は、データが `/tmp/mlruns.db` に保存されることを示します。ローカルファイルを使用する場合、複数のワーカーが同時にファイルを生成する際に対立を避けるために、事前にファイルを初期化する必要があります（例: UI を起動: ``mlflow ui --backend-store-uri sqlite:////tmp/mlruns.db``）。
 
-2. Configuration Parameters
+2. 設定パラメータ
 
    1. ``actor_rollout_ref.rollout.trace.backend=mlflow``
-   2. ``trainer.logger=['console', 'mlflow']``. This item is optional. Trace and logger are independent functions. When using mlflow, it is recommended to also enable the mlflow logger to implement both functions in one system.
+   2. ``trainer.logger=['console', 'mlflow']``。この項目はオプションです。トレースとロガーは独立した機能です。mlflow を使用する場合、両方の機能を単一システムで実装するために、mlflow ロガーも有効にすることが推奨されます。
    3. ``trainer.project_name=$project_name``
    4. ``trainer.experiment_name=$experiment_name``
 
 
-2. View Log
+2. ログの表示
 ~~~~~~~~~~~
 
-Since ``trainer.project_name`` corresponds to Experiments in mlflow, in the mlflow view, you need to select the corresponding project name, then click the "Traces" tab to view traces. Among them, ``trainer.experiment_name`` corresponds to the experiment_name of tags, and tags corresponding to step, sample_index, rollout_n, etc., are used for filtering and viewing.
+``trainer.project_name`` は mlflow の Experiments に対応するため、mlflow ビューでは、対応するプロジェクト名を選択し、「Traces」タブをクリックしてトレースを表示する必要があります。ここで、``trainer.experiment_name`` はタグの `experiment_name` に対応し、ステップ、`sample_index`、`rollout_n` などに対応するタグがフィルタリングと表示に使用されます。
 
-For example, searching for ``"tags.step = '1'"`` can display all trajectories of step 1.
+例えば、``"tags.step = '1'"`` を検索すると、ステップ 1 のすべてのトラジェクトリが表示されます。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/mlflow_trace_list.png?raw=true
 
-Opening one of the trajectories allows you to view each function call process within it.
+トラジェクトリの1つを開くと、その内部の各関数呼び出しプロセスを表示できます。
 
-After enabling token2text, prompt_text and response_text will be automatically added to the output of ToolAgentLoop.run, making it convenient to view the content.
+`token2text` を有効にすると、`prompt_text` と `response_text` が自動的に `ToolAgentLoop.run` の出力に追加され、内容の確認が容易になります。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/mlflow_trace_view.png?raw=true
 
-Note:
+注記:
 
-1. mlflow does not support comparing multiple traces
-2. rollout_trace can not associate the mlflow trace with the run, so the trace content cannot be seen in the mlflow run logs.
+1. mlflow は複数のトレースの比較をサポートしていません。
+2. `rollout_trace` は mlflow トレースと実行（run）を関連付けることができないため、トレース内容は mlflow の実行ログでは確認できません。

@@ -1,13 +1,13 @@
-Ray API Design Tutorial
+Ray API デザインチュートリアル
 =======================================
 
-Last updated: 10/30/2024.
+最終更新日: 10/30/2024.
 
-We provide a tutorial for our Ray API design, including:
+ここでは、Ray API デザインに関するチュートリアルを提供します。内容は以下の通りです。
 
-- Ray basic concepts
-- Resource Pool and RayWorkerGroup
-- Data Dispatch, Execution and Collection
-- Initialize the RayWorkerGroup and execute the distributed computation in the given Resource Pool
+- Ray の基本概念
+- リソースプール (`Resource Pool`) と `RayWorkerGroup`
+- データのディスパッチ、実行、および収集
+- `RayWorkerGroup` の初期化と、指定されたリソースプール内での並列計算の実行
 
-See details in `tutorial.ipynb <https://github.com/volcengine/verl/blob/main/examples/ray/tutorial.ipynb>`_.
+詳細は `tutorial.ipynb <https://github.com/volcengine/verl/blob/main/examples/ray/tutorial.ipynb>`_ を参照してください。

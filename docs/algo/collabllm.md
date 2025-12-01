@@ -1,56 +1,56 @@
-# Recipe: CollabLLM 
+# レシピ: CollabLLM
 
-Last updated: 09/22/2025.
+最終更新日: 2025/09/22。
 
-> Open-Source Algorithm Implementation & Expriement Running: [Haiquan Chen](https://github.com/chenhaiq), [Shirley Wu](https://github.com/Wuyxin)
+> オープンソースアルゴリズムの実装と実験の実行: [Haiquan Chen](https://github.com/chenhaiq), [Shirley Wu](https://github.com/Wuyxin)
 
-🏠 [Homepage](https://aka.ms/CollabLLM) | 📝 [Paper](https://arxiv.org/pdf/2502.00640) | 🤗 [Datasets & Models](https://huggingface.co/collabllm) | ⭐️ [Original Implementation](https://github.com/Wuyxin/collabllm)
+🏠 [ホームページ](https://aka.ms/CollabLLM) | 📝 [論文](https://arxiv.org/pdf/2502.00640) | 🤗 [データセットとモデル](https://huggingface.co/collabllm) | ⭐️ [オリジナル実装](https://github.com/Wuyxin/collabllm)
 
-`verl` provides a recipe for the Outstanding Paper at ICML 2025, **"CollabLLM: From Passive Responders to Active Collaborators"**. [CollabLLM](https://aka.ms/CollabLLM) is a unified fine-tuning framework that optimizes LLMs for effective and efficient multiturn collaboration with users.
+`verl` は、ICML 2025 の優秀論文である「**CollabLLM: From Passive Responders to Active Collaborators**」のためのレシピを提供します。 [CollabLLM](https://aka.ms/CollabLLM) は、LLM がユーザーとの効果的かつ効率的なマルチターンコラボレーションのために最適化されるようにする、統合されたファインチューニングフレームワークです。
 
-**Core Idea:** Models are rewarded based on how well their responses enable effective *future* collaboration with users.
+**コアアイデア:** モデルは、自分の応答がユーザーとの効果的な*将来*のコラボレーションをどれだけ促進するかによって報酬が与えられます。
 
-Paper Authors: [Shirley Wu](https://cs.stanford.edu/~shirwu/), [Michel Galley](https://www.microsoft.com/en-us/research/people/mgalley/), Baolin Peng, Hao Cheng, Gavin Li, Yao Dou, Weixin Cai, [James Zou](https://www.james-zou.com/), [Jure Leskovec](https://cs.stanford.edu/people/jure/), [Jianfeng Gao](https://www.microsoft.com/en-us/research/people/jfgao/)
+論文著者: [Shirley Wu](https://cs.stanford.edu/~shirwu/), [Michel Galley](https://www.microsoft.com/en-us/research/people/mgalley/), Baolin Peng, Hao Cheng, Gavin Li, Yao Dou, Weixin Cai, [James Zou](https://www.james-zou.com/), [Jure Leskovec](https://cs.stanford.edu/people/jure/), [Jianfeng Gao](https://www.microsoft.com/en-us/research/people/jfgao/)
 
 
 ---
-## Quick Start
+## クイック スタート
 
-### 0. Environment
-Make sure the required packages for `verl` are installed. Additionally, install `litellm` and export the required API keys. The API model will be used for user simulators and, optionally, LLM Judges (see the Configuration section below).
+### 0. 環境設定
+`verl` に必要なパッケージがインストールされていることを確認してください。さらに、`litellm` をインストールし、必要な API キーをエクスポートします。API モデルは、ユーザーシミュレーターおよびオプションで LLM ジャッジ（下記の「Configuration」セクションを参照）に使用されます。
 
-### 1. Prepare Your Dataset
+### 1. データセットの準備
 
-First, process your dataset using the provided script (see example commands and usage in `process_dataset.py`):
+まず、提供されているスクリプトを使用してデータセットを処理します（`process_dataset.py` 内の例のコマンドと使用法を参照してください）。
 
 ```bash
 python process_dataset.py --dataset <> ... --dataset_type <sft or rl>
 ```
 
 
-**Requirements:**
-- Input: A Hugging Face multiturn dataset. Existing datasets: `collabllm/collabllm-multiturn-$DATASET`, with `DATASET` in one of [`math-hard(-large)`, `medium(-large)`, `bigcodebench(-large)`] (*-large are the datasets used in the CollabLLM paper)
-- Example format: See [collabllm-multiturn-math-hard](https://huggingface.co/datasets/collabllm/collabllm-multiturn-math-hard)
-- To generate your own dataset: Use [build_dataset.py](https://github.com/Wuyxin/collabllm/blob/main/scripts/engine/build_dataset.py) from the original CollabLLM repository
+**要件:**
+- 入力: Hugging Face のマルチターンデータセット。既存のデータセット: `collabllm/collabllm-multiturn-$DATASET`（ここで `DATASET` は [`math-hard(-large)`, `medium(-large)`, `bigcodebench(-large)`] のいずれかである必要があります）（*-large は CollabLLM 論文で使用されたデータセットです）
+- サンプル形式: [collabllm-multiturn-math-hard](https://huggingface.co/datasets/collabllm/collabllm-multiturn-math-hard) を参照してください。
+- 独自のデータセットを生成する場合: オリジナルの CollabLLM リポジトリにある [build_dataset.py](https://github.com/Wuyxin/collabllm/blob/main/scripts/engine/build_dataset.py) を使用します。
 
 
-### 2. Train Your Model
+### 2. モデルのトレーニング
 
-**(Optional) For Supervised Fine-Tuning (SFT):**
+**(オプション) 教師ありファインチューニング (SFT) の場合:**
 ```bash
 bash train_sft_collabllm.sh
 ```
 
-**For Reinforcement Learning (RL):**
+**強化学習 (RL) の場合:**
 
 ```bash
 bash train_rl_collabllm.sh
 ```
 
-The RL script shows an example to train CollabLLM on `math-hard-large`. 
+RL スクリプトは、`math-hard-large` で CollabLLM をトレーニングする例を示しています。
 
-- The config to sample future conversations are in `recipe/collabllm/config/collabllm_interaction_config.yaml`. 
-- The Multiturn-aware Reward is aggregated from these three conversational-level rewards:
+- 将来の会話をサンプリングするための設定は、`recipe/collabllm/config/collabllm_interaction_config.yaml` にあります。
+- マルチターン対応報酬は、次の 3 つの会話レベルの報酬から集計されます。
 
     ```
     +reward_model.reward_kwargs.metric_weights.accuracy=1 \
@@ -58,48 +58,48 @@ The RL script shows an example to train CollabLLM on `math-hard-large`.
     +reward_model.reward_kwargs.metric_weights.token_amount=-0.0001 \
     ```
 
-    You can remove, add, or modify the weights depending on your task. A list of implemented metrics you can already add are under `recipe/collabllm/metrics`. For example, on `medium-large`, you can replace `accuracy` with `bleu_score` via
+    タスクに応じて、これらの重みを削除、追加、または変更できます。既に追加可能な実装済みメトリクスのリストは、`recipe/collabllm/metrics` にあります。例えば、`medium-large` では、`accuracy` を `bleu_score` に置き換えることができます。
     ```
     +reward_model.reward_kwargs.metric_weights.bleu_score=1 
     ```
-    which will instead apply bleu score on the sampled future conversations. 
+    これにより、代わりにサンプリングされた将来の会話に対して BLEU スコアが適用されます。
 
-## Algorithm
+## アルゴリズム
 
-| Step | Name                          | Description                                                                 |
+| ステップ | 名称 | 説明 |
 |------|-------------------------------|-----------------------------------------------------------------------------|
-| 1    | Model response generation     | The model generates multiple responses for each prompt in a batch.          |
-| 2    | Collaborative simulation      | A user simulator (e.g., GPT or Claude) samples `num_repeat_rollouts` conversations for up to `max_user_turns` additional turns. |
-| 3    | Compute Multiturn-aware Reward | Customized conversational reward functions are applied to the sampled conversations. Rewards are aggregated, then averaged across rollouts. |
-| 4    | Update model                  | The model weights are updated using the computed multiturn-aware rewards.  |
+| 1    | モデル応答生成 | モデルはバッチ内の各プロンプトに対して複数の応答を生成します。 |
+| 2    | コラボレーションシミュレーション | ユーザーシミュレーター（例: GPT または Claude）が、最大 `max_user_turns` の追加ターンに対して `num_repeat_rollouts` 件の会話をサンプリングします。 |
+| 3    | マルチターン対応報酬の計算 | カスタマイズされた会話報酬関数が、サンプリングされた会話に適用されます。報酬が集計され、その後ロールアウト全体で平均化されます。 |
+| 4    | モデルの更新 | 計算されたマルチターン対応報酬を使用して、モデルの重みが更新されます。 |
 
 ---
 
-## Configuration
+## 設定 (Configuration)
 
-The primary configuration is managed through the launch script `train_rl_collabllm.sh` and the YAML file `recipe/collabllm/config/collabllm_interaction_config.yaml`. Key configuration sections:
+主要な設定は、起動スクリプト `train_rl_collabllm.sh` と YAML ファイル `recipe/collabllm/config/collabllm_interaction_config.yaml` によって管理されます。主要な設定セクション:
 
-| Section              | Key Parameters / Notes                                                                 |
+| セクション | 主要パラメータ / ノート |
 |----------------------|-----------------------------------------------------------------------------------------|
-| `data`               | Paths to training/validation files, batch sizes, sequence lengths.                      |
-| `actor_rollout_ref` (common) | Base model path (used for actor + initial reference), FSDP settings, optimization (LR, scheduler). |
-| `actor_rollout_ref` (CollabLLM-specific) | Hyperparameters under `actor_rollout_ref.rollout.multi_turn`: `max_user_turns`, `max_assistant_turns`, `num_repeat_rollouts`. |
-| `interaction`        | Defined in `collabllm_interaction_config.yaml`. Specifies user simulator and hyperparameters. Requires exported API keys. |
-| `reward_model`       | Manager set to `collabllm` by default. Modify `reward_model.reward_kwargs.metric_weights` for conversational rewards and weights. LLM Judge hyperparameters (e.g., `model`, `temperature`) go under `reward_model.reward_kwargs.llm_judge_kwargs`. |
-| `algorithm`          | GRPO-specific hyperparameters such as `actor_rollout_ref.rollout.n`.                    |
-| `trainer`            | Distributed training (nodes, GPUs per node), logging (WandB), checkpointing frequency.  |
+| `data` | トレーニング/検証ファイルへのパス、バッチサイズ、シーケンス長。 |
+| `actor_rollout_ref` (一般) | ベースモデルパス（アクター + 初期リファレンスに使用）、FSDP 設定、最適化（LR、スケジューラ）。 |
+| `actor_rollout_ref` (CollabLLM固有) | `actor_rollout_ref.rollout.multi_turn` の下のハイパーパラメータ: `max_user_turns`、`max_assistant_turns`、`num_repeat_rollouts`。 |
+| `interaction` | `collabllm_interaction_config.yaml` で定義されます。ユーザーシミュレーターとハイパーパラメータを指定します。エクスポートされた API キーが必要です。 |
+| `reward_model` | デフォルトでは `collabllm` に設定されています。会話報酬と重みを変更するには `reward_model.reward_kwargs.metric_weights` を修正します。LLM ジャッジのハイパーパラメータ（例: `model`、`temperature`）は `reward_model.reward_kwargs.llm_judge_kwargs` の下に配置されます。 |
+| `algorithm` | GRPO 固有のハイパーパラメータ（例: `actor_rollout_ref.rollout.n`）。 |
+| `trainer` | 分散トレーニング（ノード、ノードごとの GPU）、ロギング (WandB)、チェックポイント作成の頻度。 |
 
 ---
 
-## Key Files
+## 主要ファイル
 
-| File Path | Purpose |
+| ファイルパス | 目的 |
 |-----------|---------|
-| `recipe/collabllm/collabllm_agent_loop.py` | Main logic to sample future conversations, using `CollabLLMInteraction` from `verl/interactions/collabllm_interaction.py`. |
-| `verl/workers/reward_manager/collabllm.py` | Computes rewards for future conversations, leveraging `recipe/collabllm/reward_function.py` to apply each metric. |
+| `recipe/collabllm/collabllm_agent_loop.py` | `verl/interactions/collabllm_interaction.py` からの `CollabLLMInteraction` を使用して、将来の会話をサンプリングするメインロジック。 |
+| `verl/workers/reward_manager/collabllm.py` | `recipe/collabllm/reward_function.py` を活用して各メトリクスを適用することにより、将来の会話に対する報酬を計算します。 |
 
 ---
 
-## Acknowledgement
+## 謝辞
 
-We sincerely thank the `verl` community and advisors for their contributions and guidance!
+`verl` コミュニティおよびアドバイザーの皆様からの貢献とご指導に心より感謝申し上げます!

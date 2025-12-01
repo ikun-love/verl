@@ -1,9 +1,9 @@
 Trainer Interface
 ================================
 
-Last updated: 06/08/2025 (API docstrings are auto-generated).
+最終更新日: 06/08/2025 (API docstrings は自動生成されています)。
 
-Trainers drive the training loop. Introducing new trainer classes in case of new training paradiam is encouraged.
+トレーナーはトレーニングループを駆動します。新しいトレーニングパラダイムの場合、新しいトレーナークラスを導入することが推奨されます。
 
 .. autosummary::
    :nosignatures:
@@ -11,7 +11,7 @@ Trainers drive the training loop. Introducing new trainer classes in case of new
    verl.trainer.ppo.ray_trainer.RayPPOTrainer
 
 
-Core APIs
+コア API
 ~~~~~~~~~~~~~~~~~
 
 .. autoclass:: verl.trainer.ppo.ray_trainer.RayPPOTrainer

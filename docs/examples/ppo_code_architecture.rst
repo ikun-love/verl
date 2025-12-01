@@ -1,64 +1,49 @@
-PPO Example Architecture
+PPO の例のアーキテクチャ
 ========================
 
-Last updated: 02/17/2025.
+最終更新日: 02/17/2025.
 
-Let's start with the Proximal Policy Optimization algorithm, which is
-most widely used algorithm in LLM post-training.
+LLM のポストトレーニングで最も広く使用されているアルゴリズムである、Proximal Policy Optimization (PPO) アルゴリズムから始めましょう。
 
-The main entry point of the PPO algorithm example is:
-`main_ppo.py <https://github.com/volcengine/verl/blob/main/verl/trainer/main_ppo.py>`_.
-In this tutorial, we will go through the code architecture in `main_ppo.py <https://github.com/volcengine/verl/blob/main/verl/trainer/main_ppo.py>`_.
+PPO アルゴリズム例のメインのエントリーポイントは、`main_ppo.py <https://github.com/volcengine/verl/blob/main/verl/trainer/main_ppo.py>`\_ です。このチュートリアルでは、`main_ppo.py <https://github.com/volcengine/verl/blob/main/verl/trainer/main_ppo.py>`\_ のコードアーキテクチャを順を追って説明します。
 
-Define the data
+データの定義
 ---------------
 
-Users need to preprocess and store the dataset in parquet files.
-And we implement `RLHFDataset` to load and tokenize the parquet files.
+ユーザーはデータセットを前処理し、Parquet ファイルとして保存する必要があります。
+そして、Parquet ファイルをロードおよびトークン化するために `RLHFDataset` を実装します。
 
-For ``RLHFDataset`` (Default), at least 1 fields are required:
+``RLHFDataset`` (デフォルトの場合) では、少なくとも 1 つのフィールドが必要です。
 
-- ``prompt``: Contains the string prompt
+- ``prompt``: 文字列のプロンプトを含む
 
-We already provide some examples of processing the datasets to parquet
-files in `data_preprocess directory <https://github.com/volcengine/verl/blob/main/examples/data_preprocess>`_. Currently, we support
-preprocess of GSM8k, MATH, Hellasage, Full_hh_rlhf datasets. See :doc:`../preparation/prepare_data` for
-more information.
+データセットを Parquet ファイルに処理する例は、`data_preprocess directory <https://github.com/volcengine/verl/blob/main/examples/data_preprocess>`\_ で既に提供されています。現在、GSM8k、MATH、Hellasage、Full\_hh\_rlhf データセットの前処理をサポートしています。詳細については、:doc:`../preparation/prepare_data` を参照してください。
 
-Define the reward functions for different datasets
+異なるデータセットに対する報酬関数の定義
 --------------------------------------------------
 
-In this main entry point, the users only need to define their own reward
-function based on the datasets (or applications) utilized in PPO
-training.
+このメインのエントリーポイントでは、ユーザーは PPO トレーニングで使用されるデータセット (またはアプリケーション) に基づいて独自の報酬関数を定義するだけで済みます。
 
-For example, we already provide reward functions for `GSM8k <https://github.com/volcengine/verl/blob/main/verl/utils/reward_score/gsm8k.py>`_ 
-and `MATH <https://github.com/volcengine/verl/blob/main/verl/utils/reward_score/math.py>`_
-datasets in the ``_select_rm_score_fn``. In the ``RewardManager``, we
-will compute the reward score based on the data_source to select
-corresponding reward functions. For some RLHF datasets (e.g.,
-full_hh_rlhf), the reward model is utilized to assess the responses
-without any reward functions. In this case, the ``RewardManager`` will
-return the ``rm_score`` computed by the reward model directly.
+例えば、``\_select\_rm\_score\_fn`` では、`GSM8k <https://github.com/volcengine/verl/blob/main/verl/utils/reward_score/gsm8k.py>`\_ および `MATH <https://github.com/volcengine/verl/blob/main/verl/utils/reward_score/math.py>`\_ データセットの報酬関数を既に提供しています。``RewardManager`` では、`data_source` に基づいて報酬スコアを計算し、対応する報酬関数を選択します。一部の RLHF データセット (例: full\_hh\_rlhf) では、報酬モデルを使用して、報酬関数なしで応答を評価します。この場合、``RewardManager`` は、報酬モデルによって直接計算された ``rm\_score`` を返します。
 
-See `reward functions <https://github.com/volcengine/verl/blob/main/verl/utils/reward_score>`_ for detailed implementation.
+詳細な実装については、`reward functions <https://github.com/volcengine/verl/blob/main/verl/utils/reward_score>`\_ を参照してください。
 
-Define worker classes
+ワーカークラスの定義
 ---------------------
 
 .. code:: python
 
-   if config.actor_rollout_ref.actor.strategy in {"fsdp", "fsdp2"}: # for FSDP backend
+   if config.actor_rollout_ref.actor.strategy in {"fsdp", "fsdp2"}: # FSDP バックエンドの場合
        assert config.critic.strategy in {"fsdp", "fsdp2"}
        from verl.workers.fsdp_workers import ActorRolloutRefWorker, CriticWorker
        from verl.single_controller.ray import RayWorkerGroup
        ray_worker_group_cls = RayWorkerGroup
 
-   elif config.actor_rollout_ref.actor.strategy == 'megatron': # for Megatron backend
+   elif config.actor_rollout_ref.actor.strategy == 'megatron': # Megatron バックエンドの場合
        assert config.actor_rollout_ref.actor.strategy == config.critic.strategy
        from verl.workers.megatron_workers import ActorRolloutRefWorker, CriticWorker
        from verl.single_controller.ray.megatron import NVMegatronRayWorkerGroup
-       ray_worker_group_cls = NVMegatronRayWorkerGroup # Ray worker class for Megatron-LM
+       ray_worker_group_cls = NVMegatronRayWorkerGroup # Megatron-LM 用の Ray ワーカークラス
 
    else:
        raise NotImplementedError
@@ -81,11 +66,10 @@ Define worker classes
        Role.RefPolicy: global_pool_id,
    }
 
-Step 1: Construct the mapping between roles and workers
+ステップ 1: ロールとワーカー間のマッピングの構築
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-A role represents a group of workers in the same process. We have
-pre-defined several roles in `ray_trainer.py <https://github.com/volcengine/verl/blob/main/verl/trainer/ppo/ray_trainer.py#L38>`_.
+ロールとは、同じプロセス内のワーカーグループを表します。`ray_trainer.py <https://github.com/volcengine/verl/blob/main/verl/trainer/ppo/ray_trainer.py#L38>`\_ でいくつかのロールを事前に定義しています。
 
 .. code:: python
 
@@ -93,53 +77,41 @@ pre-defined several roles in `ray_trainer.py <https://github.com/volcengine/verl
        """
        To create more roles dynamically, you can subclass Role and add new members
        """
-       Actor = 0  # This worker only has Actor
-       Rollout = 1 # This worker only has Rollout
-       ActorRollout = 2 # This worker has both actor and rollout, it's a HybridEngine
-       Critic = 3 # This worker only has critic
-       RefPolicy = 4 # This worker only has reference policy
-       RewardModel = 5 # This worker only has reward model
-       ActorRolloutRef = 6 # This worker contains actor, rollout and reference policy simultaneously 
+       Actor = 0  # このワーカーは Actor のみを持つ
+       Rollout = 1 # このワーカーは Rollout のみを持つ
+       ActorRollout = 2 # このワーカーは actor と rollout の両方を持つ、これは HybridEngine
+       Critic = 3 # このワーカーは critic のみを持つ
+       RefPolicy = 4 # このワーカーは reference policy のみを持つ
+       RewardModel = 5 # このワーカーは reward model のみを持つ
+       ActorRolloutRef = 6 # このワーカーは actor, rollout, reference policy を同時に含む
 
-Step 2: Define the worker class corresponding to this role
+ステップ 2: このロールに対応するワーカークラスの定義
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-- We have pre-implemented the ``ActorRolloutRefWorker``. Through
-  different configs, it can be a standalone actor, a standalone rollout,
-  an ActorRollout HybridEngine, or an ActorRolloutRef HybridEngine
-- We also pre-implemented workers for ``Actor``, ``Rollout``,
-  ``Critic``, ``Reward Model`` and ``Reference model`` on two different
-  backend: PyTorch FSDP
-  and Megatron-LM.
-  See `FSDP Workers <https://github.com/volcengine/verl/blob/main/verl/workers/fsdp_workers.py>`_ 
-  and `Megatron-LM Workers <https://github.com/volcengine/verl/blob/main/verl/workers/megatron_workers.py>`_
-  for more information.
+- ``ActorRolloutRefWorker`` は事前に実装されており、異なる設定により、スタンドアロンの actor、スタンドアロンの rollout、ActorRollout ハイブリッドエンジン、または ActorRolloutRef ハイブリッドエンジンになります。
+- PyTorch FSDP と Megatron-LM の 2 つの異なるバックエンドに対して、``Actor``、``Rollout``、``Critic``、``Reward Model``、``Reference model`` のワーカーも事前実装されています。
+  詳細については、`FSDP Workers <https://github.com/volcengine/verl/blob/main/verl/workers/fsdp_workers.py>`\_ および `Megatron-LM Workers <https://github.com/volcengine/verl/blob/main/verl/workers/megatron_workers.py>`\_ を参照してください。
 
-Step 3: Define resource pool id and resource pool spec
+ステップ 3: リソースプールの ID とリソースプール仕様の定義
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-- Resource pool is a division of global GPU resources,
-  ``resource_pool_spec`` is a dict, mapping from id to # of GPUs
+- リソースプールは、グローバル GPU リソースの分割であり、``resource_pool_spec`` は ID から GPU 数へのマッピング辞書です。
 
-  - In the above example, we defined a global resource pool:
-    global_pool_id, and then put all roles on this one resource pool
-    with all the GPUs in this post-training task. This refers to
-    *co-locate* placement where all the models share the same set of
-    GPUs.
+  - 上記の例では、グローバルリソースプール global\_pool\_id を定義し、このポストトレーニングタスクのすべての GPU を使用して、この 1 つのリソースプールにすべてのロールを配置しました。これは、すべてのモデルが同じ GPU セットを共有する**共同配置 (co-locate)** 配置を参照します。
 
-- See resource pool and placement for advance usage.
+- 高度な使用方法については、リソースプールと配置を参照してください。
 
-Defining reward model/function
+報酬モデル/関数の定義
 ------------------------------
 
 .. code:: python
 
-   # we should adopt a multi-source reward function here
-   # - for rule-based rm, we directly call a reward score
-   # - for model-based rm, we call a model
-   # - for code related prompt, we send to a sandbox if there are test cases
-   # - finally, we combine all the rewards together
-   # - The reward type depends on the tag of the data
+   # 多ソース報酬関数を採用する必要があります
+   # - ルールベースの rm の場合、報酬スコアを直接呼び出します
+   # - モデルベースの rm の場合、モデルを呼び出します
+   # - コード関連のプロンプトの場合、テストケースがあればサンドボックスに送信します
+   # - 最後に、すべての報酬を結合します
+   # - 報酬のタイプはデータのタグに依存します
    if config.reward_model.enable:
        from verl.workers.fsdp_workers import RewardModelWorker
        role_worker_mapping[Role.RewardModel] = RewardModelWorker
@@ -147,25 +119,18 @@ Defining reward model/function
     
    reward_fn = RewardManager(tokenizer=tokenizer, num_examine=0)
 
-   # Note that we always use function-based RM for validation
+   # 検証には常に関数ベースの RM を使用することに注意してください
    val_reward_fn = RewardManager(tokenizer=tokenizer, num_examine=1)
 
    resource_pool_manager = ResourcePoolManager(resource_pool_spec=resource_pool_spec, mapping=mapping)
 
-Since not all tasks use model-based RM, users need to define here
-whether it's a model-based RM or a function-based RM
+すべてのタスクがモデルベースの RM を使用するわけではないため、ユーザーはここでモデルベースの RM か関数ベースの RM かを定義する必要があります。
 
-- If it's a model-based RM, directly add the ``RewardModel`` role in the
-  resource mapping and add it to the resource pool mapping.
+- モデルベースの RM の場合、``RewardModel`` ロールをリソースマッピングに直接追加し、リソースプールマッピングに追加します。
 
-  - Note that the pre-defined ``RewardModelWorker`` only supports models
-    with the structure of huggingface
-    ``AutoModelForSequenceClassification``. If it's not this model, you
-    need to define your own RewardModelWorker in `FSDP Workers <https://github.com/volcengine/verl/blob/main/verl/workers/fsdp_workers.py>`_ 
-    and `Megatron-LM Workers <https://github.com/volcengine/verl/blob/main/verl/workers/megatron_workers.py>`_.
+  - 事前定義された ``RewardModelWorker`` は、Hugging Face の ``AutoModelForSequenceClassification`` の構造を持つモデルのみをサポートしていることに注意してください。そうでない場合は、`FSDP Workers <https://github.com/volcengine/verl/blob/main/verl/workers/fsdp_workers.py>`\_ および `Megatron-LM Workers <https://github.com/volcengine/verl/blob/main/verl/workers/megatron_workers.py>`\_ で独自の RewardModelWorker を定義する必要があります。
 
-- If it's a function-based RM, the users are required to classified the
-  reward function for each datasets.
+- 関数ベースの RM の場合、ユーザーは各データセットの報酬関数を分類することが求められます。
 
 .. code:: python
 
@@ -177,10 +142,9 @@ whether it's a model-based RM or a function-based RM
        else:
            raise NotImplementedError
 
-See reward functions implemented in `directory <https://github.com/volcengine/verl/blob/main/verl/utils/reward_score/>`_ 
-for more information.
+実装されている報酬関数については、`directory <https://github.com/volcengine/verl/blob/main/verl/utils/reward_score/>`\_ を参照してください。
 
-Define, init and run the PPO Trainer
+PPO Trainer の定義、初期化、実行
 ------------------------------------
 
 .. code:: python
@@ -195,15 +159,10 @@ Define, init and run the PPO Trainer
    trainer.init_workers()
    trainer.fit()
 
-- We first initialize the ``RayPPOTrainer`` with user config, tokenizer
-  and all the above worker mapping, resource pool, worker group and
-  reward functions
-- We first call the ``trainer.init_workers()`` to initialize the models
-  on the allocated GPUs (in the resource pool)
-- The actual PPO training will be executed in ``trainer.fit()``
+- 最初に、ユーザーの設定、トークナイザー、および上記ですべてのワーカーマッピング、リソースプール、ワーカーグループ、報酬関数を使用して ``RayPPOTrainer`` を初期化します。
+- 次に、``trainer.init_workers()`` を呼び出して、割り当てられた GPU (リソースプール内) でモデルを初期化します。
+- 実際の PPO トレーニングは ``trainer.fit()`` で実行されます。
 
-verl can be easily extended to other RL algorithms by reusing the Ray
-model workers, resource pool and reward functions. See :doc:`extension<../advance/dpo_extension>` for
-more information.
+verl は、Ray モデルワーカー、リソースプール、報酬関数を再利用することで、他の RL アルゴリズムに容易に拡張できます。詳細については、:doc:`extension<../advance/dpo_extension>` を参照してください。
 
-Details of the ``RayPPOTrainer`` is discussed in :doc:`Ray Trainer<../workers/ray_trainer>`.
+``RayPPOTrainer`` の詳細は、:doc:`Ray Trainer<../workers/ray_trainer>` で説明されています。

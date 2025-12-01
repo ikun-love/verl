@@ -1,71 +1,72 @@
+```rst
 .. _attention-implementation-override:
 
-Attention Implementation Override
+アテンション実装の上書き
 ==================================
 
-Last updated: 10/31/2025.
+最終更新日: 10/31/2025.
 
-By default, VERL's FSDP workers use ``flash_attention_2`` as the attention implementation for improved performance. 
-However, you can now override this setting to use different attention implementations based on your needs.
+デフォルトでは、VERL の FSDP ワーカーはパフォーマンス向上のため、アテンション実装として ``flash_attention_2`` を使用します。
+しかし、ニーズに応じて、この設定を上書きして異なるアテンション実装を使用できるようになりました。
 
-Supported Attention Implementations
+サポートされているアテンション実装
 -----------------------------------
 
-The following attention implementations are supported (subject to model and hardware compatibility):
+サポートされているアテンション実装は以下のとおりです（モデルおよびハードウェアの互換性の影響を受けます）：
 
-- ``flash_attention_2``: High-performance attention implementation (default)
-- ``eager``: Standard PyTorch attention implementation
-- ``sdpa``: Scaled Dot-Product Attention (PyTorch native)
+- ``flash_attention_2``: 高パフォーマンスなアテンション実装（デフォルト）
+- ``eager``: 標準の PyTorch アテンション実装
+- ``sdpa``: Scaled Dot-Product Attention (PyTorch ネイティブ)
 
-When to Override
+上書きのタイミング
 ----------------
 
-You might want to override the attention implementation in the following scenarios:
+以下のようなシナリオでは、アテンション実装の上書きを検討するとよいでしょう:
 
-- **Debugging**: Use ``eager`` for easier debugging and better error messages
-- **Compatibility**: Some models or hardware configurations may not support ``flash_attention_2``
-- **Memory constraints**: Different implementations have different memory characteristics
-- **Performance tuning**: Testing different implementations for optimal performance
+- **デバッグ**: より簡単なデバッグと優れたエラーメッセージのために ``eager`` を使用
+- **互換性**: 一部のモデルやハードウェア構成では ``flash_attention_2`` をサポートしていない場合があります
+- **メモリ制約**: 異なる実装ではメモリ特性が異なります
+- **パフォーマンスチューニング**: 最適なパフォーマンスのために異なる実装をテストする
 
-Configuration Examples
------------------------
+設定例
+-------
 
-PPO Training with Eager Attention
+Eager アテンションを使用した PPO トレーニング
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-To override the attention implementation for the actor, rollout, and reference models:
+アクター、ロールアウト、およびリファレンスモデルのアテンション実装を上書きするには:
 
 .. code:: bash
 
     python3 ppo_trainer.py \
         +actor_rollout_ref.model.override_config.attn_implementation=eager \
-        [other parameters...]
+        [その他のパラメータ...]
 
-PPO Training with SDPA Attention
+SDPA アテンションを使用した PPO トレーニング
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code:: bash
 
     python3 ppo_trainer.py \
         +actor_rollout_ref.model.override_config.attn_implementation=sdpa \
-        [other parameters...]
+        [その他のパラメータ...]
 
-Critic Model Override
+クリティックモデルの上書き
 ~~~~~~~~~~~~~~~~~~~~~
 
-For training configurations that include a critic model, you can also override its attention implementation:
+クリティックモデルを含むトレーニング構成の場合、そのアテンション実装を上書きすることも可能です:
 
 .. code:: bash
 
     python3 ppo_trainer.py \
         +actor_rollout_ref.model.override_config.attn_implementation=eager \
         +critic.model.override_config.attn_implementation=eager \
-        [other parameters...]
+        [その他のパラメータ...]
 
-YAML Configuration
+YAML 設定
 ~~~~~~~~~~~~~~~~~~
 
-You can also specify the attention implementation in your YAML configuration file:
+YAML 設定ファイルでアテンション実装を指定することもできます:
 
 .. code:: yaml
 
@@ -73,47 +74,44 @@ You can also specify the attention implementation in your YAML configuration fil
       model:
         override_config:
           attn_implementation: eager
-          # other overrides...
+          # その他の上書き...
 
-    critic:  # if using a critic model
+    critic:  # クリティックモデルを使用する場合
       model:
         override_config:
           attn_implementation: eager
-          # other overrides...
+          # その他の上書き...
 
-Important Notes
+重要な注意点
 ---------------
 
-**Backward Compatibility**: If you don't specify ``attn_implementation`` in the override config, 
-VERL will continue to use ``flash_attention_2`` by default, ensuring backward compatibility with existing configurations.
+**後方互換性**: オーバーライド設定で ``attn_implementation`` を指定しない場合、VERL は既存の設定との後方互換性を保証するため、引き続きデフォルトで ``flash_attention_2`` を使用します。
 
-**Model Support**: Not all models support all attention implementations. Ensure your model is compatible 
-with the chosen attention implementation before training.
+**モデルのサポート**: すべてのモデルがすべてのアテンション実装をサポートしているわけではありません。トレーニング前に、モデルが選択したアテンション実装と互換性があることを確認してください。
 
-**Performance Impact**: Different attention implementations have varying performance characteristics. 
-``flash_attention_2`` typically offers the best performance, while ``eager`` provides better debugging capabilities.
+**パフォーマンスへの影響**: 異なるアテンション実装は、異なるパフォーマンス特性を持ちます。``flash_attention_2`` は通常最高のパフォーマンスを提供しますが、``eager`` はより優れたデバッグ機能を提供します。
 
-**Hardware Dependencies**: Some attention implementations (like ``flash_attention_2``) may require 
-specific hardware or CUDA versions. If you encounter compatibility issues, try using ``eager`` or ``sdpa``.
+**ハードウェア依存**: 一部のアテンション実装（``flash_attention_2`` など）は、特定のハードウェアや CUDA バージョンを必要とする場合があります。互換性の問題が発生した場合は、``eager`` または ``sdpa`` の使用を試みてください。
 
-Troubleshooting
+トラブルシューティング
 ---------------
 
-If you encounter errors when using a specific attention implementation:
+特定のアテンション実装を使用しているときにエラーが発生した場合:
 
-1. **Check model compatibility**: Verify that your model supports the chosen attention implementation
-2. **Try eager attention**: Use ``attn_implementation=eager`` as a fallback for debugging
-3. **Check hardware requirements**: Ensure your hardware supports the attention implementation
-4. **Review error messages**: Attention implementation errors often provide clear guidance on supported options
+1. **モデルの互換性を確認**: 選択したアテンション実装をモデルがサポートしていることを確認します
+2. **eager アテンションを試す**: デバッグのフォールバックとして ``attn_implementation=eager`` を使用します
+3. **ハードウェア要件を確認**: ハードウェアがアテンション実装をサポートしていることを確認します
+4. **エラーメッセージを確認**: アテンション実装のエラーは、サポートされているオプションについて明確なガイダンスを提供することがよくあります
 
-Example Error Resolution
+エラー解決の例
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-If you see an error like "flash_attention_2 is not supported", you can resolve it by switching to eager attention:
+「flash_attention_2 is not supported」のようなエラーが表示された場合は、eager アテンションに切り替えることで解決できます:
 
 .. code:: bash
 
-    # Instead of the default flash_attention_2
+    # デフォルトの flash_attention_2 の代わりに
     python3 ppo_trainer.py +actor_rollout_ref.model.override_config.attn_implementation=eager
 
-This override ensures your training can proceed while you investigate the flash attention compatibility issue.
+この上書きにより、flash アテンションの互換性の問題を調査している間も、トレーニングを続行できます。
+```

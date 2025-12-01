@@ -1,15 +1,12 @@
-Single Controller interface
-============================
+単一コントローラインターフェース
+========================================
 
-Last updated: 05/27/2025 (API docstrings are auto-generated).
+最終更新日: 05/27/2025 (API docstrings は自動生成されています)。
 
-The Single Controller provides a unified interface for managing distributed workers
-using Ray or other backends and executing functions across them.
-It simplifies the process of dispatching tasks and collecting results, particularly 
-when dealing with data parallelism or model parallelism. 
+単一コントローラ（Single Controller）は、Ray やその他のバックエンドを使用して分散ワーカーを管理し、それらに対して関数を実行するための統合されたインターフェースを提供します。これは、とりわけデータ並列処理やモデル並列処理を扱う際に、タスクのディスパッチと結果の収集のプロセスを簡素化します。
 
 
-Core APIs
+コア API
 ~~~~~~~~~~~~~~~~~
 
 .. autoclass:: verl.single_controller.Worker

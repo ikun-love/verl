@@ -1,22 +1,23 @@
-# verl documentations
+# verl ドキュメンテーション
 
-## Build the docs
+## ドキュメントのビルド
 
 ```bash
-# If you want to view auto-generated API docstring, please make sure verl is available in python path. For instance, install verl via:
+# 自動生成されたAPIドキュメント文字列を表示したい場合は、verl が Python パスで利用可能であることを確認してください。
+# たとえば、次のように verl をインストールします：
 # pip install .. -e[test]
 
-# Install dependencies needed for building docs.
+# ドキュメントのビルドに必要な依存関係をインストールします。
 pip install -r requirements-docs.txt
 
-# Build the docs.
+# ドキュメントをビルドします。
 make clean
 make html
 ```
 
-## Open the docs with your browser
+## ブラウザでドキュメントを開く
 
 ```bash
 python -m http.server -d _build/html/
 ```
-Launch your browser and navigate to http://localhost:8000 to view the documentation. Alternatively you could drag the file `_build/html/index.html` to your local browser and view directly.
+ブラウザを起動し、http://localhost:8000 にアクセスしてドキュメントを表示します。または、`_build/html/index.html` ファイルをローカルブラウザにドラッグ＆ドロップして直接表示することもできます。

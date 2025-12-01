@@ -1,24 +1,24 @@
-# Rollout Correction
+# ロールアウト補正 (Rollout Correction)
 
-**Author:** [Yingru Li](https://richardli.xyz/)
+**著者:** [Yingru Li](https://richardli.xyz/)
 
-Last updated: 10/30/2025.
+最終更新日: 2025/10/30.
 
 ---
 
-> **📖 Documentation Structure**
-> - **This document** - Practical usage guide: configurations, presets, troubleshooting
-> - **[Mathematical Formulations](rollout_corr_math.md)** - Theoretical foundations, derivations, and algorithmic details
+> **📖 ドキュメントの構成**
+> - **本ドキュメント** - 実用的な使用ガイド: 設定、プリセット、トラブルシューティング
+> - **[数学的定式化](rollout_corr_math.md)** - 理論的基礎、導出、アルゴリズムの詳細
 >
-> Start here for implementation, refer to the math doc for theory and design rationale.
+> 実装についてはここから開始し、理論と設計の根拠については数学ドキュメントを参照してください。
 
 ---
 
-This document provides a comprehensive overview of the Rollout Correction implementation in verl.
+本ドキュメントは、`verl` におけるロールアウト補正 (Rollout Correction) の実装について包括的な概要を提供します。
 
-**Note on Naming**: This feature is called "Rollout Correction" to reflect the complete functionality: importance sampling (IS) weights, rejection sampling (RS), and veto mechanism. The internal variable `rollout_is_weights` retains its name as it specifically refers to the IS weights component.
+**名称に関する注意点**: この機能は、Importance Sampling (IS) 重み付け、Rejection Sampling (RS)、および拒否 (Veto) 機構といった完全な機能性を反映するために「ロールアウト補正」と呼ばれています。内部変数 `rollout_is_weights` は、IS 重み付けのコンポーネントを具体的に指すため、その名前を保持します。
 
-### BibTeX Citation
+### BibTeX 引用
 
 ```bibtex
 @misc{liu-li-2025,
@@ -30,370 +30,370 @@ This document provides a comprehensive overview of the Rollout Correction implem
 }
 ```
 
-## Overview
+## 概要
 
-Rollout Correction provides a unified framework to handle **general off-policy problems** in RL training. Any scenario where the data collection distribution differs from the training distribution can benefit from these methods.
+ロールアウト補正は、強化学習 (RL) トレーニングにおける**一般的なオフポリシー問題**に対処するための統一されたフレームワークを提供します。データ収集の分布がトレーニングの分布と異なるあらゆるシナリオが、これらの手法から恩恵を受けることができます。
 
-**Common off-policy scenarios:**
+**一般的なオフポリシー・シナリオ:**
 
-1. **Policy Mismatch** (Implementation Differences)
-   - Different precision: FP8 vs FP16 vs BF16 vs FP32
-   - Different backends: vLLM vs SGLang vs FSDP vs Megatron
-   - Different implementations even with identical weights
+1. **ポリシーの不一致 (Policy Mismatch)** (実装の違い)
+   - 異なる精度: FP8 対 FP16 対 BF16 対 FP32
+   - 異なるバックエンド: vLLM 対 SGLang 対 FSDP 対 Megatron
+   - 同一の重みであっても異なる実装
 
-2. **Temporal Lag** (Model Staleness)
-   - Rollout uses older checkpoint while training has progressed
-   - Asynchronous rollout workers with stale parameters
-   - Common in distributed/async RL systems
+2. **時間的遅延 (Temporal Lag)** (モデルの陳腐化)
+   - ロールアウトが古いチェックポイントを使用している間にトレーニングが進行する
+   - パラメータが古くなった非同期ロールアウトワーカー
+   - 分散/非同期 RL システムで一般的
 
-3. **Replay Buffers**
-   - Training on historical trajectories from earlier iterations
-   - Experience replay from different policy versions
-   - Data augmentation or resampling strategies
+3. **リプレイバッファ (Replay Buffers)**
+   - 過去の時点の軌跡で学習する
+   - 異なるポリシーバージョンからの経験再生
+   - データ拡張またはリサンプリング戦略
 
-4. **Off-Policy Algorithms**
-   - Behavioral cloning from expert demonstrations
-   - DAPO (data from auxiliary policies)
-   - Any algorithm using trajectories from a different policy
+4. **オフポリシー・アルゴリズム (Off-Policy Algorithms)**
+   - エキスパートデモンストレーションからの行動模倣 (Behavioral Cloning)
+   - DAPO (補助ポリシーからのデータ)
+   - 異なるポリシーからの軌跡を使用するあらゆるアルゴリズム
 
-5. **Data Quality Filtering**
-   - Reweighting or filtering collected data
-   - Preference learning with modified distributions
-   - Curriculum learning with distribution shifts
+5. **データ品質フィルタリング (Data Quality Filtering)**
+   - 収集データの重み付け変更またはフィルタリング
+   - 分布シフトが変更された嗜好学習 (Preference Learning)
+   - 分布シフトを伴うカリキュラム学習
 
-These off-policy gaps can cause training instability and policy collapse. Rollout Correction uses importance sampling (IS) weights and rejection sampling (RS) to correct for any distribution shift between data collection and training.
+これらのオフポリシーのギャップは、トレーニングの不安定性やポリシーの崩壊 (Policy Collapse) を引き起こす可能性があります。ロールアウト補正は、データ収集とトレーニング間のあらゆる分布シフトを補正するために、Importance Sampling (IS) 重み付けと Rejection Sampling (RS) を使用します。
 
-**Important Note on Common Implementation Mistakes:**
+**一般的な実装ミスに関する重要な注意点:**
 
-Many LLM-RL implementations incorrectly apply PPO by **ignoring the actual rollout policy** π_rollout and assuming the training reference policy π_old is the behavior policy. This is mathematically incorrect when π_rollout ≠ π_old (which is typical in LLM-RL due to precision/backend differences between rollout and training).
+多くの LLM-RL 実装では、ロールアウトポリシー $\pi_{\text{rollout}}$ がトレーニング参照ポリシー $\pi_{\text{old}}$ と異なる場合（精度やバックエンドの違いにより LLM-RL では典型的）、**実際のロールアウトポリシー $\pi_{\text{rollout}}$ を無視し**、$\pi_{\text{old}}$ がビヘイビアポリシーであると誤って仮定して PPO を適用しています。
 
-**This is not PPO's fault** - PPO itself is mathematically correct. The issue is the incorrect assumption that π_old = π_rollout in naive implementations.
+これは**PPO の欠点ではありません** ― PPO 自体は数学的に正しいです。問題は、ナイーブな実装において $\pi_{\text{old}} = \pi_{\text{rollout}}$ であるという誤った仮定です。
 
-This critical implementation mistake that leads to RL training collapse was identified in the blog post ["When Speed Kills Stability: Demystifying RL Collapse from the Training-Inference Mismatch"](https://yingru.notion.site/When-Speed-Kills-Stability-Demystifying-RL-Collapse-from-the-Training-Inference-Mismatch-271211a558b7808d8b12d403fd15edda) and motivated the development of this rollout correction framework.
+この RL トレーニング崩壊につながる重大な実装ミスは、ブログ記事 ["When Speed Kills Stability: Demystifying RL Collapse from the Training-Inference Mismatch"](https://yingru.notion.site/When-Speed-Kills-Stability-Demystifying-RL-Collapse-from-the-Training-Inference-Mismatch-271211a558b7808d8b12d403fd15edda) で特定され、このロールアウト補正フレームワークの開発を動機付けました。
 
-**Mathematically correct approaches:**
-- **Decoupled mode**: Three policies (π_rollout, π_old, π_θ) with IS correction from π_rollout to π_old
-- **Bypass mode**: Two policies (π_rollout = π_old, π_θ) using actual rollout policy as PPO anchor
-- **Bypass + Policy Gradient mode**: Two policies (π_rollout, π_θ) with IS/RS correction and no PPO clipping
+**数学的に正しいアプローチ:**
+- **分離モード (Decoupled mode)**: 3 つのポリシー ($\pi_{\text{rollout}}, \pi_{\text{old}}, \pi_{\theta}$)。$\pi_{\text{rollout}}$ から $\pi_{\text{old}}$ への IS 補正を使用。
+- **バイパスモード (Bypass mode)**: 2 つのポリシー ($\pi_{\text{rollout}} = \pi_{\text{old}}, \pi_{\theta}$)。PPO アンカーとして実際のロールアウトポリシーを使用。
+- **バイパス + 方策勾配モード (Bypass + Policy Gradient mode)**: 2 つのポリシー ($\pi_{\text{rollout}}, \pi_{\theta}$)。IS/RS 補正を使用し、PPO クリッピングは使用しない。
 
-See [Mathematical Formulations](rollout_corr_math.md#38-common-implementation-mistake) for detailed explanation.
+詳細は [数学的定式化](rollout_corr_math.md#38-common-implementation-mistake) を参照してください。
 
-### Key Design Principle: Separation of IS Weights and Rejection Sampling
+### 設計の重要な原則：IS 重みと Rejection Sampling の分離
 
-The implementation cleanly separates two orthogonal mechanisms:
+実装は、次の 2 つの直交するメカニズムを明確に分離しています。
 
-1. **IS Weights** (`rollout_is_weights`): Continuous reweighting for gradient correction
-   - Policy ratio: π_old/π_rollout (decoupled) or π_θ/π_rollout (bypass)
-   - **Safety-bounded**: Clamped to [exp(-20), exp(20)] ≈ [2e-9, 5e8] to prevent overflow
-     * Token level: Bounds per-token ratios
-     * Sequence level: Bounds product of ratios (broadcast to all tokens)
-   - **Truncated**: Upper clamped via `.clamp(max=rollout_is_threshold)` (TIS: Truncated Importance Sampling)
-   - **Zeroed at padding**: Multiplied by response_mask to zero out padding positions
-   - Used to weight policy gradients (variance reduction)
+1. **IS 重み** (`rollout_is_weights`): 勾配補正のための連続的な重み付け
+   - ポリシー比率: $\pi_{\text{old}}/\pi_{\text{rollout}}$ (分離モード) または $\pi_{\theta}/\pi_{\text{rollout}}$ (バイパスモード)
+   - **安全境界 (Safety-bounded)**: オーバーフローを防ぐため $[\exp(-20), \exp(20)] \approx [2\text{e-}9, 5\text{e}8]$ にクランプされます
+     * トークンレベル: トークンごとの比率に境界を設定
+     * シーケンスレベル: 比率の積を境界設定（全トークンにブロードキャスト）
+   - **打ち切り (Truncated)**: `.clamp(max=rollout_is_threshold)` によって上限がクランプされます (TIS: Truncated Importance Sampling)
+   - **パディングでゼロ化**: `response_mask` と乗算され、パディング位置をゼロにします
+   - 勾配の重み付けに使用されます (分散削減)
 
-2. **Rejection Sampling** (`modified_response_mask`): Binary filtering for outlier exclusion
-   - Creates binary mask: 1 = keep, 0 = reject
-   - Rejects tokens/sequences with IS ratios outside [lower_threshold, upper_threshold]
-   - **Veto mechanism**: Independently rejects sequences containing catastrophic tokens
-   - Modifies response_mask to exclude rejected samples from training
-   - Used for loss aggregation (rejected samples don't contribute to gradients or denominators)
+2. **Rejection Sampling** (`modified_response_mask`): 外れ値除外のためのバイナリフィルタリング
+   - バイナリマスクを作成: 1 = 保持、0 = 拒否
+   - IS 比率が $[\text{lower\_threshold}, \text{upper\_threshold}]$ の範囲外のトークン/シーケンスを拒否
+   - **拒否機構 (Veto mechanism)**: 壊滅的なトークンを含むシーケンスを独立して拒否
+   - 拒否されたサンプルがトレーニングから除外されるように `response_mask` を変更
+   - 損失集計に使用されます（拒否されたサンプルは勾配計算や分母から除外されます）
 
-This separation ensures:
-- ✅ IS weights provide continuous reweighting (reduce variance)
-- ✅ Rejection sampling provides hard filtering (remove extreme outliers)
-- ✅ Both mechanisms can be enabled independently or together
-- ✅ Correct loss normalization (rejected samples excluded from all calculations)
-- ✅ Safety bounds prevent numerical overflow in all cases
+この分離により、以下が保証されます。
+- ✅ IS 重みは連続的な重み付けを提供します（分散を削減）
+- ✅ Rejection Sampling は厳密なフィルタリングを提供します（極端な外れ値を削除）
+- ✅ 両方のメカニズムは独立して、または組み合わせて有効にできます
+- ✅ 正しい損失正規化（拒否されたサンプルはすべての計算から除外されます）
+- ✅ すべてのケースで安全境界が数値オーバーフローを防ぎます
 
-## Quick Start: Using Verified Presets
+## クイックスタート：検証済みプリセットの使用
 
-**NEW**: We now provide typed configuration with verified presets for common scenarios. These presets have been validated with tens of thousands of GPU hours across various models and training scenarios.
+**NEW**: 一般的なシナリオ向けに、検証済みのプリセットを備えた型付き設定が利用可能になりました。これらのプリセットは、さまざまなモデルとトレーニングシナリオで数万 GPU 時間にわたって検証されています。
 
 ### Python API
 
 ```python
 from verl.trainer.config.algorithm import RolloutCorrectionConfig
 
-# Decoupled mode with token-level IS
+# トークンレベル IS を備えた分離モード
 config = RolloutCorrectionConfig.decoupled_token_is()
 
-# Decoupled mode with sequence-level IS
+# シーケンスレベル IS を備えた分離モード
 config = RolloutCorrectionConfig.decoupled_seq_is()
 
-# Decoupled mode with sequence IS + rejection sampling
+# シーケンスレベル IS + rejection sampling を備えた分離モード
 config = RolloutCorrectionConfig.decoupled_seq_is_rs()
 
-# Decoupled mode with geometric RS + veto (maximum outlier sensitivity)
+# 幾何学的 RS + 拒否 (最大の外れ値感度) を備えた分離モード
 config = RolloutCorrectionConfig.decoupled_geo_rs()
 
-# Performance mode: PPO with bypass
+# パフォーマンスモード: バイパス付き PPO
 config = RolloutCorrectionConfig.ppo_is_bypass()
 
-# Advanced: Pure policy gradient with IS
+# 高度: IS のみを使用した純粋な方策勾配
 config = RolloutCorrectionConfig.pg_is()
 
-# Advanced: Pure policy gradient with rejection sampling (bypass + pure + geometric RS)
+# 高度: rejection sampling を使用した純粋な方策勾配 (バイパス + 純粋 + 幾何学的 RS)
 config = RolloutCorrectionConfig.pg_rs()
 
-# Metrics only (no correction)
+# メトリクスのみ（補正なし）
 config = RolloutCorrectionConfig.disabled()
 ```
 
-### YAML Configuration (Advanced)
+### YAML 設定 (高度)
 
-For advanced customization or YAML-based configs:
+高度なカスタマイズまたは YAML ベースの設定の場合:
 
 ```yaml
 algorithm:
   rollout_correction:
-    rollout_is: token                      # IS weights: "token", "sequence", or null
-    rollout_is_threshold: 2.0              # Upper threshold for IS weights
-    rollout_is_batch_normalize: false      # Batch normalize IS weights to mean=1.0
-    rollout_rs: null                       # Rejection sampling: "token", "sequence", "geometric", or null
-    rollout_rs_threshold: null             # RS upper threshold (required if rollout_rs is enabled)
-    rollout_rs_threshold_lower: null       # RS lower threshold (auto-reciprocal if null)
-    rollout_token_veto_threshold: null     # Per-token veto threshold (null = disabled)
-    bypass_mode: false  # Skip old_log_prob computation
-    use_policy_gradient: false     # Use policy gradient loss (vs PPO loss)
+    rollout_is: token                      # IS 重み: "token", "sequence", または null
+    rollout_is_threshold: 2.0              # IS 重みの上限しきい値
+    rollout_is_batch_normalize: false      # IS 重みを平均=1.0 にバッチ正規化するかどうか
+    rollout_rs: null                       # Rejection sampling: "token", "sequence", "geometric", または null
+    rollout_rs_threshold: null             # RS 上限しきい値 (有効な場合は必須)
+    rollout_rs_threshold_lower: null       # RS 下限しきい値 (null の場合は自動的に逆数)
+    rollout_token_veto_threshold: null     # トークンごとの拒否しきい値 (null = 無効)
+    bypass_mode: false  # old_log_prob 計算をスキップ
+    use_policy_gradient: false     # 方策勾配損失を使用 (PPO 損失ではなく)
 
-# REQUIRED: Enable log prob calculation
+# 必須: log prob 計算を有効にする
 actor_rollout_ref:
   rollout:
     calculate_log_probs: true
 ```
 
-## Files
+## ファイル構成
 
-### **Core Implementation**
+### **コア実装**
 
-- `verl/trainer/ppo/rollout_corr_helper.py` - Contains `compute_rollout_correction_and_rejection_mask()` and `compute_offpolicy_metrics()`
-- `verl/trainer/ppo/core_algos.py` - Rollout Correction integration with PPO and pure IS mode (`compute_policy_loss_with_rollout_correction()`)
-- `verl/trainer/ppo/ray_trainer.py` - Bypass mode implementation (skips `old_log_prob` computation)
-- `verl/workers/actor/dp_actor.py` - Mode selection logic and metrics collection
+- `verl/trainer/ppo/rollout_corr_helper.py` - `compute_rollout_correction_and_rejection_mask()` および `compute_offpolicy_metrics()` を含む
+- `verl/trainer/ppo/core_algos.py` - PPO と純粋な IS モード (`compute_policy_loss_with_rollout_correction()`) へのロールアウト補正の統合
+- `verl/trainer/ppo/ray_trainer.py` - バイパスモードの実装 (`old_log_prob` 計算をスキップ)
+- `verl/workers/actor/dp_actor.py` - モード選択ロジックとメトリクス収集
 
-### **Configuration Files**
+### **設定ファイル**
 
-- `verl/trainer/config/algorithm.py` - Rollout Correction parameters in `AlgoConfig`
-- `verl/workers/config/actor.py` - Rollout Correction parameters in `ActorConfig`
-- `verl/trainer/config/actor/actor.yaml` - Rollout Correction configuration section
-- `verl/trainer/config/ppo_trainer.yaml` - Algorithm config with Rollout Correction
+- `verl/trainer/config/algorithm.py` - `AlgoConfig` 内のロールアウト補正パラメータ
+- `verl/workers/config/actor.py` - `ActorConfig` 内のロールアウト補正パラメータ
+- `verl/trainer/config/actor/actor.yaml` - ロールアウト補正設定セクション
+- `verl/trainer/config/ppo_trainer.yaml` - ロールアウト補正を含むアルゴリズム設定
 
-### **Documentation**
+### **ドキュメンテーション**
 
-- `docs/examples/config.rst` - Configuration parameter descriptions
+- `docs/examples/config.rst` - 設定パラメータの説明
 
-### **Example Scripts**
+### **サンプルスクリプト**
 
-- `recipe/dapo/run_dapo_qwen2.5_32b_rollout_corr.sh` - DAPO example with Rollout Correction
-- `examples/rollout_correction/run_with_rollout_corr.sh` - Basic example
+- `recipe/dapo/run_dapo_qwen2.5_32b_rollout_corr.sh` - ロールアウト補正を使用した DAPO の例
+- `examples/rollout_correction/run_with_rollout_corr.sh` - 基本的な例
 
-### **Tests**
+### **テスト**
 
-- `tests/trainer/ppo/test_rollout_corr.py` - Unit tests for IS/RS mechanisms
-- `tests/trainer/ppo/test_rollout_corr_integration.py` - Integration tests
+- `tests/trainer/ppo/test_rollout_corr.py` - IS/RS メカニズムの単体テスト
+- `tests/trainer/ppo/test_rollout_corr_integration.py` - 統合テスト
 
-## Configuration Parameters
+## 設定パラメータ
 
-All parameters are under `algorithm.rollout_correction`:
+すべてのパラメータは `algorithm.rollout_correction` の下にあります。
 
-### `rollout_is` (str or null)
-Importance sampling weights aggregation level:
-- `null` = No IS weights computed (metrics-only mode)
-- `"token"`: Per-token IS weights
-  - **Decoupled mode**: ρ_t = π_old(t)/π_rollout(t)
-  - **Bypass/Pure IS mode**: ρ_t = π_θ(t)/π_rollout(t)
-  - Independent truncation per token
-  - Typical threshold: 1.5 - 5.0
-- `"sequence"`: Per-sequence weight ρ_seq = ∏_t ρ_t
-  - Multiplicative aggregation across sequence
-  - Typical threshold: 2.0 - 10.0
+### `rollout_is` (str または null)
+Importance Sampling 重みの集約レベル:
+- `null` = IS 重みは計算されない (メトリクスのみモード)
+- `"token"`: トークンごとの IS 重み
+  - **分離モード**: $\rho_t = \pi_{\text{old}}(t) / \pi_{\text{rollout}}(t)$
+  - **バイパス/純粋 IS モード**: $\rho_t = \pi_{\theta}(t) / \pi_{\text{rollout}}(t)$
+  - トークンごとに独立して切り捨てられます
+  - 一般的なしきい値: 1.5 - 5.0
+- `"sequence"`: シーケンスごとの重み $\rho_{\text{seq}} = \prod_t \rho_t$
+  - シーケンス全体にわたる乗算集約
+  - 一般的なしきい値: 2.0 - 10.0
 
-All IS weights are safety-bounded to [exp(-20), exp(20)] ≈ [2e-9, 5e8]
+すべての IS 重みは安全境界として $[\exp(-20), \exp(20)] \approx [2\text{e-}9, 5\text{e}8]$ に制限されます。
 
 ### `rollout_is_threshold` (float)
-Upper threshold for IS weight truncation. Default: `2.0`
-- Truncates IS weights via `.clamp(max=rollout_is_threshold)` (TIS: Truncated Importance Sampling)
-- Applied to IS weights for variance reduction
-- Separate from rejection sampling (controlled by `rollout_rs` parameters)
+IS 重みの切り捨ての上限しきい値。デフォルト: `2.0`
+- `.clamp(max=rollout_is_threshold)` により IS 重みを切り捨てます (TIS: Truncated Importance Sampling)
+- 分散削減のために IS 重みに適用されます
+- Rejection Sampling（`rollout_rs` パラメータによって制御）とは別です
 
-### `rollout_rs` (str or null)
-Rejection sampling aggregation level:
-- `null` = No rejection sampling
-- `"token"`: Reject individual tokens with outlier ratios
-- `"sequence"`: Reject entire sequences with outlier ratios
-- `"geometric"`: Geometric mean aggregation for rejection
-  - Typical threshold: 1.0002 - 1.001
+### `rollout_rs` (str または null)
+Rejection Sampling の集約レベル:
+- `null` = Rejection Sampling なし
+- `"token"`: 外れ値の比率を持つ個々のトークンを拒否
+- `"sequence"`: 外れ値の比率を持つシーケンス全体を拒否
+- `"geometric"`: 拒否のための幾何平均集約
+  - 一般的なしきい値: 1.0002 - 1.001
 
-### `rollout_rs_threshold` (float or null)
-Upper threshold for rejection sampling. Default: `null`
-- **Required** when `rollout_rs` is enabled (must be explicitly set)
-- Tokens/sequences with ratios > threshold are masked out
+### `rollout_rs_threshold` (float または null)
+Rejection Sampling の上限しきい値。デフォルト: `null`
+- `rollout_rs` が有効な場合は**必須**（明示的に設定する必要があります）
+- しきい値を超える比率を持つトークン/シーケンスはマスクされます
 
-### `rollout_rs_threshold_lower` (float or null)
-Lower threshold for rejection sampling. Default: `null`
-- If `null`, uses reciprocal of upper threshold (1/upper)
-- Tokens/sequences with ratios < threshold are masked out
+### `rollout_rs_threshold_lower` (float または null)
+Rejection Sampling の下限しきい値。デフォルト: `null`
+- `null` の場合、上限しきい値の逆数 (1/上限) を使用します
+- しきい値未満の比率を持つトークン/シーケンスはマスクされます
 
-### `rollout_token_veto_threshold` (float or null)
-Per-token veto for catastrophic outliers. Default: `null`
-- Checks **unclamped per-token ratios** before safety bounds
-- If ANY token has ratio < threshold, entire sequence is rejected
-- Independent of `rollout_is` and `rollout_rs` settings
-- Typical values: `1e-4` to `1e-6` when enabled
-- Example: `1e-4` catches tokens 10,000x less likely
+### `rollout_token_veto_threshold` (float または null)
+壊滅的な外れ値に対するトークンごとの拒否 (Veto)。デフォルト: `null`
+- **安全境界適用前の**クランプされていないトークンごとの比率をチェックします
+- **いずれかの**トークンの比率がしきい値未満の場合、シーケンス全体が拒否されます
+- `rollout_is` および `rollout_rs` の設定とは独立しています
+- 有効な場合の一般的な値: `1e-4` から `1e-6`
+- 例: `1e-4` は比率が 10,000 倍小さいトークンを検出します
 
 ### `rollout_is_batch_normalize` (bool)
-Apply batch normalization to IS weights. Default: `False`
-- `True`: Normalize IS weights to have mean=1.0 within each batch
-  - **Token-level IS**: Normalizes over all token weights
-  - **Sequence-level IS**: Normalizes over sequence means (one weight per sequence)
-- `False`: Use raw (truncated) IS weights
-- Reduces variance by ensuring average weight is 1.0 per batch
-- Applied AFTER truncation to preserve truncation semantics
-- Only affects IS weight values, not rejection sampling
+IS 重みにバッチ正規化を適用するかどうか。デフォルト: `False`
+- `True`: 各バッチ内で IS 重みを平均=1.0 に正規化します
+  - **トークンレベル IS**: すべてのトークン重みにわたって正規化
+  - **シーケンスレベル IS**: シーケンスの平均（シーケンスごとに 1 つの重み）に基づいて正規化
+- `False`: 生の（切り詰められた）IS 重みを使用します
+- バッチあたりの平均重みを 1.0 にすることで分散を減らします
+- 切り捨てのセマンティクスを維持するために、切り捨て**後**に適用されます
+- Rejection Sampling には影響しません
 
-## Understanding the Framework: Components and Combinations
+## フレームワークの理解：コンポーネントと組み合わせ
 
-The rollout correction framework is built from **orthogonal components** that can be combined flexibly. Understanding these components helps you choose the right configuration for your scenario.
+ロールアウト補正フレームワークは、柔軟に組み合わせることができる**直交するコンポーネント**から構築されています。これらのコンポーネントを理解することで、シナリオに合った設定を選択するのに役立ちます。
 
-### Key Components
+### 主要コンポーネント
 
-1. **Operating Mode** (Section: [Operation Modes](#operation-modes))
-   - **Decoupled**: Three policies (π_rollout, π_old, π_θ) with separate π_old computation
-   - **Bypass**: Two policies (π_rollout = π_old, π_θ), skips π_old computation
+1. **動作モード**（セクション: [動作モード](#operation-modes)）
+   - **分離 (Decoupled)**: 3 つのポリシー ($\pi_{\text{rollout}}, \pi_{\text{old}}, \pi_{\theta}$) と、$\pi_{\text{old}}$ の別個の計算
+   - **バイパス (Bypass)**: 2 つのポリシー ($\pi_{\text{rollout}} = \pi_{\text{old}}, \pi_{\theta}$)、$\pi_{\text{old}}$ の計算をスキップ
 
-2. **Loss Function**
-   - **PPO**: With clipping (standard RL training)
-   - **Pure IS**: Policy gradient only (no clipping)
+2. **損失関数**
+   - **PPO**: クリッピング付き（標準的な RL トレーニング）
+   - **純粋 IS (Pure IS)**: 方策勾配のみ（クリッピングなし）
 
-3. **IS/RS Aggregation Level**
-   - **Token**: Per-token IS weights/rejection
-   - **Sequence**: Sequence-level IS weights/rejection
-   - **Geometric**: Geometric mean (for rejection only)
+3. **IS/RS の集約レベル**
+   - **トークン (Token)**: トークンごとの IS 重み付け/拒否
+   - **シーケンス (Sequence)**: シーケンスレベルの IS 重み付け/拒否
+   - **幾何平均 (Geometric)**: 拒否のみに使用
 
-4. **Safety Mechanisms**
-   - **Veto**: Rejects sequences with catastrophic tokens
+4. **安全メカニズム**
+   - **Veto (拒否)**: 壊滅的なトークンを含むシーケンスを拒否
 
-See [Mathematical Formulations](rollout_corr_math.md#3-algorithmic-components-and-combinations) for detailed theory.
-
----
-
-## Preset Configuration Guide
-
-This section provides detailed guidance on choosing and using the verified presets. Each preset is a specific combination of components optimized for common scenarios.
-
-### Understanding the Presets
-
-#### Available Preset Methods
-
-| Preset Method | Mode | IS Level | RS Level | Properties |
-|---------------|------|----------|----------|------------|
-| `decoupled_token_is()` | Decoupled | token | - | Per-token IS weights |
-| `decoupled_seq_is()` | Decoupled | sequence | - | Sequence-level IS weights |
-| `decoupled_seq_is_rs()` | Decoupled | sequence | sequence | Sequence IS + sequence RS |
-| `decoupled_geo_rs()` | Decoupled | - | geometric + veto | Geometric RS + veto, no IS weights |
-| `ppo_is_bypass()` | Bypass | - | - | Bypass mode, skips old_log_prob |
-| `pg_rs()` | Bypass | - | geometric + veto | Policy gradient with RS (no IS weights) |
-| `pg_is()` | Bypass | sequence | - | Policy gradient with IS |
-| `disabled()` | - | - | - | Metrics only, no correction |
-
-**Note:** All presets use PPO loss except `pg_is()` and `pg_rs()` which use policy gradient (both require `use_policy_gradient=True`).
-
-#### Other Supported Combinations (Manual Configuration Required)
-
-**Other supported combinations without preset methods:**
-- Token IS + Token RS: Token-level IS weights + token-level RS mask
-- Pure token RS: Token-level RS only, no IS weights
-- Pure sequence RS: Sequence-level RS only, no IS weights
-
-See [detailed configuration examples below](#additional-useful-configurations-not-exposed-as-presets) for manual configurations.
-
-**Key properties:**
-- Any aggregation level (token/sequence/geometric) works in either decoupled or bypass mode
-- All combinations are fully supported by the implementation
-- Rejection sampling is independent of IS weighting
-- Pure RS (`pg_rs`) uses bypass + geometric RS with `use_policy_gradient=True` (no IS weights)
+詳細は [数学的定式化](rollout_corr_math.md#3-algorithmic-components-and-combinations) を参照してください。
 
 ---
 
-### 1. Decoupled Mode with Token-level Importance Sampling (`decoupled_token_is`)
+## プリセット設定ガイド
 
-**Configuration:**
+このセクションでは、検証済みのプリセットの選択と使用に関する詳細なガイダンスを提供します。各プリセットは、一般的なシナリオに合わせて最適化されたコンポーネントの特定の組み合わせです。
+
+### プリセットの理解
+
+#### 利用可能なプリセットメソッド
+
+| プリセットメソッド | モード | IS レベル | RS レベル | 特徴 |
+|-------------------|--------|-------------|-------------|------------|
+| `decoupled_token_is()` | 分離 | トークン | - | トークンごとの IS 重み |
+| `decoupled_seq_is()` | 分離 | シーケンス | - | シーケンスレベルの IS 重み |
+| `decoupled_seq_is_rs()` | 分離 | シーケンス | シーケンス | シーケンス IS + シーケンス RS |
+| `decoupled_geo_rs()` | 分離 | - | 幾何平均 + Veto | 幾何平均 RS + Veto、IS 重みなし |
+| `ppo_is_bypass()` | バイパス | - | - | バイパスモード、old_log_prob の計算をスキップ |
+| `pg_rs()` | バイパス | - | 幾何平均 + Veto | RS を使用した方策勾配（IS 重みなし） |
+| `pg_is()` | バイパス | シーケンス | - | IS を使用した方策勾配 |
+| `disabled()` | - | - | - | メトリクスのみ、補正なし |
+
+**注:** すべてのプリセットは PPO 損失を使用します。`pg_is()` および `pg_rs()` は方策勾配を使用します（両方とも `use_policy_gradient=True` が必要）。
+
+#### その他サポートされている組み合わせ（手動設定が必要）
+
+**プリセットメソッドとして公開されていないその他のサポートされている組み合わせ:**
+- トークン IS + トークン RS: トークンレベルの IS 重み + トークンレベルの RS マスク
+- 純粋トークン RS: IS 重みなしのトークンレベル RS のみ
+- 純粋シーケンス RS: IS 重みなしのシーケンスレベル RS のみ
+
+手動設定の詳細については、[以下の追加の便利な設定](#additional-useful-configurations-not-exposed-as-presets) を参照してください。
+
+**主要な特性:**
+- あらゆる集約レベル（トークン/シーケンス/幾何平均）は、分離モードまたはバイパスモードのいずれでも機能します
+- すべての組み合わせが実装によって完全にサポートされています
+- Rejection Sampling は IS 重み付けとは独立しています
+- 純粋 RS (`pg_rs`) は、`use_policy_gradient=True` のバイパス + 幾何平均 RS を使用します（IS 重みなし）
+
+---
+
+### 1. トークンレベル Importance Sampling を備えた分離モード (`decoupled_token_is`)
+
+**設定:**
 ```python
 config = RolloutCorrectionConfig.decoupled_token_is(threshold=2.0)
 ```
 
-**Components:**
-- **Operating Mode**: Decoupled (3 policies)
-- **Loss**: PPO with clipping
-- **IS Aggregation**: Token-level
-- **RS**: None (can be added separately)
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: トークンレベル
+- **RS**: なし (別途追加可能)
 
-**Equivalent YAML:**
+**YAML 相当:**
 ```yaml
 algorithm:
   rollout_correction:
     rollout_is: token
     rollout_is_threshold: 2.0
     rollout_rs: null
-    bypass_mode: false  # Decoupled mode
+    bypass_mode: false  # 分離モード
 ```
 
-**Properties:**
-- Independent truncation per token
-- Lower variance than sequence-level (product of ratios bounded individually)
-- Typical threshold: 1.5 - 5.0
+**特性:**
+- トークンごとに独立した切り捨て
+- シーケンスレベルよりも分散が低い（比率の積が個別に制限されるため）
+- 一般的なしきい値: 1.5 - 5.0
 
-**Theory:** See [rollout_corr_math.md §3.3.1](rollout_corr_math.md#331-token-level-aggregation)
+**理論:** [rollout_corr_math.md §3.3.1](rollout_corr_math.md#331-token-level-aggregation) を参照
 
 ---
 
-### 2. Decoupled Mode with Sequence-level Importance Sampling (`decoupled_seq_is`)
+### 2. シーケンスレベル Importance Sampling を備えた分離モード (`decoupled_seq_is`)
 
-**Configuration:**
+**設定:**
 ```python
 config = RolloutCorrectionConfig.decoupled_seq_is(threshold=2.0)
 ```
 
-**Components:**
-- **Operating Mode**: Decoupled (3 policies)
-- **Loss**: PPO with clipping
-- **IS Aggregation**: Sequence-level
-- **RS**: None (can be added separately)
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: シーケンスレベル
+- **RS**: なし (別途追加可能)
 
-**Equivalent YAML:**
+**YAML 相当:**
 ```yaml
 algorithm:
   rollout_correction:
     rollout_is: sequence
     rollout_is_threshold: 2.0
     rollout_rs: null
-    bypass_mode: false  # Decoupled mode
+    bypass_mode: false  # 分離モード
 ```
 
-**Properties:**
-- Multiplicative aggregation across sequence
-- More sensitive to outliers than token-level
-- Typical threshold: 2.0 - 10.0 (higher than token-level)
+**特性:**
+- シーケンス全体にわたる乗算集約
+- トークンレベルよりも外れ値に敏感
+- 一般的なしきい値: 2.0 - 10.0 (トークンレベルよりも高い)
 
-**Theory:** See [rollout_corr_math.md §3.3.2](rollout_corr_math.md#332-sequence-level-aggregation)
+**理論:** [rollout_corr_math.md §3.3.2](rollout_corr_math.md#332-sequence-level-aggregation) を参照
 
 ---
 
-### 3. Decoupled Mode with Sequence-level IS + Rejection Sampling (`decoupled_seq_is_rs`)
+### 3. シーケンスレベル IS + Rejection Sampling を備えた分離モード (`decoupled_seq_is_rs`)
 
-**Configuration:**
+**設定:**
 ```python
 config = RolloutCorrectionConfig.decoupled_seq_is_rs(is_threshold=2.0, rs_threshold=2.0)
 ```
 
-**Components:**
-- **Operating Mode**: Decoupled (3 policies)
-- **Loss**: PPO with clipping
-- **IS Aggregation**: Sequence-level
-- **RS**: Sequence-level rejection
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: シーケンスレベル
+- **RS**: シーケンスレベルの拒否
 
-**Equivalent YAML:**
+**YAML 相当:**
 ```yaml
 algorithm:
   rollout_correction:
@@ -401,34 +401,34 @@ algorithm:
     rollout_is_threshold: 2.0
     rollout_rs: sequence
     rollout_rs_threshold: 2.0
-    rollout_rs_threshold_lower: 0.5  # Reciprocal of threshold
-    bypass_mode: false  # Decoupled mode
+    rollout_rs_threshold_lower: 0.5  # しきい値の逆数
+    bypass_mode: false  # 分離モード
 ```
 
-**Properties:**
-- Double mechanism: IS reweighting + rejection filtering
-- Lower effective sample size (rejects outliers)
-- For severe off-policy gaps
+**特性:**
+- 二重メカニズム: IS 重み付け + 拒否フィルタリング
+- より低い実効サンプルサイズ（外れ値を拒否するため）
+- 重度のオフポリシーギャップ向け
 
-**Theory:** See [rollout_corr_math.md §3.4](rollout_corr_math.md#34-rejection-sampling-rs)
+**理論:** [rollout_corr_math.md §3.4](rollout_corr_math.md#34-rejection-sampling-rs) を参照
 
 ---
 
-### 4. Decoupled Mode with Geometric Rejection Sampling (`decoupled_geo_rs`)
+### 4. 幾何学的 Rejection Sampling を備えた分離モード (`decoupled_geo_rs`)
 
-**Configuration:**
+**設定:**
 ```python
 config = RolloutCorrectionConfig.decoupled_geo_rs(rs_threshold=1.001, veto_threshold=1e-4)
 ```
 
-**Components:**
-- **Operating Mode**: Decoupled (3 policies)
-- **Loss**: PPO with clipping
-- **IS Aggregation**: None (pure rejection)
-- **RS**: Geometric-level rejection
-- **Veto**: Enabled
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: なし (純粋な拒否)
+- **RS**: 幾何平均レベルの拒否
+- **Veto**: 有効
 
-**Equivalent YAML:**
+**YAML 相当:**
 ```yaml
 algorithm:
   rollout_correction:
@@ -437,98 +437,98 @@ algorithm:
     rollout_rs_threshold: 1.001
     rollout_rs_threshold_lower: 0.999
     rollout_token_veto_threshold: 1e-4
-    bypass_mode: false  # Decoupled mode
+    bypass_mode: false  # 分離モード
 ```
 
-**Properties:**
-- No IS weights (pure rejection)
-- Geometric mean aggregation (more sensitive than arithmetic product)
-- Typical threshold: 1.0001 - 1.001 (tighter than sequence/token level)
-- Rejects sequences based on average per-token ratio deviation
+**特性:**
+- IS 重みなし（純粋な拒否）
+- 算術積よりも敏感な幾何平均集約
+- 一般的なしきい値: 1.0001 - 1.001 (シーケンス/トークンレベルよりも厳しい)
+- トークンごとの比率の平均逸脱に基づいてシーケンスを拒否
 
-**Why tight thresholds?** Geometric mean is very sensitive. For 100 tokens with ratio 1.01 each:
-- Product: 1.01^100 ≈ 2.7
-- Geometric mean: 1.01
+**なぜしきい値が厳しいのか？** 幾何平均は非常に敏感です。各トークン比率が 1.01 の場合（100 トークン）:
+- 積: $1.01^{100} \approx 2.7$
+- 幾何平均: $1.01$
 
-A threshold of 1.001 rejects sequences with average per-token deviation > 0.1%.
+しきい値 1.001 は、平均トークンごとの逸脱が 0.1% を超えるシーケンスを拒否します。
 
-**Theory:** See [rollout_corr_math.md §3.3.3](rollout_corr_math.md#333-geometric-aggregation)
+**理論:** [rollout_corr_math.md §3.3.3](rollout_corr_math.md#333-geometric-aggregation) を参照
 
 ---
 
-### 5. PPO with Bypass Mode (`ppo_is_bypass`)
+### 5. バイパスモード付き PPO (`ppo_is_bypass`)
 
-**Configuration:**
+**設定:**
 ```python
 config = RolloutCorrectionConfig.ppo_is_bypass(threshold=2.0)
 ```
 
-**Components:**
-- **Operating Mode**: Bypass (2 policies: π_rollout = π_old, π_θ)
-- **Loss**: PPO with clipping
-- **IS Aggregation**: None (not needed, π_old = π_rollout)
-- **RS**: None
+**コンポーネント:**
+- **動作モード**: バイパス (2 ポリシー: $\pi_{\text{rollout}} = \pi_{\text{old}}, \pi_{\theta}$)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: 不要（$\pi_{\text{old}} = \pi_{\text{rollout}}$ のため）
+- **RS**: なし
 
-**Equivalent YAML:**
+**YAML 相当:**
 ```yaml
 algorithm:
   rollout_correction:
-    rollout_is: token  # Placeholder for metrics
+    rollout_is: token  # メトリクス用のプレースホルダー
     rollout_is_threshold: 2.0
     rollout_rs: null
-    bypass_mode: true  # Bypass mode
+    bypass_mode: true  # バイパスモード
     use_policy_gradient: false
 ```
 
-**Properties:**
-- Skips `actor.compute_log_prob()` forward pass
-- PPO clips against π_rollout (behavior policy)
-- Sets π_old = π_rollout (two-policy setup)
-- Does not separate proximal from behavior policy
+**特性:**
+- `actor.compute_log_prob()` フォワードパスをスキップ
+- PPO は $\pi_{\text{rollout}}$ に対してクリッピングします（ビヘイビアポリシー）
+- $\pi_{\text{old}} = \pi_{\text{rollout}}$ と設定します（2 ポリシー設定）
+- 近接ポリシーとビヘイビアポリシーを分離しません
 
-**Configuration requirement:**
-- Set `actor_rollout_ref.rollout.calculate_log_probs: true`
+**設定要件:**
+- `actor_rollout_ref.rollout.calculate_log_probs: true` を設定する必要があります
 
-**Theory:** See [rollout_corr_math.md §3.1.2](rollout_corr_math.md#312-bypass-mode-two-policies)
+**理論:** [rollout_corr_math.md §3.1.2](rollout_corr_math.md#312-bypass-mode-two-policies) を参照
 
 ---
 
-### 6. Policy Gradient with IS (`pg_is`)
+### 6. IS 付き方策勾配 (`pg_is`)
 
-**Configuration:**
+**設定:**
 ```python
 config = RolloutCorrectionConfig.pg_is(threshold=2.0)
 ```
 
-**Components:**
-- **Operating Mode**: Bypass (2 policies: π_rollout, π_θ)
-- **Loss**: Pure IS (policy gradient only, no PPO clipping)
-- **IS Aggregation**: Sequence-level
-- **RS**: None
+**コンポーネント:**
+- **動作モード**: バイパス (2 ポリシー: $\pi_{\text{rollout}}, \pi_{\theta}$)
+- **損失**: 純粋 IS（方策勾配のみ、PPO クリッピングなし）
+- **IS 集約**: シーケンスレベル
+- **RS**: なし
 
-**Equivalent YAML:**
+**YAML 相当:**
 ```yaml
 algorithm:
   rollout_correction:
     rollout_is: sequence
     rollout_is_threshold: 2.0
     rollout_rs: null
-    bypass_mode: true  # Required
-    use_policy_gradient: true  # Use policy gradient loss (no PPO clipping)
+    bypass_mode: true  # 必須
+    use_policy_gradient: true  # 方策勾配損失を使用 (PPO クリッピングなし)
 ```
 
-**Properties:**
-- Policy gradient loss (no PPO clipping)
-- Single forward pass (skips old_log_prob computation)
-- IS weights computed on-the-fly in loss function
+**特性:**
+- 方策勾配損失（PPO クリッピングなし）
+- 単一のフォワードパス（old_log_prob 計算をスキップ）
+- 損失関数内でオンザフライで IS 重みが計算されます
 
-**Theory:** See [rollout_corr_math.md §3.2.2](rollout_corr_math.md#322-pure-is-loss-policy-gradient)
+**理論:** [rollout_corr_math.md §3.2.2](rollout_corr_math.md#322-pure-is-loss-policy-gradient) を参照
 
 ---
 
-### 7. Policy Gradient with Rejection Sampling (`pg_rs`)
+### 7. Rejection Sampling 付き方策勾配 (`pg_rs`)
 
-**Configuration:**
+**設定:**
 ```python
 config = RolloutCorrectionConfig.pg_rs(
     rs_threshold=1.001,
@@ -536,14 +536,14 @@ config = RolloutCorrectionConfig.pg_rs(
 )
 ```
 
-**Components:**
-- **Operating Mode**: Bypass (2 policies: π_rollout, π_θ)
-- **Loss**: Pure policy gradient (no PPO clipping, via `use_policy_gradient=True`)
-- **IS Aggregation**: None
-- **RS**: Geometric-level rejection
-- **Veto**: Enabled
+**コンポーネント:**
+- **動作モード**: バイパス (2 ポリシー: $\pi_{\text{rollout}}, \pi_{\theta}$)
+- **損失**: 純粋な方策勾配（`use_policy_gradient=True` による PPO クリッピングなし）
+- **IS 集約**: なし
+- **RS**: 幾何平均レベルの拒否
+- **Veto**: 有効
 
-**Equivalent YAML:**
+**YAML 相当:**
 ```yaml
 algorithm:
   rollout_correction:
@@ -556,23 +556,22 @@ algorithm:
     use_policy_gradient: true
 ```
 
-**Properties:**
-- Pure geometric RS (no IS weights, only rejection)
-- Skips `actor.compute_log_prob()` forward pass (bypass mode)
-- Veto mechanism enabled
-- Typical threshold: 1.0001 - 1.001 (tighter than sequence/token level)
+**特性:**
+- 純粋な幾何平均 RS（IS 重みなし、拒否のみ）
+- `actor.compute_log_prob()` フォワードパスをスキップ（バイパスモード）
+- Veto 機構が有効
+- 一般的なしきい値: 1.0001 - 1.001（シーケンス/トークンレベルよりも厳しい）
 
-**Theory:** [§3.1.2 (Bypass)](rollout_corr_math.md#312-bypass-mode-two-policies) + [§3.3.3 (Geometric)](rollout_corr_math.md#333-geometric-aggregation)
+**理論:** [§3.1.2 (Bypass)](rollout_corr_math.md#312-bypass-mode-two-policies) + [§3.3.3 (Geometric)](rollout_corr_math.md#333-geometric-aggregation)
 
 ---
 
-## Additional Useful Configurations (Not Exposed as Presets)
+## 追加の便利な設定（プリセットとして公開されていないもの）
 
-These configurations are **fully supported** but don't have convenience preset methods yet.
+これらの設定は**完全にサポートされています**が、利便性のためのプリセットメソッドはまだありません。
 
-### 1. Token IS + Token RS (`token_is_rs`)
-
-Token-level IS weights with token-level RS mask.
+### 1. トークン IS + トークン RS (`token_is_rs`)
+トークンレベルの IS 重みとトークンレベルの RS マスク。
 
 **Python:**
 ```python
@@ -584,11 +583,10 @@ config = RolloutCorrectionConfig(
 )
 ```
 
-**Properties:** Per-token IS weights + per-token RS mask.
+**特性:** トークンごとの IS 重み付け + トークンごとの RS マスク。
 
-### 2. Pure Token RS (`token_rs`)
-
-Token-level RS only, no IS weights.
+### 2. 純粋トークン RS (`token_rs`)
+IS 重みなしのトークンレベル RS のみ。
 
 **Python:**
 ```python
@@ -599,11 +597,10 @@ config = RolloutCorrectionConfig(
 )
 ```
 
-**Properties:** Token-level RS mask, no IS reweighting.
+**特性:** トークンレベル RS マスク。IS 重み付けなし。
 
-### 3. Pure Sequence RS (`seq_rs`)
-
-Sequence-level RS only, no IS weights.
+### 3. 純粋シーケンス RS (`seq_rs`)
+IS 重みなしのシーケンスレベル RS のみ。
 
 **Python:**
 ```python
@@ -614,723 +611,1656 @@ config = RolloutCorrectionConfig(
 )
 ```
 
-**Properties:** Sequence-level RS mask, no IS reweighting.
+**特性:** シーケンスレベル RS マスク。IS 重み付けなし。
 
 ---
 
-### Summary: How IS Weights are Processed
+### 概要：IS 重みの処理方法
 
-IS weights (`rollout_is_weights`) go through a fixed processing pipeline:
+IS 重み (`rollout_is_weights`) は、固定された処理パイプラインを経由します。
 
-**Stage 1: Safety Bound (Prevent Overflow)**
-- Token level: `exp(clamp(log_ratio, -20, 20))` per token → bounds each token to [2e-9, 5e8]
-- Sequence level: `exp(clamp(sum(log_ratio), -20, 20))` → bounds product to [2e-9, 5e8], broadcast to all tokens
+**ステージ 1: 安全境界 (オーバーフロー防止)**
+- トークンレベル: $\exp(\text{clamp}(\log\_ratio, -20, 20))$ 各トークン $\rightarrow$ 各トークンを $[2\text{e-}9, 5\text{e}8]$ に制限
+- シーケンスレベル: $\exp(\text{clamp}(\sum(\log\_ratio), -20, 20))$ $\rightarrow$ 積を $[2\text{e-}9, 5\text{e}8]$ に制限、全トークンにブロードキャスト
 
-**Stage 2: Truncation (Reduce Variance)**
-- `.clamp(max=rollout_is_threshold)` → caps weights at upper threshold (TIS: Truncated Importance Sampling)
-- No lower truncation (preserves unbiasedness for small weights)
+**ステージ 2: 打ち切り (分散削減)**
+- `.clamp(max=rollout_is_threshold)` $\rightarrow$ 上限しきい値で重みをキャップします (TIS: Truncated Importance Sampling)
+- 下限の切り捨てはありません（小さい重みに対してはバイアスなしを維持）
 
-**Stage 3: Padding Zeroing (Correct Aggregation)**
-- `weights * response_mask` → zeros out padding positions
+**ステージ 3: パディングゼロ化 (集約の補正)**
+- `weights * response_mask` $\rightarrow$ パディング位置をゼロにします
 
-**Stage 4: Optional Batch Normalization**
-- If `rollout_is_batch_normalize=True`: Normalize weights to mean=1.0 within batch
-- Applied after truncation to preserve truncation semantics
+**ステージ 4: オプションのバッチ正規化**
+- `rollout_is_batch_normalize=True` の場合: バッチ内で IS 重みを平均=1.0 に正規化します
+  - トークンレベル IS: すべてのトークン重みにわたって正規化
+  - シーケンスレベル IS: シーケンス平均に基づいて正規化（シーケンスごとに 1 つの重み）
+- `False`: 生の（切り詰められた）IS 重みを使用します
+- 切り捨てのセマンティクスを維持するために、切り捨て**後**に適用されます
 
-**Rejection Sampling (Separate Mechanism)**
+**Rejection Sampling (分離したメカニズム)**
 
-Rejection sampling modifies `response_mask` (NOT weights) through `compute_rollout_rejection_mask()`:
-- Computes safety-bounded ratios independently
-- Creates binary mask: tokens/sequences outside [lower_threshold, upper_threshold] → 0 (rejected)
-- Veto: Checks **unclamped per-token ratios** (before safety bound), rejects entire sequences containing catastrophic tokens
-- Modified mask used for loss aggregation (rejected samples excluded from training)
+Rejection Sampling は `response_mask` を変更します（重みではなく）、`compute_rollout_rejection_mask()` 経由で処理されます。
+- 安全に境界設定された比率を独立して計算します
+- バイナリマスクを作成: $[\text{lower\_threshold}, \text{upper\_threshold}]$ の範囲外のトークン/シーケンス $\rightarrow 0$（拒否）
+- Veto: **クランプされていないトークンごとの比率**をチェックし、壊滅的なトークンを含むシーケンスを拒否します
+- 損失集約には修正されたマスクが使用されます（拒否されたサンプルはトレーニングから除外されます）
 
-## Operation Modes
+## 動作モード (<a name="operation-modes"></a>)
 
-The framework provides **two operating modes** for computing π_old, which can be combined with different loss functions.
+フレームワークは、$\pi_{\text{old}}$ の計算方法に関して**2 つの動作モード**を提供し、これらを異なる損失関数と組み合わせることができます。
 
-### Operating Modes and Configuration
+### 動作モードと設定
 
-| Configuration | `bypass_mode` | `use_policy_gradient` | Operating Mode | Loss Function | Description |
-|---------------|----------------------------------|------------------------------|----------------|---------------|-------------|
-| **Decoupled** | `false` | `false` | Decoupled | PPO | Computes `old_log_prob` separately via `actor.compute_log_prob()` |
-| **Bypass** | `true` | `false` | Bypass | PPO | Sets `old_log_prob = rollout_log_prob`, PPO clips against rollout policy |
-| **Bypass + PG** | `true` | `true` | Bypass | Policy Gradient | Bypass mode with policy gradient loss (no PPO clipping) |
+| 設定 | `bypass_mode` | `use_policy_gradient` | 動作モード | 損失関数 | 説明 |
+|:---|:---|:---|:---|:---|:---|
+| **分離** | `false` | `false` | 分離 | PPO | `actor.compute_log_prob()` を通じて `old_log_prob` を別途計算します |
+| **バイパス** | `true` | `false` | バイパス | PPO | `old_log_prob = rollout_log_prob` と設定し、PPO はロールアウトポリシーに対してクリップします |
+| **バイパス + PG** | `true` | `true` | バイパス | 方策勾配 | バイパスモード、方策勾配損失を使用（PPO クリッピングなし） |
 
-### Operating Mode Details
+### 動作モードの詳細
 
-#### Decoupled Mode (Three Policies)
+#### 分離モード (3 つのポリシー)
 
-**Policy setup:**
-- π_rollout: Behavior policy (data collection)
-- π_old: Proximal policy (computed via `actor.compute_log_prob()` at start of training epoch)
-- π_θ: Current policy (being updated)
+**ポリシー設定:**
+- $\pi_{\text{rollout}}$: ビヘイビアポリシー（データ収集）
+- $\pi_{\text{old}}$: 近似ポリシー（トレーニングエポック開始時に `actor.compute_log_prob()` 経由で計算）
+- $\pi_{\theta}$: 更新中の現在のポリシー
 
-**Configuration:** `bypass_mode = false`
+**設定:** `bypass_mode = false`
 
-**Properties:**
-- ✅ Achieves batch size invariance
-- ✅ Separately corrects Drift 1 (rollout→old) and Drift 2 (old→current)
-- ✅ Efficient stale data utilization
-- ❌ Extra forward pass needed (`actor.compute_log_prob()`)
+**特性:**
+- ✅ バッチサイズ不変性を達成
+- ✅ Drfit 1 (rollout→old) と Drift 2 (old→current) の両方を個別に補正
+- ✅ 効率的な古いデータの利用
+- ❌ 追加のフォワードパスが必要 (`actor.compute_log_prob()`)
 
-**Theory:** See [rollout_corr_math.md §3.1.1](rollout_corr_math.md#311-decoupled-mode-three-policies)
+**理論:** [rollout_corr_math.md §3.1.1](rollout_corr_math.md#311-decoupled-mode-three-policies) を参照
 
-#### Bypass Mode (Two Policies)
+#### バイパスモード (2 つのポリシー)
 
-**Policy setup:**
-- π_rollout: Behavior policy (data collection)
-- π_old = π_rollout: Proximal policy equals behavior policy
-- π_θ: Current policy (being updated)
+**ポリシー設定:**
+- $\pi_{\text{rollout}}$: ビヘイビアポリシー（データ収集）
+- $\pi_{\text{old}} = \pi_{\text{rollout}}$: 近似ポリシーがビヘイビアポリシーと等しい
+- $\pi_{\theta}$: 更新中の現在のポリシー
 
-**Configuration:** `bypass_mode = true`
+**設定:** `bypass_mode = true`
 
-**Properties:**
-- ✅ Skips `actor.compute_log_prob()` call (faster)
-- ✅ Handles off-policy correction via IS/RS (when using policy gradient with IS/RS)
-- ✅ Uses two policies instead of three (π_rollout = π_old)
-- ⚠️ Does not separate proximal policy from behavior policy (unlike decoupled mode)
+**特性:**
+- ✅ `actor.compute_log_prob()` 呼び出しをスキップ（高速化）
+- ✅ IS/RS 経由でのオフポリシー補正に対応（IS/RS 付き方策勾配を使用する場合）
+- ✅ 3 つではなく 2 つのポリシーを使用 ($\pi_{\text{rollout}} = \pi_{\text{old}}$)
+- ⚠️ 近似ポリシーとビヘイビアポリシーを分離しない（分離モードとは異なる）
 
-**Theory:** See [rollout_corr_math.md §3.1.2](rollout_corr_math.md#312-bypass-mode-two-policies)
+**理論:** [rollout_corr_math.md §3.1.2](rollout_corr_math.md#312-bypass-mode-two-policies) を参照
 
 ---
 
-### IS/RS Aggregation Levels (Orthogonal to Operating Mode)
+### IS/RS 集約レベル (動作モードとは独立)
 
-The aggregation level can be chosen **independently** of the operating mode. Any aggregation level works in either decoupled or bypass mode.
+集約レベルは、動作モードに関係なく**独立して**選択できます。あらゆる集約レベルが、分離モードまたはバイパスモードのいずれでも機能します。
 
-| `rollout_is` | `rollout_rs` | Behavior |
+| `rollout_is` | `rollout_rs` | 動作 |
 |--------------|--------------|----------|
-| `null` | `null` | **Disabled**: No computation, no metrics, no rejection |
-| `null` | `"token"`, `"sequence"`, or `"geometric"` | **Rejection only**: Compute metrics, NO weight correction, YES rejection sampling |
-| `"token"` or `"sequence"` | `null` | **IS weights only**: Weight correction enabled, NO rejection sampling |
-| `"token"` or `"sequence"` | `"token"`, `"sequence"`, or `"geometric"` | **Full correction**: Both weight correction and rejection sampling enabled |
+| `null` | `null` | **無効**: 計算なし、メトリクスなし、拒否なし |
+| `null` | `"token"`, `"sequence"`, または `"geometric"` | **拒否のみ**: 重み補正なし、RS あり |
+| `"token"` または `"sequence"` | `null` | **IS 重みのみ**: 重み補正有効、RS なし |
+| `"token"` または `"sequence"` | `"token"`, `"sequence"`, または `"geometric"` | **完全な補正**: 重み補正と RS の両方が有効 |
 
-### Key Insights
+### 主要な知見
 
-- ✅ Any IS/RS aggregation level (token/sequence/geometric) can be used in **either** decoupled or bypass mode
-- ✅ You can use **rejection sampling alone** without IS weight correction (`rollout_is=null, rollout_rs="token"`)
-- ✅ You can use **IS weights alone** without outlier rejection (`rollout_is="token", rollout_rs=null`)
-- ✅ You can use **both together** (`rollout_is="token", rollout_rs="token"`)
-- ✅ You can **monitor metrics only** without any correction by setting both to `null` but still providing rollout_log_probs
+- ✅ あらゆる IS/RS 集約レベル（トークン/シーケンス/幾何平均）は、分離モードまたはバイパスモードの**いずれでも**使用できます
+- ✅ **RS のみ**を使用できます（`rollout_is=null, rollout_rs="token"`）
+- ✅ **IS 重みのみ**を使用できます（`rollout_is="token", rollout_rs=null`）
+- ✅ **両方**を組み合わせて使用できます（`rollout_is="token", rollout_rs="token"`）
+- ✅ **メトリクスのみを監視**できます（両方を `null` に設定し、`rollout_log_probs` を提供する）
 
-**Veto rejection** (if enabled via `rollout_token_veto_threshold`) is applied **independently** of IS and RS settings.
+**Veto 拒否**（`rollout_token_veto_threshold` 経由で有効化）は、IS および RS の設定とは**独立して**適用されます。
 
-**Theory:** See [rollout_corr_math.md §3.3](rollout_corr_math.md#33-isrs-aggregation-levels) for details on aggregation levels.
+**理論:** [rollout_corr_math.md §3.3](rollout_corr_math.md#33-isrs-aggregation-levels) を参照して、集約レベルの詳細を確認してください。
 
-### Example Workflow
+---
 
-**Recommended: Bypass + Policy Gradient Mode**
+## プリセット設定ガイド
 
-This workflow uses bypass mode with pure policy gradient loss for efficiency.
+このセクションでは、検証済みのプリセットの選択と使用に関する詳細なガイダンスを提供します。各プリセットは、一般的なシナリオに合わせて最適化されたコンポーネントの特定の組み合わせです。
 
-1. **Start with metrics only** to understand the off-policy gap:
-   ```yaml
-   algorithm:
-     rollout_correction:
-       rollout_is: null
-       rollout_rs: null
-       bypass_mode: true  # Bypass mode (recommended)
-       use_policy_gradient: true  # Pure policy gradient (recommended)
-   ```
-   Monitor `rollout_corr/kl`, `rollout_corr/log_ppl_abs_diff`, `rollout_corr/chi2_token` to assess off-policy gap.
+### プリセットの理解
 
-2. **Enable rejection sampling** if you see high outlier fractions:
-   ```yaml
-   algorithm:
-     rollout_correction:
-       rollout_is: null
-       rollout_rs: sequence  # or "geometric" for higher sensitivity
-       rollout_rs_threshold: 2.0
-       bypass_mode: true  # Bypass mode
-       use_policy_gradient: true  # Pure policy gradient
-   ```
-   This excludes outliers from training without modifying gradients.
+#### 利用可能なプリセットメソッド
 
-3. **Enable full IS correction** once comfortable with metrics:
-   ```yaml
-   algorithm:
-     rollout_correction:
-       rollout_is: sequence  # Recommended: unbiased, suitable for most cases
-       rollout_is_threshold: 2.0
-       rollout_rs: sequence  # or "geometric" for more aggressive filtering
-       rollout_rs_threshold: 2.0
-       bypass_mode: true  # Bypass mode
-       use_policy_gradient: true  # Pure policy gradient
-   ```
+| プリセットメソッド | モード | IS レベル | RS レベル | 特徴 |
+|-------------------|--------|-------------|-------------|------------|
+| `decoupled_token_is()` | 分離 | トークン | - | トークンごとの IS 重み |
+| `decoupled_seq_is()` | 分離 | シーケンス | - | シーケンスレベルの IS 重み |
+| `decoupled_seq_is_rs()` | 分離 | シーケンス | シーケンス | シーケンス IS + シーケンス RS |
+| `decoupled_geo_rs()` | 分離 | - | 幾何平均 + Veto | 幾何平均 RS + Veto、IS 重みなし |
+| `ppo_is_bypass()` | バイパス | - | - | バイパスモード、old_log_prob の計算をスキップ |
+| `pg_rs()` | バイパス | - | 幾何平均 + Veto | RS を使用した方策勾配（IS 重みなし） |
+| `pg_is()` | バイパス | シーケンス | - | IS を使用した方策勾配 |
+| `disabled()` | - | - | - | メトリクスのみ、補正なし |
 
-**Benefits of bypass + policy gradient mode:**
-- ✅ Skips expensive `actor.compute_log_prob()` forward pass (faster)
-- ✅ IS weights computed on-the-fly in loss function (π_θ / π_rollout)
-- ✅ Simpler than PPO (no clipping, pure policy gradient with IS/RS)
-- ✅ Works for all IS/RS combinations
+**注:** すべてのプリセットは PPO 損失を使用します。`pg_is()` および `pg_rs()` は方策勾配を使用します（両方とも `use_policy_gradient=True` が必要）。
 
-## Usage
+#### その他サポートされている組み合わせ（手動設定が必要）
 
-### Basic Setup
+**その他のサポートされている組み合わせ:**
+- トークン IS + トークン RS: トークンレベルの IS 重み + トークンレベルの RS マスク
+- 純粋トークン RS: IS 重みなしのトークンレベル RS のみ
+- 純粋シーケンス RS: IS 重みなしのシーケンスレベル RS のみ
 
-```yaml
-algorithm:
-  rollout_correction:
-    rollout_is: token           # Enable IS weights at token level
-    rollout_is_threshold: 2.0   # Threshold for IS weights
-    rollout_rs: null            # No rejection sampling
-    rollout_token_veto_threshold: null  # No veto
+詳細は[手動設定の例](#additional-useful-configurations-not-exposed-as-presets)を参照してください。
 
-actor_rollout_ref:
-  rollout:
-    calculate_log_probs: true  # Required!
-```
+**主要な特性:**
+- あらゆる集約レベル（トークン/シーケンス/幾何平均）は、分離モードまたはバイパスモードのいずれでも機能します
+- すべての組み合わせが実装によって完全にサポートされています
+- Rejection Sampling は IS 重み付けとは独立しています
+- 純粋 RS (`pg_rs`) は、`use_policy_gradient=True` のバイパス + 幾何平均 RS を使用します（IS 重みなし）
 
-### Metrics
+---
 
-All metrics are prefixed with `rollout_corr/` in logs. For example, `rollout_is_mean` appears as `rollout_corr/rollout_is_mean`.
+### 1. トークンレベル Importance Sampling を備えた分離モード (`decoupled_token_is`)
 
-These metrics cover both:
-- **Diagnostic metrics**: KL divergence, perplexity differences (measuring off-policy gap)
-- **Correction statistics**: IS weights, rejection rates, veto stats (measuring correction applied)
-
-#### **Core IS Weight Metrics**
-
-- **`rollout_is_mean`**: Mean importance sampling weight across all valid tokens
-  - Value close to 1.0 indicates minimal off-policy gap
-
-- **`rollout_is_std`**: Standard deviation of IS weights
-  - Higher values indicate greater variance in IS weights
-
-- **`rollout_is_min`**: Minimum IS weight observed
-  - Shows the most underweighted token/sequence
-  - For sequence/geometric: computed from unclamped log-space ratios (true minimum)
-  - For token: computed from safety-bounded weights
-
-- **`rollout_is_max`**: Maximum IS weight observed
-  - Shows the most overweighted token/sequence
-  - For sequence/geometric: computed from unclamped log-space ratios (true maximum before safety bound)
-  - For token: computed from safety-bounded weights (before threshold clamping)
-  - Compare with `rollout_is_threshold` to see truncation impact
-
-#### **Effective Sample Size**
-
-- **`rollout_is_eff_sample_size`**: Effective sample size after IS weighting
-  - **Formula**: `1 / mean(weights²)` where weights are normalized
-  - **Range**: 0.0 to 1.0 (as fraction of original batch)
-  - Lower values indicate weight concentration on fewer samples
-
-#### **Veto Mechanism Metrics**
-
-- **`rollout_is_veto_fraction`**: Fraction of sequences rejected by veto mechanism
-  - **Important**: Sequences are rejected via `response_mask=0`, NOT by modifying IS weights
-  - **IS weights unchanged by veto**: Already safety-bounded and truncated
-  - Veto checks **unclamped per-token ratios** (true ratios before safety bound)
-    - Decoupled mode: π_old(t)/π_rollout(t)
-    - Bypass/Pure IS mode: π_θ(t)/π_rollout(t)
-  - Detects catastrophic tokens (true ratio < veto_threshold, e.g., < 1e-4)
-
-- **`rollout_is_catastrophic_token_fraction`**: Fraction of tokens below veto threshold
-  - Identifies problematic tokens before sequence-level veto is applied
-  - Checks **unclamped per-token ratios** (true ratios, not safety-bounded)
-  - Each catastrophic token causes its entire sequence to be rejected
-
-#### **Threshold Exceedance Metrics**
-
-- **`rollout_is_ratio_fraction_high`**: Fraction of weights exceeding upper threshold
-  - Shows how often truncation/masking occurs on high end
-  - For sequence/geometric: computed from unclamped log-space ratios (true exceedance)
-  - For token: computed from safety-bounded weights (before threshold clamping)
-
-- **`rollout_is_ratio_fraction_low`**: Fraction of weights below lower threshold (1/upper_threshold)
-  - Diagnostic metric showing how many weights are below the reciprocal threshold
-  - For sequence/geometric: computed from unclamped log-space ratios (true exceedance)
-  - For token: computed from safety-bounded weights (before truncation)
-
-#### **Sequence-Level Metrics** (for sequence aggregation)
-
-- **`rollout_is_seq_mean`**: Mean IS weight at sequence level
-  - Should match `rollout_is_mean` for sequence-level aggregation
-
-- **`rollout_is_seq_std`**: Standard deviation of sequence-level IS weights
-
-- **`rollout_is_seq_min`**: Minimum sequence-level IS weight
-
-- **`rollout_is_seq_max`**: Maximum sequence-level IS weight
-
-- **`rollout_is_seq_max_deviation`**: Maximum absolute deviation from 1.0 at sequence level
-  - Shows worst-case sequence off-policy gap
-
-- **`rollout_is_seq_fraction_high`**: Fraction of sequences exceeding upper threshold
-
-- **`rollout_is_seq_fraction_low`**: Fraction of sequences below lower threshold
-
-#### **Rejection Sampling Metrics** (when `rollout_rs` is enabled)
-
-- **`rollout_rs_masked_fraction`**: Fraction of tokens rejected via rejection sampling
-  - **Important**: Rejection sampling modifies `response_mask` (sets rejected tokens to 0)
-  - **Separate from IS weights**: IS weights are still truncated; rejection is an independent filtering step
-  - Only present when `rollout_rs` is enabled (token/sequence/geometric)
-
-- **`rollout_rs_seq_masked_fraction`**: Fraction of sequences with at least one rejected token
-  - Shows sequence-level impact of rejection sampling
-  - Token-level RS: sequence rejected if ANY token is outside [lower, upper]
-  - Sequence-level RS: entire sequence rejected or accepted based on sequence-level ratio
-  - Geometric RS: entire sequence rejected or accepted based on geometric mean
-
-#### **Off-Policy Diagnostic Metrics** (Training vs Rollout Policy)
-
-**Note on terminology:** These metrics use "training" to refer to the training reference policy and "rollout" to refer to π_rollout (the behavior policy used for data collection).
-- **Decoupled mode**: "training" = π_old (computed at start of training epoch)
-- **Bypass/Pure IS mode**: "training" = π_θ (current policy being trained)
-
-In bypass/pure IS mode, metrics measure the drift between π_θ and π_rollout directly.
-
-- **`training_ppl`**: Perplexity of training reference policy (π_old in decoupled mode, π_θ in bypass/pure IS mode)
-  - **Formula**: `exp(-mean(log_probs))`
-  - Lower values indicate higher model confidence
-
-- **`rollout_ppl`**: Perplexity of rollout policy π_rollout (e.g., vLLM BF16)
-
-- **`ppl_ratio`**: Ratio of training PPL to rollout PPL
-  - **Formula**: `exp(mean(log(training_ppl / rollout_ppl)))`
-  - **Meaning**: > 1.0 means training is less confident than rollout
-
-- **`training_log_ppl`**: Log perplexity of training policy
-  - Useful for identifying trends (linear scale)
-
-- **`rollout_log_ppl`**: Log perplexity of rollout policy
-
-- **`log_ppl_diff`**: Mean difference in log perplexities
-  - **Formula**: `mean(log_ppl_rollout - log_ppl_training)`
-  - Sign indicates which policy is more confident
-
-- **`log_ppl_abs_diff`**: Mean absolute log perplexity difference
-  - Magnitude of off-policy gap regardless of direction
-
-- **`log_ppl_diff_max`**: Maximum log perplexity difference across sequences
-  - Identifies worst-case sequence
-
-- **`log_ppl_diff_min`**: Minimum log perplexity difference across sequences
-
-- **`kl`**: KL divergence KL(π_rollout || π_training)
-  - **Formula**: `mean(log_prob_rollout - log_prob_training)`
-  - **Note**: Can be negative (rollout is less confident)
-
-- **`k3_kl`**: K3 KL estimator
-  - **Formula**: `mean(exp(log_ratio) - log_ratio - 1)`
-  - More stable for small KL values
-  - Always non-negative
-
-- **`chi2_token`**: Chi-squared divergence at token level
-  - **Formula**: `mean(ratio²) - 1` where ratio = π_training/π_rollout
-  - Measures second moment of IS weight distribution
-  - Always non-negative
-
-- **`chi2_seq`**: Chi-squared divergence at sequence level
-  - **Formula**: `mean((∏_t ratio_t)²) - 1`
-  - Sequence-level second moment of IS weights
-  - More sensitive than token-level chi-squared
-
-#### **Example: Accessing Metrics in Code**
-
+**設定:**
 ```python
-# Metrics are returned from compute_rollout_correction_and_rejection_mask
-from verl.trainer.ppo.rollout_corr_helper import compute_rollout_correction_and_rejection_mask
-
-# Returns 3 values (weights, modified_response_mask, metrics)
-weights_proto, modified_response_mask, metrics = compute_rollout_correction_and_rejection_mask(
-    old_log_prob=training_log_probs,      # from training policy
-    rollout_log_prob=rollout_log_probs,   # from rollout policy
-    response_mask=response_mask,
-    rollout_is="token",  # Enable IS weights at token level
-    rollout_is_threshold=2.0,
-    rollout_rs="token",  # Enable rejection sampling at token level
-    rollout_rs_threshold=2.0,
-    rollout_rs_threshold_lower=0.5,
-    rollout_token_veto_threshold=1e-4,  # Enable veto for catastrophic outliers
-)
-
-# Extract IS weights (processed, zeroed at padding)
-is_weights = weights_proto.batch["rollout_is_weights"]
-
-# IS weights processing (with IS enabled at token level):
-# 1. Safety-bounded: exp(clamp(log_ratio, -20, 20)) per token
-# 2. Truncated: .clamp(max=2.0) to cap extreme weights
-# 3. Zeroed at padding positions
-# Note: Truncation is ALWAYS applied to IS weights (TIS: Truncated Importance Sampling)
-
-# modified_response_mask has rejection applied (since rollout_rs="token"):
-# 1. RS rejection: tokens outside [0.5, 2.0] masked to 0 via response_mask
-# 2. Veto rejection: sequences with catastrophic tokens (ratio < 1e-4) masked to 0
-# Note: Veto checks unclamped per-token ratios (before safety bounds)
-# Note: RS and IS are separate mechanisms - both can be enabled independently
-
-# All metrics have 'rollout_corr/' prefix
-print(f"Mean IS weight: {metrics['rollout_corr/rollout_is_mean']:.3f}")
-print(f"Effective sample size: {metrics['rollout_corr/rollout_is_eff_sample_size']:.3f}")
-print(f"Veto fraction: {metrics['rollout_corr/rollout_is_veto_fraction']:.3f}")
-print(f"RS masked fraction: {metrics['rollout_corr/rollout_rs_masked_fraction']:.3f}")
-print(f"KL divergence: {metrics['rollout_corr/kl']:.3f}")
-
-# Check IS weights for valid tokens (non-padding)
-valid_weights = is_weights[response_mask.bool()]
-print(f"\n✓ IS weights min (valid tokens): {valid_weights.min():.4f}")
-print(f"✓ IS weights max (valid tokens): {valid_weights.max():.4f}")
-print(f"✓ All valid IS weights > 0: {(valid_weights > 0).all()}")
-print(f"✓ IS weights are capped at threshold: {(valid_weights <= 2.0).all()}")
-
-# Check rejection via response_mask
-rejected_tokens = (response_mask == 1) & (modified_response_mask == 0)
-print(f"\n✓ Rejected {rejected_tokens.sum()} tokens via response_mask")
-print(f"✓ Rejection sampling modifies response_mask (separate from IS weight truncation)")
-print(f"✓ IS weights are always truncated to [0, threshold] after safety bounding")
-
-# Check for warning conditions
-if metrics['rollout_corr/rollout_is_mean'] < 0.5 or metrics['rollout_corr/rollout_is_mean'] > 2.0:
-    print("⚠️  Warning: Mean IS weight far from 1.0, significant off-policy gap detected")
-
-if metrics['rollout_corr/rollout_is_eff_sample_size'] < 0.3:
-    print("⚠️  Warning: Low effective sample size, high weight concentration")
-
-if metrics['rollout_corr/rollout_is_veto_fraction'] > 0.1:
-    print("⚠️  Warning: High veto fraction, policies may be too different")
+config = RolloutCorrectionConfig.decoupled_token_is(threshold=2.0)
 ```
 
-#### **Example: Monitoring Metrics During Training**
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: トークンレベル
+- **RS**: なし (別途追加可能)
 
-```python
-# In your training loop
-for epoch in range(num_epochs):
-    for batch_idx, batch in enumerate(dataloader):
-        # ... rollout phase ...
-
-        # Compute IS weights and get metrics
-        rollout_corr_config = config.algorithm.get("rollout_correction", None)
-        if rollout_corr_config is not None:
-            weights_proto, modified_response_mask, metrics = compute_rollout_correction_and_rejection_mask(
-                old_log_prob=batch.old_log_prob,
-                rollout_log_prob=batch.rollout_log_prob,
-                response_mask=batch.response_mask,
-                rollout_is=rollout_corr_config.get("rollout_is", None),
-                rollout_is_threshold=rollout_corr_config.get("rollout_is_threshold", 2.0),
-                rollout_rs=rollout_corr_config.get("rollout_rs", None),
-                rollout_rs_threshold=rollout_corr_config.get("rollout_rs_threshold", None),
-                rollout_rs_threshold_lower=rollout_corr_config.get("rollout_rs_threshold_lower", None),
-                rollout_token_veto_threshold=rollout_corr_config.get("rollout_token_veto_threshold", None),
-            )
-
-        # Log to tensorboard/wandb
-        for metric_name, metric_value in metrics.items():
-            logger.log_scalar(metric_name, metric_value, step=global_step)
-
-        # IMPORTANT: Update batch response_mask with rejection applied
-        batch.response_mask = modified_response_mask
-
-        # Use IS weights in training (always safety-bounded, zeroed at padding)
-        is_weights = weights_proto.batch["rollout_is_weights"]
-        # ... apply weights to policy gradient ...
-```
-
-#### **Example: Conditional Alerting Based on Metrics**
-
-```python
-def check_rollout_correction_health(metrics, config):
-    """Check if Rollout Correction metrics indicate healthy training."""
-    warnings = []
-
-    # Check mean IS weight
-    mean_weight = metrics['rollout_corr/rollout_is_mean']
-    if mean_weight < 0.5 or mean_weight > 2.0:
-        warnings.append(f"Mean IS weight {mean_weight:.3f} is far from 1.0")
-
-    # Check effective sample size
-    ess = metrics['rollout_corr/rollout_is_eff_sample_size']
-    if ess < 0.3:
-        warnings.append(f"Effective sample size {ess:.3f} is too low")
-
-    # Check veto fraction
-    veto_frac = metrics['rollout_corr/rollout_is_veto_fraction']
-    if veto_frac > 0.1:
-        warnings.append(f"Veto fraction {veto_frac:.3f} is too high")
-
-    # Check standard deviation
-    std = metrics['rollout_corr/rollout_is_std']
-    if std > 1.0:
-        warnings.append(f"IS weight std {std:.3f} is too high")
-
-    # Check KL divergence
-    kl = metrics['rollout_corr/kl']
-    if abs(kl) > 0.1:
-        warnings.append(f"KL divergence {kl:.3f} indicates significant off-policy gap")
-
-    # Check chi-squared divergence
-    if 'rollout_corr/chi2_token' in metrics:
-        chi2_token = metrics['rollout_corr/chi2_token']
-        if chi2_token > 1.0:
-            warnings.append(f"Chi-squared divergence (token) {chi2_token:.3f} indicates severe distribution shift")
-
-    if warnings:
-        print("⚠️  Rollout Correction Health Warnings:")
-        for warning in warnings:
-            print(f"  - {warning}")
-        return False
-    else:
-        print("✅ Rollout Correction metrics look healthy")
-        return True
-
-# Use in training
-_, _, metrics = compute_rollout_correction_and_rejection_mask(...)
-is_healthy = check_rollout_correction_health(metrics, config)
-
-if not is_healthy:
-    # Consider adjusting config or investigating issues
-    print("Consider:")
-    print("  - Tightening rollout_is_threshold")
-    print("  - Switching to geometric aggregation level")
-    print("  - Checking if rollout and training policies are too different")
-```
-
-### Running Examples
-
-Start with the basic token-level truncate configuration:
-```bash
-bash examples/rollout_correction/run_with_rollout_corr.sh
-```
-
-Monitor metrics for 1-2 epochs before adjusting parameters.
-
-## Configuration Examples
-
-### Example 1: IS Weights Only (Token Level)
+**YAML 相当:**
 ```yaml
 algorithm:
   rollout_correction:
     rollout_is: token
     rollout_is_threshold: 2.0
-    rollout_rs: null  # No rejection sampling
+    rollout_rs: null
+    bypass_mode: false  # 分離モード
 ```
 
-### Example 2: Rejection Sampling Only (No IS Weights)
-```yaml
-algorithm:
-  rollout_correction:
-    rollout_is: null  # No IS weights
-    rollout_rs: token
-    rollout_rs_threshold: 2.0
-    rollout_rs_threshold_lower: 0.5
+**特性:**
+- トークンごとに独立した切り捨て
+- シーケンスレベルよりも分散が低い（比率の積が個別に制限されるため）
+- 一般的なしきい値: 1.5 - 5.0
+
+**理論:** [rollout_corr_math.md §3.3.1](rollout_corr_math.md#331-token-level-aggregation) を参照
+
+---
+
+### 2. シーケンスレベル Importance Sampling を備えた分離モード (`decoupled_seq_is`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.decoupled_seq_is(threshold=2.0)
 ```
 
-### Example 3: Both IS and RS (Geometric RS)
-```yaml
-algorithm:
-  rollout_correction:
-    rollout_is: token
-    rollout_is_threshold: 2.0
-    rollout_rs: geometric
-    rollout_rs_threshold: 1.0002
-    rollout_rs_threshold_lower: 0.9998
-```
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: シーケンスレベル
+- **RS**: なし (別途追加可能)
 
-### Example 4: Full Correction with Veto
+**YAML 相当:**
 ```yaml
 algorithm:
   rollout_correction:
     rollout_is: sequence
     rollout_is_threshold: 2.0
-    rollout_rs: token
-    rollout_rs_threshold: 2.0
-    rollout_rs_threshold_lower: 0.5
-    rollout_token_veto_threshold: 1e-4  # Veto catastrophic tokens
+    rollout_rs: null
+    bypass_mode: false  # 分離モード
 ```
 
-### Example 5: Bypass Mode
+**特性:**
+- シーケンス全体にわたる乗算集約
+- トークンレベルよりも外れ値に敏感
+- 一般的なしきい値: 2.0 - 10.0 (トークンレベルよりも高い)
+
+**理論:** [rollout_corr_math.md §3.3.2](rollout_corr_math.md#332-sequence-level-aggregation) を参照
+
+---
+
+### 3. シーケンスレベル IS + Rejection Sampling を備えた分離モード (`decoupled_seq_is_rs`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.decoupled_seq_is_rs(is_threshold=2.0, rs_threshold=2.0)
+```
+
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: シーケンスレベル
+- **RS**: シーケンスレベルの拒否
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: sequence
+    rollout_is_threshold: 2.0
+    rollout_rs: sequence
+    rollout_rs_threshold: 2.0
+    rollout_rs_threshold_lower: 0.5  # しきい値の逆数
+    bypass_mode: false  # 分離モード
+```
+
+**特性:**
+- 二重メカニズム: IS 重み付け + 拒否フィルタリング
+- より低い実効サンプルサイズ（外れ値を拒否するため）
+- 重度のオフポリシーギャップ向け
+
+**理論:** [rollout_corr_math.md §3.4](rollout_corr_math.md#34-rejection-sampling-rs) を参照
+
+---
+
+### 4. 幾何学的 Rejection Sampling を備えた分離モード (`decoupled_geo_rs`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.decoupled_geo_rs(rs_threshold=1.001, veto_threshold=1e-4)
+```
+
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: なし (純粋な拒否)
+- **RS**: 幾何平均レベルの拒否
+- **Veto**: 有効
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: null
+    rollout_rs: geometric
+    rollout_rs_threshold: 1.001
+    rollout_rs_threshold_lower: 0.999
+    rollout_token_veto_threshold: 1e-4
+    bypass_mode: false  # 分離モード
+```
+
+**特性:**
+- IS 重みなし（純粋な拒否）
+- 算術積よりも敏感な幾何平均集約
+- 一般的なしきい値: 1.0001 - 1.001 (シーケンス/トークンレベルよりも厳しい)
+- トークンごとの比率の平均逸脱に基づいてシーケンスを拒否
+
+**なぜしきい値が厳しいのか？** 幾何平均は非常に敏感です。各トークン比率が 1.01 の場合（100 トークン）:
+- 積: $1.01^{100} \approx 2.7$
+- 幾何平均: $1.01$
+
+しきい値 1.001 は、平均トークンごとの逸脱が 0.1% を超えるシーケンスを拒否します。
+
+**理論:** [rollout_corr_math.md §3.3.3](rollout_corr_math.md#333-geometric-aggregation) を参照
+
+---
+
+### 5. バイパスモード付き PPO (`ppo_is_bypass`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.ppo_is_bypass(threshold=2.0)
+```
+
+**コンポーネント:**
+- **動作モード**: バイパス (2 ポリシー: $\pi_{\text{rollout}} = \pi_{\text{old}}, \pi_{\theta}$)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: 不要（$\pi_{\text{old}} = \pi_{\text{rollout}}$ のため）
+- **RS**: なし
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: token  # メトリクス用のプレースホルダー
+    rollout_is_threshold: 2.0
+    rollout_rs: null
+    bypass_mode: true  # バイパスモード
+    use_policy_gradient: false
+```
+
+**特性:**
+- `actor.compute_log_prob()` フォワードパスをスキップ
+- PPO は $\pi_{\text{rollout}}$ に対してクリッピングします（ビヘイビアポリシー）
+- $\pi_{\text{old}} = \pi_{\text{rollout}}$ と設定します（2 ポリシー設定）
+- 近似ポリシーとビヘイビアポリシーを分離しません
+
+**設定要件:**
+- `actor_rollout_ref.rollout.calculate_log_probs: true` を設定する必要があります
+
+**理論:** [rollout_corr_math.md §3.1.2](rollout_corr_math.md#312-bypass-mode-two-policies) を参照
+
+---
+
+### 6. IS 付き方策勾配 (`pg_is`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.pg_is(threshold=2.0)
+```
+
+**コンポーネント:**
+- **動作モード**: バイパス (2 ポリシー: $\pi_{\text{rollout}}, \pi_{\theta}$)
+- **損失**: 純粋 IS（方策勾配のみ、PPO クリッピングなし）
+- **IS 集約**: シーケンスレベル
+- **RS**: なし
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: sequence
+    rollout_is_threshold: 2.0
+    rollout_rs: null
+    bypass_mode: true  # 必須
+    use_policy_gradient: true  # 方策勾配損失を使用 (PPO クリッピングなし)
+```
+
+**特性:**
+- 方策勾配損失（PPO クリッピングなし）
+- 単一のフォワードパス（old_log_prob 計算をスキップ）
+- 損失関数内でオンザフライで IS 重みが計算されます
+
+**理論:** [rollout_corr_math.md §3.2.2](rollout_corr_math.md#322-pure-is-loss-policy-gradient) を参照
+
+---
+
+### 7. Rejection Sampling 付き方策勾配 (`pg_rs`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.pg_rs(
+    rs_threshold=1.001,
+    veto_threshold=1e-4
+)
+```
+
+**コンポーネント:**
+- **動作モード**: バイパス (2 ポリシー: $\pi_{\text{rollout}}, \pi_{\theta}$)
+- **損失**: 純粋な方策勾配（`use_policy_gradient=True` による PPO クリッピングなし）
+- **IS 集約**: なし
+- **RS**: 幾何平均レベルの拒否
+- **Veto**: 有効
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: null
+    rollout_rs: geometric
+    rollout_rs_threshold: 1.001
+    rollout_rs_threshold_lower: 0.999
+    rollout_token_veto_threshold: 1e-4
+    bypass_mode: true
+    use_policy_gradient: true
+```
+
+**特性:**
+- 純粋な幾何平均 RS（IS 重みなし、拒否のみ）
+- `actor.compute_log_prob()` フォワードパスをスキップ（バイパスモード）
+- Veto 機構が有効
+- 一般的なしきい値: 1.0001 - 1.001（シーケンス/トークンレベルよりも厳しい）
+
+**理論:** [§3.1.2 (Bypass)](rollout_corr_math.md#312-bypass-mode-two-policies) + [§3.3.3 (Geometric)](rollout_corr_math.md#333-geometric-aggregation)
+
+---
+
+## 追加の便利な設定（プリセットとして公開されていないもの）<a name="additional-useful-configurations-not-exposed-as-presets"></a>
+
+これらの設定は**完全にサポートされています**が、利便性のためのプリセットメソッドはまだありません。
+
+### 1. トークン IS + トークン RS (`token_is_rs`)
+トークンレベルの IS 重みとトークンレベルの RS マスク。
+
+**Python:**
+```python
+config = RolloutCorrectionConfig(
+    rollout_is="token",
+    rollout_is_threshold=2.0,
+    rollout_rs="token",
+    rollout_rs_threshold=2.0,
+)
+```
+
+**特性:** トークンごとの IS 重み付け + トークンごとの RS マスク。
+
+### 2. 純粋トークン RS (`token_rs`)
+IS 重みなしのトークンレベル RS のみ。
+
+**Python:**
+```python
+config = RolloutCorrectionConfig(
+    rollout_is=None,
+    rollout_rs="token",
+    rollout_rs_threshold=2.0,
+)
+```
+
+**特性:** トークンレベル RS マスク。IS 重み付けなし。
+
+### 3. 純粋シーケンス RS (`seq_rs`)
+IS 重みなしのシーケンスレベル RS のみ。
+
+**Python:**
+```python
+config = RolloutCorrectionConfig(
+    rollout_is=None,
+    rollout_rs="sequence",
+    rollout_rs_threshold=2.0,
+)
+```
+
+**特性:** シーケンスレベル RS マスク。IS 重み付けなし。
+
+---
+
+### 概要：IS 重みの処理方法
+
+IS 重み (`rollout_is_weights`) は、固定された処理パイプラインを経由します。
+
+**ステージ 1: 安全境界 (オーバーフロー防止)**
+- トークンレベル: $\exp(\text{clamp}(\log\_ratio, -20, 20))$ 各トークン $\rightarrow$ 各トークンを $[2\text{e-}9, 5\text{e}8]$ に制限
+- シーケンスレベル: $\exp(\text{clamp}(\sum(\log\_ratio), -20, 20))$ $\rightarrow$ 積を $[2\text{e-}9, 5\text{e}8]$ に制限、全トークンにブロードキャスト
+
+**ステージ 2: 打ち切り (分散削減)**
+- `.clamp(max=rollout_is_threshold)` $\rightarrow$ 上限しきい値で重みをキャップします (TIS: Truncated Importance Sampling)
+- 下限の切り捨てはありません（小さい重みに対してはバイアスなしを維持）
+
+**ステージ 3: パディングゼロ化 (集約の補正)**
+- `weights * response_mask` $\rightarrow$ パディング位置をゼロにします
+
+**ステージ 4: オプションのバッチ正規化**
+- `rollout_is_batch_normalize=True` の場合: 各バッチ内で IS 重みを平均=1.0 に正規化します
+  - トークンレベル IS: すべてのトークン重みにわたって正規化
+  - シーケンスレベル IS: シーケンス平均に基づいて正規化（シーケンスごとに 1 つの重み）
+- `False`: 生の（切り詰められた）IS 重みを使用します
+- 切り捨てのセマンティクスを維持するために、切り捨て**後**に適用されます
+
+**Rejection Sampling (分離したメカニズム)**
+
+Rejection Sampling は `response_mask` を変更します（重みではなく）、`compute_rollout_rejection_mask()` 経由で処理されます。
+- 安全に境界設定された比率を独立して計算します
+- バイナリマスクを作成: $[\text{lower\_threshold}, \text{upper\_threshold}]$ の範囲外のトークン/シーケンス $\rightarrow 0$（拒否）
+- Veto: **クランプされていないトークンごとの比率**をチェックし、壊滅的なトークンを含むシーケンスを拒否します
+- 損失集約には修正されたマスクが使用されます（拒否されたサンプルはすべての計算から除外されます）
+
+## 動作モード
+
+フレームワークは**2 つの動作モード**を提供し、これらを異なる損失関数と組み合わせることができます。
+
+### 動作モードと設定
+
+| 設定 | `bypass_mode` | `use_policy_gradient` | 動作モード | 損失関数 | 説明|
+|:---|:---|:---|:---|:---|:---|
+| **分離** | `false` | `false` | 分離 | PPO | `actor.compute_log_prob()` を通じて `old_log_prob` を別途計算します |
+| **バイパス** | `true` | `false` | バイパス | PPO | `old_log_prob = rollout_log_prob` と設定し、PPO はロールアウトポリシーに対してクリップします |
+| **バイパス + PG** | `true` | `true` | バイパス | 方策勾配 | バイパスモード、方策勾配損失を使用（PPO クリッピングなし） |
+
+### 動作モードの詳細
+
+#### 分離モード (3 つのポリシー)
+
+**ポリシー設定:**
+- $\pi_{\text{rollout}}$: ビヘイビアポリシー（データ収集）
+- $\pi_{\text{old}}$: 近似ポリシー（トレーニングエポック開始時に `actor.compute_log_prob()` 経由で計算）
+- $\pi_{\theta}$: 更新中の現在のポリシー
+
+**設定:** `bypass_mode = false`
+
+**特性:**
+- ✅ バッチサイズ不変性を達成
+- ✅ Drift 1 (rollout→old) と Drift 2 (old→current) の両方を個別に補正
+- ✅ 効率的な古いデータの利用
+- ❌ 追加のフォワードパスが必要 (`actor.compute_log_prob()`)
+
+**理論:** [rollout_corr_math.md §3.1.1](rollout_corr_math.md#311-decoupled-mode-three-policies) を参照
+
+#### バイパスモード (2 つのポリシー)
+
+**ポリシー設定:**
+- $\pi_{\text{rollout}}$: ビヘイビアポリシー（データ収集）
+- $\pi_{\text{old}} = \pi_{\text{rollout}}$: 近似ポリシーがビヘイビアポリシーと等しい
+- $\pi_{\theta}$: 更新中の現在のポリシー
+
+**設定:** `bypass_mode = true`
+
+**特性:**
+- ✅ `actor.compute_log_prob()` 呼び出しをスキップ（高速化）
+- ✅ IS/RS 経由でのオフポリシー補正に対応（IS/RS 付き方策勾配を使用する場合）
+- ✅ 3 つではなく 2 つのポリシーを使用 ($\pi_{\text{rollout}} = \pi_{\text{old}}$)
+- ⚠️ 近似ポリシーとビヘイビアポリシーを分離しません（分離モードとは異なる）
+
+**理論:** [rollout_corr_math.md §3.1.2](rollout_corr_math.md#312-bypass-mode-two-policies) を参照
+
+---
+
+### IS/RS 集約レベル (動作モードとは独立)
+
+集約レベルは、動作モードに関係なく**独立して**選択できます。あらゆる集約レベルが、分離モードまたはバイパスモードのいずれでも機能します。
+
+| `rollout_is` | `rollout_rs` | 動作 |
+|--------------|--------------|----------|
+| `null` | `null` | **無効**: 計算なし、メトリクスなし、拒否なし |
+| `null` | `"token"`, `"sequence"`, または `"geometric"` | **拒否のみ**: メトリクスを計算、重み補正なし、RS あり |
+| `"token"` または `"sequence"` | `null` | **IS 重みのみ**: 重み補正有効、RS なし |
+| `"token"` または `"sequence"` | `"token"`, `"sequence"`, または `"geometric"` | **完全な補正**: 重み補正と RS の両方が有効 |
+
+### 主要な知見
+
+- ✅ あらゆる IS/RS 集約レベル（トークン/シーケンス/幾何平均）は、分離モードまたはバイパスモードの**いずれでも**使用できます
+- ✅ **RS のみ**を使用できます（`rollout_is=null, rollout_rs="token"`）
+- ✅ **IS 重みのみ**を使用できます（`rollout_is="token", rollout_rs=null`）
+- ✅ **両方**を組み合わせて使用できます（`rollout_is="token", rollout_rs="token"`）
+- ✅ **メトリクスのみを監視**できます（両方を `null` に設定し、`rollout_log_probs` を提供する）
+
+**Veto 拒否**（`rollout_token_veto_threshold` 経由で有効化）は、IS および RS の設定とは**独立して**適用されます。
+
+**理論:** [rollout_corr_math.md §3.3](rollout_corr_math.md#33-isrs-aggregation-levels) を参照して、集約レベルの詳細を確認してください。
+
+---
+
+## プリセット設定ガイド
+
+このセクションでは、検証済みのプリセットの選択と使用に関する詳細なガイダンスを提供します。各プリセットは、一般的なシナリオに合わせて最適化されたコンポーネントの特定の組み合わせです。
+
+### プリセットの理解
+
+#### 利用可能なプリセットメソッド
+
+| プリセットメソッド | モード | IS レベル | RS レベル | 特徴 |
+|-------------------|--------|-------------|-------------|------------|
+| `decoupled_token_is()` | 分離 | トークン | - | トークンごとの IS 重み |
+| `decoupled_seq_is()` | 分離 | シーケンス | - | シーケンスレベルの IS 重み |
+| `decoupled_seq_is_rs()` | 分離 | シーケンス | シーケンス | シーケンス IS + シーケンス RS |
+| `decoupled_geo_rs()` | 分離 | - | 幾何平均 + Veto | 幾何平均 RS + Veto、IS 重みなし |
+| `ppo_is_bypass()` | バイパス | - | - | バイパスモード、old_log_prob の計算をスキップ |
+| `pg_rs()` | バイパス | - | 幾何平均 + Veto | RS を使用した方策勾配（IS 重みなし） |
+| `pg_is()` | バイパス | シーケンス | - | IS を使用した方策勾配 |
+| `disabled()` | - | - | - | メトリクスのみ、補正なし |
+
+**注:** すべてのプリセットは PPO 損失を使用します。`pg_is()` および `pg_rs()` は方策勾配を使用します（両方とも `use_policy_gradient=True` が必要）。
+
+#### その他サポートされている組み合わせ（手動設定が必要）
+
+**その他のサポートされている組み合わせ:**
+- トークン IS + トークン RS: トークンレベルの IS 重み + トークンレベルの RS マスク
+- 純粋トークン RS: IS 重みなしのトークンレベル RS のみ
+- 純粋シーケンス RS: IS 重みなしのシーケンスレベル RS のみ
+
+詳細は[手動設定の例](#additional-useful-configurations-not-exposed-as-presets)を参照してください。
+
+**主要な特性:**
+- あらゆる集約レベル（トークン/シーケンス/幾何平均）は、分離モードまたはバイパスモードのいずれでも機能します
+- すべての組み合わせが実装によって完全にサポートされています
+- Rejection Sampling は IS 重み付けとは独立しています
+- 純粋 RS (`pg_rs`) は、`use_policy_gradient=True` のバイパス + 幾何平均 RS を使用します（IS 重みなし）
+
+---
+
+### 1. トークンレベル Importance Sampling を備えた分離モード (`decoupled_token_is`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.decoupled_token_is(threshold=2.0)
+```
+
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: トークンレベル
+- **RS**: なし (別途追加可能)
+
+**YAML 相当:**
 ```yaml
 algorithm:
   rollout_correction:
     rollout_is: token
     rollout_is_threshold: 2.0
-    rollout_rs: token
-    rollout_rs_threshold: 2.0
-    bypass_mode: true   # Skip old_log_prob computation
-    use_policy_gradient: false     # Use bypass mode: PPO with rollout_log_prob as old_log_prob
+    rollout_rs: null
+    bypass_mode: false  # 分離モード
 ```
-**Skips expensive `actor.compute_log_prob()` forward pass**
 
-### Example 6: Pure Policy Gradient Mode
+**特性:**
+- トークンごとに独立した切り捨て
+- シーケンスレベルよりも分散が低い（比率の積が個別に制限されるため）
+- 一般的なしきい値: 1.5 - 5.0
+
+**理論:** [rollout_corr_math.md §3.3.1](rollout_corr_math.md#331-token-level-aggregation) を参照
+
+---
+
+### 2. シーケンスレベル Importance Sampling を備えた分離モード (`decoupled_seq_is`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.decoupled_seq_is(threshold=2.0)
+```
+
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: シーケンスレベル
+- **RS**: なし (別途追加可能)
+
+**YAML 相当:**
 ```yaml
 algorithm:
   rollout_correction:
-    rollout_is: token                      # Explicit IS correction in loss
+    rollout_is: sequence
     rollout_is_threshold: 2.0
-    rollout_rs: null                       # Optional: can add rejection sampling
-    bypass_mode: true   # Required for policy gradient mode
-    use_policy_gradient: true      # Use policy gradient loss (no PPO clipping)
+    rollout_rs: null
+    bypass_mode: false  # 分離モード
 ```
-**No PPO clipping, pure policy gradient with IS correction**
 
-## Troubleshooting
+**特性:**
+- シーケンス全体にわたる乗算集約
+- トークンレベルよりも外れ値に敏感
+- 一般的なしきい値: 2.0 - 10.0 (トークンレベルよりも高い)
 
-### Issue: High spread in IS weights
-**Symptoms:** `rollout_is_std` > 1.0, `rollout_is_eff_sample_size` < 0.3
+**理論:** [rollout_corr_math.md §3.3.2](rollout_corr_math.md#332-sequence-level-aggregation) を参照
 
-**Solutions:**
-1. Switch from `sequence` to `geometric` level
-2. Tighten thresholds
-3. Verify rollout and training aren't too different
+---
 
-### Issue: Too many sequences vetoed
-**Symptoms:** `rollout_is_veto_fraction` > 0.1
+### 3. シーケンスレベル IS + Rejection Sampling を備えた分離モード (`decoupled_seq_is_rs`)
 
-**Solutions:**
-1. Relax veto threshold in config:
-   ```yaml
-   algorithm:
-     rollout_correction:
-       rollout_token_veto_threshold: 1e-3
-   ```
-2. Check for numerical issues in log prob computation
-3. Verify policies aren't completely different
-
-### Issue: Mean IS weight far from 1.0
-**Symptoms:** `rollout_is_mean` < 0.5 or > 2.0
-
-**Solutions:**
-1. Verify `calculate_log_probs=True` is set
-2. Check rollout_log_probs are correctly passed
-3. Check for systematic distribution shift
-
-### Debugging: Visualizing Metrics
-
-**Example: Plot IS weight distribution**
-
+**設定:**
 ```python
-import matplotlib.pyplot as plt
-import numpy as np
-
-def plot_is_metrics(metrics_history):
-    """Plot rollout IS metrics over training steps."""
-    fig, axes = plt.subplots(2, 3, figsize=(15, 10))
-
-    # Plot 1: Mean IS weight over time
-    axes[0, 0].plot(metrics_history['rollout_corr/rollout_is_mean'])
-    axes[0, 0].axhline(y=1.0, color='r', linestyle='--', label='Ideal')
-    axes[0, 0].set_title('Mean IS Weight')
-    axes[0, 0].set_xlabel('Step')
-    axes[0, 0].legend()
-
-    # Plot 2: Effective sample size
-    axes[0, 1].plot(metrics_history['rollout_corr/rollout_is_eff_sample_size'])
-    axes[0, 1].axhline(y=0.5, color='g', linestyle='--', label='Good')
-    axes[0, 1].axhline(y=0.3, color='r', linestyle='--', label='Warning')
-    axes[0, 1].set_title('Effective Sample Size')
-    axes[0, 1].set_xlabel('Step')
-    axes[0, 1].legend()
-
-    # Plot 3: Veto fraction
-    axes[0, 2].plot(metrics_history['rollout_corr/rollout_is_veto_fraction'])
-    axes[0, 2].axhline(y=0.1, color='r', linestyle='--', label='Warning')
-    axes[0, 2].set_title('Veto Fraction')
-    axes[0, 2].set_xlabel('Step')
-    axes[0, 2].legend()
-
-    # Plot 4: KL divergence over time
-    axes[1, 0].plot(metrics_history['rollout_corr/kl'], label='KL')
-    axes[1, 0].plot(metrics_history['rollout_corr/k3_kl'], label='K3 KL')
-    axes[1, 0].axhline(y=0, color='g', linestyle='--', alpha=0.3)
-    axes[1, 0].set_title('KL Divergence')
-    axes[1, 0].set_xlabel('Step')
-    axes[1, 0].legend()
-
-    # Plot 5: PPL ratio over time
-    axes[1, 1].plot(metrics_history['rollout_corr/ppl_ratio'])
-    axes[1, 1].axhline(y=1.0, color='r', linestyle='--', label='Ideal')
-    axes[1, 1].set_title('PPL Ratio (Training/Rollout)')
-    axes[1, 1].set_xlabel('Step')
-    axes[1, 1].legend()
-
-    # Plot 6: Chi-squared divergence
-    if 'rollout_corr/chi2_token' in metrics_history:
-        axes[1, 2].plot(metrics_history['rollout_corr/chi2_token'], label='Token-level')
-        if 'rollout_corr/chi2_seq' in metrics_history:
-            axes[1, 2].plot(metrics_history['rollout_corr/chi2_seq'], label='Seq-level')
-        axes[1, 2].axhline(y=1.0, color='r', linestyle='--', label='Warning')
-        axes[1, 2].set_title('Chi-squared Divergence')
-        axes[1, 2].set_xlabel('Step')
-        axes[1, 2].legend()
-    else:
-        axes[1, 2].axis('off')
-
-    plt.tight_layout()
-    plt.savefig('rollout_is_metrics.png', dpi=150)
-    print("Saved plot to rollout_is_metrics.png")
+config = RolloutCorrectionConfig.decoupled_seq_is_rs(is_threshold=2.0, rs_threshold=2.0)
 ```
 
-**Example: Metric collection during training**
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: シーケンスレベル
+- **RS**: シーケンスレベルの拒否
 
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: sequence
+    rollout_is_threshold: 2.0
+    rollout_rs: sequence
+    rollout_rs_threshold: 2.0
+    rollout_rs_threshold_lower: 0.5  # しきい値の逆数
+    bypass_mode: false  # 分離モード
+```
+
+**特性:**
+- 二重メカニズム: IS 重み付け + 拒否フィルタリング
+- より低い実効サンプルサイズ（外れ値を拒否するため）
+- 重度のオフポリシーギャップ向け
+
+**理論:** [rollout_corr_math.md §3.4](rollout_corr_math.md#34-rejection-sampling-rs) を参照
+
+---
+
+### 4. 幾何学的 Rejection Sampling を備えた分離モード (`decoupled_geo_rs`)
+
+**設定:**
 ```python
-# Collect metrics over time
-metrics_history = {
-    'rollout_corr/rollout_is_mean': [],
-    'rollout_corr/rollout_is_eff_sample_size': [],
-    'rollout_corr/rollout_is_veto_fraction': [],
-    'rollout_corr/kl': [],
-    'rollout_corr/k3_kl': [],
-    'rollout_corr/ppl_ratio': [],
-    'rollout_corr/chi2_token': [],
-    'rollout_corr/chi2_seq': [],
-}
-
-# In training loop
-for step in range(num_steps):
-    # ... compute IS weights and rejection mask ...
-    _, _, metrics = compute_rollout_correction_and_rejection_mask(...)
-
-    # Store metrics
-    for key in metrics_history.keys():
-        if key in metrics:
-            metrics_history[key].append(metrics[key])
-
-    # Plot every 100 steps
-    if step % 100 == 0:
-        plot_is_metrics(metrics_history)
+config = RolloutCorrectionConfig.decoupled_geo_rs(rs_threshold=1.001, veto_threshold=1e-4)
 ```
 
-## Performance Impact
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: なし (純粋な拒否)
+- **RS**: 幾何平均レベルの拒否
+- **Veto**: 有効
 
-- **Memory overhead**: ~1% of model memory
-- **Computational overhead**: 1-3% depending on level
-- **Training stability**: Significantly improved when off-policy gap exists
-
-
-## Testing
-
-Run the test suite to verify everything works:
-
-```bash
-# Basic unit tests
-python test_rollout_corr.py
-
-# Integration tests (if pytest is available)
-pytest tests/trainer/ppo/test_rollout_corr_integration.py -v
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: null
+    rollout_rs: geometric
+    rollout_rs_threshold: 1.001
+    rollout_rs_threshold_lower: 0.999
+    rollout_token_veto_threshold: 1e-4
+    bypass_mode: false  # 分離モード
 ```
 
-Expected output: All tests pass ✓
+**特性:**
+- IS 重みなし（純粋な拒否）
+- 算術積よりも敏感な幾何平均集約
+- 一般的なしきい値: 1.0001 - 1.001 (シーケンス/トークンレベルよりも厳しい)
+- トークンごとの比率の平均逸脱に基づいてシーケンスを拒否
 
-## Additional Resources
+**なぜしきい値が厳しいのか？** 幾何平均は非常に敏感です。各トークン比率が 1.01 の場合（100 トークン）:
+- 積: $1.01^{100} \approx 2.7$
+- 幾何平均: $1.01$
 
-- **Implementation**: `verl/trainer/ppo/rollout_corr_helper.py`
-- **Examples**: `examples/rollout_correction/`
-- **DAPO Example**: `recipe/dapo/run_dapo_qwen2.5_32b_rollout_corr.sh`
+しきい値 1.001 は、平均トークンごとの逸脱が 0.1% を超えるシーケンスを拒否します。
 
-## Summary
+**理論:** [rollout_corr_math.md §3.3.3](rollout_corr_math.md#333-geometric-aggregation) を参照
 
-Rollout Correction provides a unified framework for handling general off-policy problems in RL:
-- ✅ Corrects ANY distribution shift between data collection and training
-- ✅ Supports diverse scenarios: policy mismatch, staleness, replay buffers, off-policy algorithms
-- ✅ Numerical stability with safety bounds and rejection mechanisms
-- ✅ Comprehensive diagnostics: KL, perplexity, χ² divergence
-- ✅ Flexible methods from token-level to sequence-level aggregation
-- ✅ Memory-efficient implementation
+---
 
-## References
+### 5. バイパスモード付き PPO (`ppo_is_bypass`)
 
-- **[Mathematical Formulations](rollout_corr_math.md)** - Detailed mathematical theory and derivations for all rollout correction methods
-- [When Speed Kills Stability: Demystifying RL Collapse from the Training-Inference Mismatch](https://yingru.notion.site/When-Speed-Kills-Stability-Demystifying-RL-Collapse-from-the-Training-Inference-Mismatch-271211a558b7808d8b12d403fd15edda)
-- [Your Efficient RL Framework Secretly Brings You Off-Policy RL Training](https://fengyao.notion.site/off-policy-rl)
+**設定:**
+```python
+config = RolloutCorrectionConfig.ppo_is_bypass(threshold=2.0)
+```
+
+**コンポーネント:**
+- **動作モード**: バイパス (2 ポリシー: $\pi_{\text{rollout}} = \pi_{\text{old}}, \pi_{\theta}$)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: 不要（$\pi_{\text{old}} = \pi_{\text{rollout}}$ のため）
+- **RS**: なし
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: token  # メトリクス用のプレースホルダー
+    rollout_is_threshold: 2.0
+    rollout_rs: null
+    bypass_mode: true  # バイパスモード
+    use_policy_gradient: false
+```
+
+**特性:**
+- `actor.compute_log_prob()` フォワードパスをスキップ
+- PPO は $\pi_{\text{rollout}}$ に対してクリッピングします（ビヘイビアポリシー）
+- $\pi_{\text{old}} = \pi_{\text{rollout}}$ と設定します（2 ポリシー設定）
+- 近似ポリシーとビヘイビアポリシーを分離しません
+
+**設定要件:**
+- `actor_rollout_ref.rollout.calculate_log_probs: true` を設定する必要があります
+
+**理論:** [rollout_corr_math.md §3.1.2](rollout_corr_math.md#312-bypass-mode-two-policies) を参照
+
+---
+
+### 6. IS 付き方策勾配 (`pg_is`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.pg_is(threshold=2.0)
+```
+
+**コンポーネント:**
+- **動作モード**: バイパス (2 ポリシー: $\pi_{\text{rollout}}, \pi_{\theta}$)
+- **損失**: 純粋 IS（方策勾配のみ、PPO クリッピングなし）
+- **IS 集約**: シーケンスレベル
+- **RS**: なし
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: sequence
+    rollout_is_threshold: 2.0
+    rollout_rs: null
+    bypass_mode: true  # 必須
+    use_policy_gradient: true  # 方策勾配損失を使用 (PPO クリッピングなし)
+```
+
+**特性:**
+- 方策勾配損失（PPO クリッピングなし）
+- 単一のフォワードパス（old_log_prob 計算をスキップ）
+- 損失関数内でオンザフライで IS 重みが計算されます
+
+**理論:** [rollout_corr_math.md §3.2.2](rollout_corr_math.md#322-pure-is-loss-policy-gradient) を参照
+
+---
+
+### 7. Rejection Sampling 付き方策勾配 (`pg_rs`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.pg_rs(
+    rs_threshold=1.001,
+    veto_threshold=1e-4
+)
+```
+
+**コンポーネント:**
+- **動作モード**: バイパス (2 ポリシー: $\pi_{\text{rollout}}, \pi_{\theta}$)
+- **損失**: 純粋な方策勾配（`use_policy_gradient=True` による PPO クリッピングなし）
+- **IS 集約**: なし
+- **RS**: 幾何平均レベルの拒否
+- **Veto**: 有効
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: null
+    rollout_rs: geometric
+    rollout_rs_threshold: 1.001
+    rollout_rs_threshold_lower: 0.999
+    rollout_token_veto_threshold: 1e-4
+    bypass_mode: true
+    use_policy_gradient: true
+```
+
+**特性:**
+- 純粋な幾何平均 RS（IS 重みなし、拒否のみ）
+- `actor.compute_log_prob()` フォワードパスをスキップ（バイパスモード）
+- Veto 機構が有効
+- 一般的なしきい値: 1.0001 - 1.001（シーケンス/トークンレベルよりも厳しい）
+
+**理論:** [§3.1.2 (Bypass)](rollout_corr_math.md#312-bypass-mode-two-policies) + [§3.3.3 (Geometric)](rollout_corr_math.md#333-geometric-aggregation)
+
+---
+
+## 追加の便利な設定（プリセットとして公開されていないもの）<a name="additional-useful-configurations-not-exposed-as-presets"></a>
+
+これらの設定は**完全にサポートされています**が、利便性のためのプリセットメソッドはまだありません。
+
+### 1. トークン IS + トークン RS (`token_is_rs`)
+トークンレベルの IS 重みとトークンレベルの RS マスク。
+
+**Python:**
+```python
+config = RolloutCorrectionConfig(
+    rollout_is="token",
+    rollout_is_threshold=2.0,
+    rollout_rs="token",
+    rollout_rs_threshold=2.0,
+)
+```
+
+**特性:** トークンごとの IS 重み付け + トークンごとの RS マスク。
+
+### 2. 純粋トークン RS (`token_rs`)
+IS 重みなしのトークンレベル RS のみ。
+
+**Python:**
+```python
+config = RolloutCorrectionConfig(
+    rollout_is=None,
+    rollout_rs="token",
+    rollout_rs_threshold=2.0,
+)
+```
+
+**特性:** トークンレベル RS マスク。IS 重み付けなし。
+
+### 3. 純粋シーケンス RS (`seq_rs`)
+IS 重みなしのシーケンスレベル RS のみ。
+
+**Python:**
+```python
+config = RolloutCorrectionConfig(
+    rollout_is=None,
+    rollout_rs="sequence",
+    rollout_rs_threshold=2.0,
+)
+```
+
+**特性:** シーケンスレベル RS マスク。IS 重み付けなし。
+
+---
+
+### 概要：IS 重みの処理方法
+
+IS 重み (`rollout_is_weights`) は、固定された処理パイプラインを経由します。
+
+**ステージ 1: 安全境界 (オーバーフロー防止)**
+- トークンレベル: $\exp(\text{clamp}(\log\_ratio, -20, 20))$ 各トークン $\rightarrow$ 各トークンを $[2\text{e-}9, 5\text{e}8]$ に制限
+- シーケンスレベル: $\exp(\text{clamp}(\sum(\log\_ratio), -20, 20))$ $\rightarrow$ 積を $[2\text{e-}9, 5\text{e}8]$ に制限、全トークンにブロードキャスト
+
+**ステージ 2: 打ち切り (分散削減)**
+- `.clamp(max=rollout_is_threshold)` $\rightarrow$ 上限しきい値で重みをキャップします (TIS: Truncated Importance Sampling)
+- 下限の切り捨てはありません（小さい重みに対してはバイアスなしを維持）
+
+**ステージ 3: パディングゼロ化 (集約の補正)**
+- `weights * response_mask` $\rightarrow$ パディング位置をゼロにします
+
+**ステージ 4: オプションのバッチ正規化**
+- `rollout_is_batch_normalize=True` の場合: 各バッチ内で IS 重みを平均=1.0 に正規化します
+  - トークンレベル IS: すべてのトークン重みにわたって正規化
+  - シーケンスレベル IS: シーケンス平均に基づいて正規化（シーケンスごとに 1 つの重み）
+- `False`: 生の（切り詰められた）IS 重みを使用します
+- 切り捨てのセマンティクスを維持するために、切り捨て**後**に適用されます
+
+**Rejection Sampling (分離したメカニズム)**
+
+Rejection Sampling は `response_mask` を変更します（重みではなく）、`compute_rollout_rejection_mask()` 経由で処理されます。
+- 安全に境界設定された比率を独立して計算します
+- バイナリマスクを作成: $[\text{lower\_threshold}, \text{upper\_threshold}]$ の範囲外のトークン/シーケンス $\rightarrow 0$（拒否）
+- Veto: **クランプされていないトークンごとの比率**をチェックし、壊滅的なトークンを含むシーケンスを拒否します
+- 損失集約には修正されたマスクが使用されます（拒否されたサンプルはすべての計算から除外されます）
+
+## 動作モード
+
+フレームワークは**2 つの動作モード**を提供し、これらを異なる損失関数と組み合わせることができます。
+
+### 動作モードと設定
+
+| 設定 | `bypass_mode` | `use_policy_gradient` | 動作モード | 損失関数 | 説明|
+|:---|:---|:---|:---|:---|:---|
+| **分離** | `false` | `false` | 分離 | PPO | `actor.compute_log_prob()` を通じて `old_log_prob` を別途計算します |
+| **バイパス** | `true` | `false` | バイパス | PPO | `old_log_prob = rollout_log_prob` と設定し、PPO はロールアウトポリシーに対してクリップします |
+| **バイパス + PG** | `true` | `true` | バイパス | 方策勾配 | バイパスモード、方策勾配損失を使用（PPO クリッピングなし） |
+
+### 動作モードの詳細
+
+#### 分離モード (3 つのポリシー)
+
+**ポリシー設定:**
+- $\pi_{\text{rollout}}$: ビヘイビアポリシー（データ収集）
+- $\pi_{\text{old}}$: 近似ポリシー（トレーニングエポック開始時に `actor.compute_log_prob()` 経由で計算）
+- $\pi_{\theta}$: 更新中の現在のポリシー
+
+**設定:** `bypass_mode = false`
+
+**特性:**
+- ✅ バッチサイズ不変性を達成
+- ✅ Drift 1 (rollout→old) と Drift 2 (old→current) の両方を個別に補正
+- ✅ 効率的な古いデータの利用
+- ❌ 追加のフォワードパスが必要 (`actor.compute_log_prob()`)
+
+**理論:** [rollout_corr_math.md §3.1.1](rollout_corr_math.md#311-decoupled-mode-three-policies) を参照
+
+#### バイパスモード (2 つのポリシー)
+
+**ポリシー設定:**
+- $\pi_{\text{rollout}}$: ビヘイビアポリシー（データ収集）
+- $\pi_{\text{old}} = \pi_{\text{rollout}}$: 近似ポリシーがビヘイビアポリシーと等しい
+- $\pi_{\theta}$: 更新中の現在のポリシー
+
+**設定:** `bypass_mode = true`
+
+**特性:**
+- ✅ `actor.compute_log_prob()` 呼び出しをスキップ（高速化）
+- ✅ IS/RS 経由でのオフポリシー補正に対応（IS/RS 付き方策勾配を使用する場合）
+- ✅ 3 つではなく 2 つのポリシーを使用 ($\pi_{\text{rollout}} = \pi_{\text{old}}$)
+- ⚠️ 近似ポリシーとビヘイビアポリシーを分離しません（分離モードとは異なる）
+
+**理論:** [rollout_corr_math.md §3.1.2](rollout_corr_math.md#312-bypass-mode-two-policies) を参照
+
+---
+
+### IS/RS 集約レベル (動作モードとは独立)
+
+集約レベルは、動作モードに関係なく**独立して**選択できます。あらゆる集約レベルが、分離モードまたはバイパスモードのいずれでも機能します。
+
+| `rollout_is` | `rollout_rs` | 動作 |
+|--------------|--------------|----------|
+| `null` | `null` | **無効**: 計算なし、メトリクスなし、拒否なし |
+| `null` | `"token"`, `"sequence"`, または `"geometric"` | **拒否のみ**: メトリクスを計算、重み補正なし、RS あり |
+| `"token"` または `"sequence"` | `null` | **IS 重みのみ**: 重み補正有効、RS なし |
+| `"token"` または `"sequence"` | `"token"`, `"sequence"`, または `"geometric"` | **完全な補正**: 重み補正と RS の両方が有効 |
+
+### 主要な知見
+
+- ✅ あらゆる IS/RS 集約レベル（トークン/シーケンス/幾何平均）は、分離モードまたはバイパスモードの**いずれでも**使用できます
+- ✅ **RS のみ**を使用できます（`rollout_is=null, rollout_rs="token"`）
+- ✅ **IS 重みのみ**を使用できます（`rollout_is="token", rollout_rs=null`）
+- ✅ **両方**を組み合わせて使用できます（`rollout_is="token", rollout_rs="token"`）
+- ✅ **メトリクスのみを監視**できます（両方を `null` に設定し、`rollout_log_probs` を提供する）
+
+**Veto 拒否**（`rollout_token_veto_threshold` 経由で有効化）は、IS および RS の設定とは**独立して**適用されます。
+
+**理論:** [rollout_corr_math.md §3.3](rollout_corr_math.md#33-isrs-aggregation-levels) を参照して、集約レベルの詳細を確認してください。
+
+---
+
+## プリセット設定ガイド
+
+このセクションでは、検証済みのプリセットの選択と使用に関する詳細なガイダンスを提供します。各プリセットは、一般的なシナリオに合わせて最適化されたコンポーネントの特定の組み合わせです。
+
+### プリセットの理解
+
+#### 利用可能なプリセットメソッド
+
+| プリセットメソッド | モード | IS レベル | RS レベル | 特徴 |
+|-------------------|--------|-------------|-------------|------------|
+| `decoupled_token_is()` | 分離 | トークン | - | トークンごとの IS 重み |
+| `decoupled_seq_is()` | 分離 | シーケンス | - | シーケンスレベルの IS 重み |
+| `decoupled_seq_is_rs()` | 分離 | シーケンス | シーケンス | シーケンス IS + シーケンス RS |
+| `decoupled_geo_rs()` | 分離 | - | 幾何平均 + Veto | 幾何平均 RS + Veto、IS 重みなし |
+| `ppo_is_bypass()` | バイパス | - | - | バイパスモード、old_log_prob の計算をスキップ |
+| `pg_rs()` | バイパス | - | 幾何平均 + Veto | RS を使用した方策勾配（IS 重みなし） |
+| `pg_is()` | バイパス | シーケンス | - | IS を使用した方策勾配 |
+| `disabled()` | - | - | - | メトリクスのみ、補正なし |
+
+**注:** すべてのプリセットは PPO 損失を使用します。`pg_is()` および `pg_rs()` は方策勾配を使用します（両方とも `use_policy_gradient=True` が必要）。
+
+#### その他サポートされている組み合わせ（手動設定が必要）
+
+**その他のサポートされている組み合わせ:**
+- トークン IS + トークン RS: トークンレベルの IS 重み + トークンレベルの RS マスク
+- 純粋トークン RS: IS 重みなしのトークンレベル RS のみ
+- 純粋シーケンス RS: IS 重みなしのシーケンスレベル RS のみ
+
+詳細は[手動設定の例](#additional-useful-configurations-not-exposed-as-presets)を参照してください。
+
+**主要な特性:**
+- あらゆる集約レベル（トークン/シーケンス/幾何平均）は、分離モードまたはバイパスモードのいずれでも機能します
+- すべての組み合わせが実装によって完全にサポートされています
+- Rejection Sampling は IS 重み付けとは独立しています
+- 純粋 RS (`pg_rs`) は、`use_policy_gradient=True` のバイパス + 幾何平均 RS を使用します（IS 重みなし）
+
+---
+
+### 1. トークンレベル Importance Sampling を備えた分離モード (`decoupled_token_is`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.decoupled_token_is(threshold=2.0)
+```
+
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: トークンレベル
+- **RS**: なし (別途追加可能)
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: token
+    rollout_is_threshold: 2.0
+    rollout_rs: null
+    bypass_mode: false  # 分離モード
+```
+
+**特性:**
+- トークンごとに独立した切り捨て
+- シーケンスレベルよりも分散が低い（比率の積が個別に制限されるため）
+- 一般的なしきい値: 1.5 - 5.0
+
+**理論:** [rollout_corr_math.md §3.3.1](rollout_corr_math.md#331-token-level-aggregation) を参照
+
+---
+
+### 2. シーケンスレベル Importance Sampling を備えた分離モード (`decoupled_seq_is`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.decoupled_seq_is(threshold=2.0)
+```
+
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: シーケンスレベル
+- **RS**: なし (別途追加可能)
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: sequence
+    rollout_is_threshold: 2.0
+    rollout_rs: null
+    bypass_mode: false  # 分離モード
+```
+
+**特性:**
+- シーケンス全体にわたる乗算集約
+- トークンレベルよりも外れ値に敏感
+- 一般的なしきい値: 2.0 - 10.0 (トークンレベルよりも高い)
+
+**理論:** [rollout_corr_math.md §3.3.2](rollout_corr_math.md#332-sequence-level-aggregation) を参照
+
+---
+
+### 3. シーケンスレベル IS + Rejection Sampling を備えた分離モード (`decoupled_seq_is_rs`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.decoupled_seq_is_rs(is_threshold=2.0, rs_threshold=2.0)
+```
+
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: シーケンスレベル
+- **RS**: シーケンスレベルの拒否
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: sequence
+    rollout_is_threshold: 2.0
+    rollout_rs: sequence
+    rollout_rs_threshold: 2.0
+    rollout_rs_threshold_lower: 0.5  # しきい値の逆数
+    bypass_mode: false  # 分離モード
+```
+
+**特性:**
+- 二重メカニズム: IS 重み付け + 拒否フィルタリング
+- より低い実効サンプルサイズ（外れ値を拒否するため）
+- 重度のオフポリシーギャップ向け
+
+**理論:** [rollout_corr_math.md §3.4](rollout_corr_math.md#34-rejection-sampling-rs) を参照
+
+---
+
+### 4. 幾何学的 Rejection Sampling を備えた分離モード (`decoupled_geo_rs`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.decoupled_geo_rs(rs_threshold=1.001, veto_threshold=1e-4)
+```
+
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: なし (純粋な拒否)
+- **RS**: 幾何平均レベルの拒否
+- **Veto**: 有効
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: null
+    rollout_rs: geometric
+    rollout_rs_threshold: 1.001
+    rollout_rs_threshold_lower: 0.999
+    rollout_token_veto_threshold: 1e-4
+    bypass_mode: false  # 分離モード
+```
+
+**特性:**
+- IS 重みなし（純粋な拒否）
+- 算術積よりも敏感な幾何平均集約
+- 一般的なしきい値: 1.0001 - 1.001 (シーケンス/トークンレベルよりも厳しい)
+- トークンごとの比率の平均逸脱に基づいてシーケンスを拒否
+
+**なぜしきい値が厳しいのか？** 幾何平均は非常に敏感です。各トークン比率が 1.01 の場合（100 トークン）:
+- 積: $1.01^{100} \approx 2.7$
+- 幾何平均: $1.01$
+
+しきい値 1.001 は、平均トークンごとの逸脱が 0.1% を超えるシーケンスを拒否します。
+
+**理論:** [rollout_corr_math.md §3.3.3](rollout_corr_math.md#333-geometric-aggregation) を参照
+
+---
+
+### 5. バイパスモード付き PPO (`ppo_is_bypass`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.ppo_is_bypass(threshold=2.0)
+```
+
+**コンポーネント:**
+- **動作モード**: バイパス (2 ポリシー: $\pi_{\text{rollout}} = \pi_{\text{old}}, \pi_{\theta}$)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: 不要（$\pi_{\text{old}} = \pi_{\text{rollout}}$ のため）
+- **RS**: なし
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: token  # メトリクス用のプレースホルダー
+    rollout_is_threshold: 2.0
+    rollout_rs: null
+    bypass_mode: true  # バイパスモード
+    use_policy_gradient: false
+```
+
+**特性:**
+- `actor.compute_log_prob()` フォワードパスをスキップ
+- PPO は $\pi_{\text{rollout}}$ に対してクリッピングします（ビヘイビアポリシー）
+- $\pi_{\text{old}} = \pi_{\text{rollout}}$ と設定します（2 ポリシー設定）
+- 近似ポリシーとビヘイビアポリシーを分離しません
+
+**設定要件:**
+- `actor_rollout_ref.rollout.calculate_log_probs: true` を設定する必要があります
+
+**理論:** [rollout_corr_math.md §3.1.2](rollout_corr_math.md#312-bypass-mode-two-policies) を参照
+
+---
+
+### 6. IS 付き方策勾配 (`pg_is`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.pg_is(threshold=2.0)
+```
+
+**コンポーネント:**
+- **動作モード**: バイパス (2 ポリシー: $\pi_{\text{rollout}}, \pi_{\theta}$)
+- **損失**: 純粋 IS（方策勾配のみ、PPO クリッピングなし）
+- **IS 集約**: シーケンスレベル
+- **RS**: なし
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: sequence
+    rollout_is_threshold: 2.0
+    rollout_rs: null
+    bypass_mode: true  # 必須
+    use_policy_gradient: true  # 方策勾配損失を使用 (PPO クリッピングなし)
+```
+
+**特性:**
+- 方策勾配損失（PPO クリッピングなし）
+- 単一のフォワードパス（old_log_prob 計算をスキップ）
+- 損失関数内でオンザフライで IS 重みが計算されます
+
+**理論:** [rollout_corr_math.md §3.2.2](rollout_corr_math.md#322-pure-is-loss-policy-gradient) を参照
+
+---
+
+### 7. Rejection Sampling 付き方策勾配 (`pg_rs`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.pg_rs(
+    rs_threshold=1.001,
+    veto_threshold=1e-4
+)
+```
+
+**コンポーネント:**
+- **動作モード**: バイパス (2 ポリシー: $\pi_{\text{rollout}}, \pi_{\theta}$)
+- **損失**: 純粋な方策勾配（`use_policy_gradient=True` による PPO クリッピングなし）
+- **IS 集約**: なし
+- **RS**: 幾何平均レベルの拒否
+- **Veto**: 有効
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: null
+    rollout_rs: geometric
+    rollout_rs_threshold: 1.001
+    rollout_rs_threshold_lower: 0.999
+    rollout_token_veto_threshold: 1e-4
+    bypass_mode: true
+    use_policy_gradient: true
+```
+
+**特性:**
+- 純粋な幾何平均 RS（IS 重みなし、拒否のみ）
+- `actor.compute_log_prob()` フォワードパスをスキップ（バイパスモード）
+- Veto 機構が有効
+- 一般的なしきい値: 1.0001 - 1.001（シーケンス/トークンレベルよりも厳しい）
+
+**理論:** [§3.1.2 (Bypass)](rollout_corr_math.md#312-bypass-mode-two-policies) + [§3.3.3 (Geometric)](rollout_corr_math.md#333-geometric-aggregation)
+
+---
+
+## 追加の便利な設定（プリセットとして公開されていないもの）<a name="additional-useful-configurations-not-exposed-as-presets"></a>
+
+これらの設定は**完全にサポートされています**が、利便性のためのプリセットメソッドはまだありません。
+
+### 1. トークン IS + トークン RS (`token_is_rs`)
+トークンレベルの IS 重みとトークンレベルの RS マスク。
+
+**Python:**
+```python
+config = RolloutCorrectionConfig(
+    rollout_is="token",
+    rollout_is_threshold=2.0,
+    rollout_rs="token",
+    rollout_rs_threshold=2.0,
+)
+```
+
+**特性:** トークンごとの IS 重み付け + トークンごとの RS マスク。
+
+### 2. 純粋トークン RS (`token_rs`)
+IS 重みなしのトークンレベル RS のみ。
+
+**Python:**
+```python
+config = RolloutCorrectionConfig(
+    rollout_is=None,
+    rollout_rs="token",
+    rollout_rs_threshold=2.0,
+)
+```
+
+**特性:** トークンレベル RS マスク。IS 重み付けなし。
+
+### 3. 純粋シーケンス RS (`seq_rs`)
+IS 重みなしのシーケンスレベル RS のみ。
+
+**Python:**
+```python
+config = RolloutCorrectionConfig(
+    rollout_is=None,
+    rollout_rs="sequence",
+    rollout_rs_threshold=2.0,
+)
+```
+
+**特性:** シーケンスレベル RS マスク。IS 重み付けなし。
+
+### 概要：IS 重みの処理方法
+
+IS 重み (`rollout_is_weights`) は、固定された処理パイプラインを経由します。
+
+**ステージ 1: 安全境界 (オーバーフロー防止)**
+- トークンレベル: $\exp(\text{clamp}(\log\_ratio, -20, 20))$ 各トークン $\rightarrow$ 各トークンを $[2\text{e-}9, 5\text{e}8]$ に制限
+- シーケンスレベル: $\exp(\text{clamp}(\sum(\log\_ratio), -20, 20))$ $\rightarrow$ 積を $[2\text{e-}9, 5\text{e}8]$ に制限、全トークンにブロードキャスト
+
+**ステージ 2: 打ち切り (分散削減)**
+- `.clamp(max=rollout_is_threshold)` $\rightarrow$ 上限しきい値で重みをキャップします (TIS: Truncated Importance Sampling)
+- 下限の切り捨てはありません（小さい重みに対してはバイアスなしを維持）
+
+**ステージ 3: パディングゼロ化 (集約の補正)**
+- `weights * response_mask` $\rightarrow$ パディング位置をゼロにします
+
+**ステージ 4: オプションのバッチ正規化**
+- `rollout_is_batch_normalize=True` の場合: 各バッチ内で IS 重みを平均=1.0 に正規化します
+  - トークンレベル IS: すべてのトークン重みにわたって正規化
+  - シーケンスレベル IS: シーケンス平均に基づいて正規化（シーケンスごとに 1 つの重み）
+- `False`: 生の（切り詰められた）IS 重みを使用します
+- 切り捨てのセマンティクスを維持するために、切り捨て**後**に適用されます
+
+**Rejection Sampling (分離したメカニズム)**
+
+Rejection Sampling は `response_mask` を変更します（重みではなく）、`compute_rollout_rejection_mask()` 経由で処理されます。
+- 安全に境界設定された比率を独立して計算します
+- バイナリマスクを作成: $[\text{lower\_threshold}, \text{upper\_threshold}]$ の範囲外のトークン/シーケンス $\rightarrow 0$（拒否）
+- Veto: **クランプされていないトークンごとの比率**をチェックし、壊滅的なトークンを含むシーケンスを拒否します
+- 損失集約には修正されたマスクが使用されます（拒否されたサンプルはすべての計算から除外されます）
+
+## 動作モード
+
+フレームワークは**2 つの動作モード**を提供し、これらを異なる損失関数と組み合わせることができます。
+
+### 動作モードと設定
+
+| 設定 | `bypass_mode` | `use_policy_gradient` | 動作モード | 損失関数 | 説明|
+|:---|:---|:---|:---|:---|:---|
+| **分離** | `false` | `false` | 分離 | PPO | `actor.compute_log_prob()` を通じて `old_log_prob` を別途計算します |
+| **バイパス** | `true` | `false` | バイパス | PPO | `old_log_prob = rollout_log_prob` と設定し、PPO はロールアウトポリシーに対してクリップします |
+| **バイパス + PG** | `true` | `true` | バイパス | 方策勾配 | バイパスモード、方策勾配損失を使用（PPO クリッピングなし） |
+
+### 動作モードの詳細
+
+#### 分離モード (3 つのポリシー)
+
+**ポリシー設定:**
+- $\pi_{\text{rollout}}$: ビヘイビアポリシー（データ収集）
+- $\pi_{\text{old}}$: 近似ポリシー（トレーニングエポック開始時に `actor.compute_log_prob()` 経由で計算）
+- $\pi_{\theta}$: 更新中の現在のポリシー
+
+**設定:** `bypass_mode = false`
+
+**特性:**
+- ✅ バッチサイズ不変性を達成
+- ✅ Drift 1 (rollout→old) と Drift 2 (old→current) の両方を個別に補正
+- ✅ 効率的な古いデータの利用
+- ❌ 追加のフォワードパスが必要 (`actor.compute_log_prob()`)
+
+**理論:** [rollout_corr_math.md §3.1.1](rollout_corr_math.md#311-decoupled-mode-three-policies) を参照
+
+#### バイパスモード (2 つのポリシー)
+
+**ポリシー設定:**
+- $\pi_{\text{rollout}}$: ビヘイビアポリシー（データ収集）
+- $\pi_{\text{old}} = \pi_{\text{rollout}}$: 近似ポリシーがビヘイビアポリシーと等しい
+- $\pi_{\theta}$: 更新中の現在のポリシー
+
+**設定:** `bypass_mode = true`
+
+**特性:**
+- ✅ `actor.compute_log_prob()` 呼び出しをスキップ（高速化）
+- ✅ IS/RS 経由でのオフポリシー補正に対応（IS/RS 付き方策勾配を使用する場合）
+- ✅ 3 つではなく 2 つのポリシーを使用 ($\pi_{\text{rollout}} = \pi_{\text{old}}$)
+- ⚠️ 近似ポリシーとビヘイビアポリシーを分離しません（分離モードとは異なる）
+
+**理論:** [rollout_corr_math.md §3.1.2](rollout_corr_math.md#312-bypass-mode-two-policies) を参照
+
+---
+
+### IS/RS 集約レベル (動作モードとは独立)
+
+集約レベルは、動作モードに関係なく**独立して**選択できます。あらゆる集約レベルが、分離モードまたはバイパスモードのいずれでも機能します。
+
+| `rollout_is` | `rollout_rs` | 動作 |
+|--------------|--------------|----------|
+| `null` | `null` | **無効**: 計算なし、メトリクスなし、拒否なし |
+| `null` | `"token"`, `"sequence"`, または `"geometric"` | **拒否のみ**: メトリクスを計算、重み補正なし、RS あり |
+| `"token"` または `"sequence"` | `null` | **IS 重みのみ**: 重み補正有効、RS なし |
+| `"token"` または `"sequence"` | `"token"`, `"sequence"`, または `"geometric"` | **完全な補正**: 重み補正と RS の両方が有効 |
+
+### 主要な知見
+
+- ✅ あらゆる IS/RS 集約レベル（トークン/シーケンス/幾何平均）は、分離モードまたはバイパスモードの**いずれでも**使用できます
+- ✅ **RS のみ**を使用できます（`rollout_is=null, rollout_rs="token"`）
+- ✅ **IS 重みのみ**を使用できます（`rollout_is="token", rollout_rs=null`）
+- ✅ **両方**を組み合わせて使用できます（`rollout_is="token", rollout_rs="token"`）
+- ✅ **メトリクスのみを監視**できます（両方を `null` に設定し、`rollout_log_probs` を提供する）
+
+**Veto 拒否**（`rollout_token_veto_threshold` 経由で有効化）は、IS および RS の設定とは**独立して**適用されます。
+
+**理論:** [rollout_corr_math.md §3.3](rollout_corr_math.md#33-isrs-aggregation-levels) を参照して、集約レベルの詳細を確認してください。
+
+---
+
+## プリセット設定ガイド
+
+このセクションでは、検証済みのプリセットの選択と使用に関する詳細なガイダンスを提供します。各プリセットは、一般的なシナリオに合わせて最適化されたコンポーネントの特定の組み合わせです。
+
+### プリセットの理解
+
+#### 利用可能なプリセットメソッド
+
+| プリセットメソッド | モード | IS レベル | RS レベル | 特徴 |
+|-------------------|--------|-------------|-------------|------------|
+| `decoupled_token_is()` | 分離 | トークン | - | トークンごとの IS 重み |
+| `decoupled_seq_is()` | 分離 | シーケンス | - | シーケンスレベルの IS 重み |
+| `decoupled_seq_is_rs()` | 分離 | シーケンス | シーケンス | シーケンス IS + シーケンス RS |
+| `decoupled_geo_rs()` | 分離 | - | 幾何平均 + Veto | 幾何平均 RS + Veto、IS 重みなし |
+| `ppo_is_bypass()` | バイパス | - | - | バイパスモード、old_log_prob の計算をスキップ |
+| `pg_rs()` | バイパス | - | 幾何平均 + Veto | RS を使用した方策勾配（IS 重みなし） |
+| `pg_is()` | バイパス | シーケンス | - | IS を使用した方策勾配 |
+| `disabled()` | - | - | - | メトリクスのみ、補正なし |
+
+**注:** すべてのプリセットは PPO 損失を使用します。`pg_is()` および `pg_rs()` は方策勾配を使用します（両方とも `use_policy_gradient=True` が必要）。
+
+#### その他サポートされている組み合わせ（手動設定が必要）
+
+**その他のサポートされている組み合わせ:**
+- トークン IS + トークン RS: トークンレベルの IS 重み + トークンレベルの RS マスク
+- 純粋トークン RS: IS 重みなしのトークンレベル RS のみ
+- 純粋シーケンス RS: IS 重みなしのシーケンスレベル RS のみ
+
+詳細は[手動設定の例](#additional-useful-configurations-not-exposed-as-presets)を参照してください。
+
+**主要な特性:**
+- あらゆる集約レベル（トークン/シーケンス/幾何平均）は、分離モードまたはバイパスモードのいずれでも機能します
+- すべての組み合わせが実装によって完全にサポートされています
+- Rejection Sampling は IS 重み付けとは独立しています
+- 純粋 RS (`pg_rs`) は、`use_policy_gradient=True` のバイパス + 幾何平均 RS を使用します（IS 重みなし）
+
+---
+
+### 1. トークンレベル Importance Sampling を備えた分離モード (`decoupled_token_is`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.decoupled_token_is(threshold=2.0)
+```
+
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: トークンレベル
+- **RS**: なし (別途追加可能)
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: token
+    rollout_is_threshold: 2.0
+    rollout_rs: null
+    bypass_mode: false  # 分離モード
+```
+
+**特性:**
+- トークンごとに独立した切り捨て
+- シーケンスレベルよりも分散が低い（比率の積が個別に制限されるため）
+- 一般的なしきい値: 1.5 - 5.0
+
+**理論:** [rollout_corr_math.md §3.3.1](rollout_corr_math.md#331-token-level-aggregation) を参照
+
+---
+
+### 2. シーケンスレベル Importance Sampling を備えた分離モード (`decoupled_seq_is`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.decoupled_seq_is(threshold=2.0)
+```
+
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: シーケンスレベル
+- **RS**: なし (別途追加可能)
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: sequence
+    rollout_is_threshold: 2.0
+    rollout_rs: null
+    bypass_mode: false  # 分離モード
+```
+
+**特性:**
+- シーケンス全体にわたる乗算集約
+- トークンレベルよりも外れ値に敏感
+- 一般的なしきい値: 2.0 - 10.0 (トークンレベルよりも高い)
+
+**理論:** [rollout_corr_math.md §3.3.2](rollout_corr_math.md#332-sequence-level-aggregation) を参照
+
+---
+
+### 3. シーケンスレベル IS + Rejection Sampling を備えた分離モード (`decoupled_seq_is_rs`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.decoupled_seq_is_rs(is_threshold=2.0, rs_threshold=2.0)
+```
+
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: シーケンスレベル
+- **RS**: シーケンスレベルの拒否
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: sequence
+    rollout_is_threshold: 2.0
+    rollout_rs: sequence
+    rollout_rs_threshold: 2.0
+    rollout_rs_threshold_lower: 0.5  # しきい値の逆数
+    bypass_mode: false  # 分離モード
+```
+
+**特性:**
+- 二重メカニズム: IS 重み付け + 拒否フィルタリング
+- より低い実効サンプルサイズ（外れ値を拒否するため）
+- 重度のオフポリシーギャップ向け
+
+**理論:** [rollout_corr_math.md §3.4](rollout_corr_math.md#34-rejection-sampling-rs) を参照
+
+---
+
+### 4. 幾何学的 Rejection Sampling を備えた分離モード (`decoupled_geo_rs`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.decoupled_geo_rs(rs_threshold=1.001, veto_threshold=1e-4)
+```
+
+**コンポーネント:**
+- **動作モード**: 分離 (3 ポリシー)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: なし (純粋な拒否)
+- **RS**: 幾何平均レベルの拒否
+- **Veto**: 有効
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: null
+    rollout_rs: geometric
+    rollout_rs_threshold: 1.001
+    rollout_rs_threshold_lower: 0.999
+    rollout_token_veto_threshold: 1e-4
+    bypass_mode: false  # 分離モード
+```
+
+**特性:**
+- IS 重みなし（純粋な拒否）
+- 算術積よりも敏感な幾何平均集約
+- 一般的なしきい値: 1.0001 - 1.001 (シーケンス/トークンレベルよりも厳しい)
+- トークンごとの比率の平均逸脱に基づいてシーケンスを拒否
+
+**なぜしきい値が厳しいのか？** 幾何平均は非常に敏感です。各トークン比率が 1.01 の場合（100 トークン）:
+- 積: $1.01^{100} \approx 2.7$
+- 幾何平均: $1.01$
+
+しきい値 1.001 は、平均トークンごとの逸脱が 0.1% を超えるシーケンスを拒否します。
+
+**理論:** [rollout_corr_math.md §3.3.3](rollout_corr_math.md#333-geometric-aggregation) を参照
+
+---
+
+### 5. バイパスモード付き PPO (`ppo_is_bypass`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.ppo_is_bypass(threshold=2.0)
+```
+
+**コンポーネント:**
+- **動作モード**: バイパス (2 ポリシー: $\pi_{\text{rollout}} = \pi_{\text{old}}, \pi_{\theta}$)
+- **損失**: クリッピング付き PPO
+- **IS 集約**: 不要（$\pi_{\text{old}} = \pi_{\text{rollout}}$ のため）
+- **RS**: なし
+
+**YAML 相当:**
+```yaml
+algorithm:
+  rollout_correction:
+    rollout_is: token  # メトリクス用のプレースホルダー
+    rollout_is_threshold: 2.0
+    rollout_rs: null
+    bypass_mode: true  # バイパスモード
+    use_policy_gradient: false
+```
+
+**特性:**
+- `actor.compute_log_prob()` フォワードパスをスキップ
+- PPO は $\pi_{\text{rollout}}$ に対してクリッピングします（ビヘイビアポリシー）
+- $\pi_{\text{old}} = \pi_{\text{rollout}}$ と設定します（2 ポリシー設定）
+- 近似ポリシーとビヘイビアポリシーを分離しません
+
+**設定要件:**
+- `actor_rollout_ref.rollout.calculate_log_probs: true` を設定する必要があります
+
+**理論:** [rollout_corr_math.md §3.1.2](rollout_corr_math.md#312-bypass-mode-two-policies) を参照
+
+---
+
+### 6. IS 付き方策勾配 (`pg_is`)
+
+**設定:**
+```python
+config = RolloutCorrectionConfig.pg_is(threshold=2.

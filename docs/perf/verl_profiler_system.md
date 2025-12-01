@@ -1,36 +1,36 @@
-# verl Profiler System
+# verl プロファイラシステム
 
-Last updated: 08/18/2025.
+最終更新日: 2025/08/18.
 
-## Architecture
+## アーキテクチャ
 
-The architecture of verl profiler system is like below:
+verl プロファイラシステムのアーキテクチャは以下の通りです。
 
 ![verl-profiler-arch](https://raw.githubusercontent.com/eric-haibin-lin/verl-community/2bc7ed0ba2f37f21707bfac3b241eca4b86d1bc6/docs/verl_profiler_arch.png)
 
-There is a global profiler and tool configuration to set some common config in single controller level, deciding
+単一のコントローラレベルでいくつかの共通設定を行うためのグローバルプロファイラとツール設定が存在し、以下の項目を決定します。
 
-- `tool`: which tool to use
-- `steps`: which steps to profile
-- `save_path`: results saving path
+- `tool`: 使用するツール
+- `steps`: プロファイリング対象のステップ
+- `save_path`: 結果の保存パス
 
-When some tool need to profile behavior of each role, configurations in role-level is needed:
+各ロールの動作をプロファイルするためにツールが必要な場合、ロールレベルでの設定が必要になります。
 
-- `tool`: which tool to use
-- `enable`: whether enable profiling on this role
-- rank info: `all_ranks` and `rank` to decide which rank to profile or log output
+- `tool`: 使用するツール
+- `enable`: このロールでプロファイリングを有効にするかどうか
+- ランク情報: プロファイルまたはログ出力を実行するランクを決定するための `all_ranks` および `rank`
 
-For tool config in role-level, there are some detailed behavior needed to control, like the `discrete` mode in nsys profiler.
+ロールレベルでのツール設定には、nsys プロファイラにおける `discrete` モードのような、制御すべき詳細な動作が存在します。
 
-Every role has a profiler config, and by default, rollout/ref/reward models follow the Actor's behavior.
+すべてのロールはプロファイラ設定を持ち、デフォルトでは、ロールアウト、参照 (ref)、報酬 (reward) モデルは Actor の動作に従います。
 
-## To Add a new profiling tool
+## 新しいプロファイリングツールの追加方法
 
-New added profiling tool shall reuse the current APIs as much as possible.
+新たに追加するプロファイリングツールは、可能な限り既存の API を再利用する必要があります。
 
-1. The logic of **whether to use the tool**: `tool == [new tool]`.
-2. Add the global and local tool config to `ppo_trainer.yaml`/`ppo_megatron_trainer.yaml` and each `[role].yaml`, under `global_tool_config.[new tool]` and `tool_config.[new tool]`
-3. The tool config should be implemented in `verl/utils/profiler/config.py`, inherit the `BaseConfig` class.
-4. Implement profiling tool initialization logic using configurations in `global_profiler.global_tool_config.[new tool]` and the results saving logics (can also save in role-level profile)
-5. For role function-level profiling, please follow the nsys profiler way in `nvtx_profiler.py`, implement a profiler class inherit `DistProfiler` and import new profiler in `verl/utils/profiler/__init__.py`
-6. Add unit test and examples for others to use in convinience.
+1. **ツールを使用するかどうか**のロジック: `tool == [new tool]`。
+2. グローバルおよびローカルのツール設定を `ppo_trainer.yaml`/`ppo_megatron_trainer.yaml` および各 `[role].yaml` の `global_tool_config.[new tool]` および `tool_config.[new tool]` の下にそれぞれ追加します。
+3. ツール設定は `verl/utils/profiler/config.py` で実装し、`BaseConfig` クラスを継承する必要があります。
+4. `global_profiler.global_tool_config.[new tool]` の設定と結果の保存ロジック（ロールレベルのプロファイルにも保存可能）を使用して、プロファイリングツールの初期化ロジックを実装します。
+5. ロール関数のレベルでのプロファイリングについては、`nvtx_profiler.py` 内の nsys プロファイラの方法に従い、`DistProfiler` を継承するプロファイラクラスを実装し、`verl/utils/profiler/__init__.py` に新しいプロファイラをインポートしてください。
+6. 他のユーザーが便利に使えるように、単体テストとサンプルを追加します。

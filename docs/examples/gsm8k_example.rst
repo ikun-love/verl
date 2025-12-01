@@ -1,46 +1,37 @@
-GSM8K Example
+GSM8K の例
 =============
 
-Last updated: 03/25/2025.
+最終更新日: 2025年3月25日。
 
-Introduction
+はじめに
 ------------
 
-In this example, we train an LLM to tackle the GSM8k task.
+この例では、LLM をトレーニングして GSM8k タスクに取り組ませます。
 
-Paper: https://arxiv.org/pdf/2110.14168
+論文: https://arxiv.org/pdf/2110.14168
 
-Dataset: https://huggingface.co/datasets/gsm8k
+データセット: https://huggingface.co/datasets/gsm8k
 
-Note that the original paper mainly focuses on training a verifier (a
-reward model) to solve math problems via Best-of-N sampling. In this
-example, we train an RLHF agent using a rule-based reward model.
+元の論文は主に、Best-of-N サンプリングを介して数学の問題を解くための検証器（報酬モデル）のトレーニングに焦点を当てている点に注意してください。この例では、ルールベースの報酬モデルを使用して RLHF エージェントをトレーニングします。
 
-Dataset Introduction
+データセットの紹介
 --------------------
 
-GSM8k is a math problem dataset. The prompt is an elementary school
-problem. The LLM model is required to answer the math problem.
+GSM8k は数学の問題のデータセットです。プロンプトは小学校レベルの問題です。LLM モデルには、その数学の問題に回答することが求められます。
 
-The training set contains 7473 samples and the test set contains 1319
-samples.
+トレーニングセットには 7473 件のサンプルが含まれ、テストセットには 1319 件のサンプルが含まれます。
 
-**An example**
+**一例**
 
-Prompt
+プロンプト
 
-   Katy makes coffee using teaspoons of sugar and cups of water in the
-   ratio of 7:13. If she used a total of 120 teaspoons of sugar and cups
-   of water, calculate the number of teaspoonfuls of sugar she used.
+   ケイティは、砂糖を小さじで、水をカップで、7:13 の比率でコーヒーを淹れます。彼女が砂糖と水の合計を 120 テイ​​スプーンとカップを使った場合、彼女が使用した砂糖の小さじの数を計算してください。
 
-Solution
+解答
 
-   The total ratio representing the ingredients she used to make the
-   coffee is 7+13 = <<7+13=20>>20 Since the fraction representing the
-   number of teaspoons she used is 7/20, she used 7/20\ *120 =
-   <<7/20*\ 120=42>>42 #### 42
+   彼女が使用した材料を表す比率の合計は 7+13 = <<7+13=20>>20 です。彼女が使用した量の割合を表す分数が 7/20 なので、彼女は 7/20 * 120 = <<7/20*\ 120=42>>42 を使用しました。#### 42
 
-Step 1: Prepare dataset
+ステップ 1: データセットの準備
 -----------------------
 
 .. code:: bash
@@ -48,38 +39,30 @@ Step 1: Prepare dataset
    cd examples/data_preprocess
    python3 gsm8k.py --local_save_dir ~/data/gsm8k
 
-Step 2: Download Model
+ステップ 2: モデルのダウンロード
 ----------------------
 
-There're three ways to prepare the model checkpoints for post-training:
+ポストトレーニングのためにモデルチェックポイントを準備するには、3つの方法があります。
 
-- Download the required models from huggingface or modelscope
+- huggingface または modelscope から必要なモデルをダウンロードします。
 
 .. code:: bash
 
    huggingface-cli download deepseek-ai/deepseek-math-7b-instruct --local-dir ~/models/deepseek-math-7b-instruct --local-dir-use-symlinks False
-   # or
+   # または
    modelscope download --model deepseek-ai/deepseek-math-7b-instruct --local_dir ~/models/deepseek-math-7b-instruct
 
-- Already store your store model in the local directory or HDFS path.
-- Also, you can directly use the model name in huggingface (e.g.,
-  deepseek-ai/deepseek-math-7b-instruct) in
-  ``actor_rollout_ref.model.path`` and ``critic.model.path`` field in
-  the run script. You can also download models from modelscope by setting environmental variable ``VERL_USE_MODELSCOPE=True``.
-  See examples/ppo_trainer/run_deepseek7b_llm_modelscope.sh for example.
+- すでにローカルディレクトリまたは HDFS パスにモデルを保存している場合。
+- または、huggingface のモデル名（例: ``deepseek-ai/deepseek-math-7b-instruct``）を ``actor_rollout_ref.model.path`` および ``critic.model.path`` フィールドを直接使用することもできます。環境変数 ``VERL_USE_MODELSCOPE=True`` を設定することで modelscope からモデルをダウンロードすることもできます。例については、examples/ppo_trainer/run_deepseek7b_llm_modelscope.sh を参照してください。
 
-Noted that users should prepare checkpoints for actor, critic and reward
-model.
+アクター、クリティック、報酬モデル用にチェックポイントを準備する必要があることに注意してください。
 
-[Optional] Step 3: SFT your Model
+[オプション] ステップ 3: モデルの SFT
 ---------------------------------
 
-We provide a SFT Trainer using PyTorch FSDP in
-`fsdp_sft_trainer.py <https://github.com/volcengine/verl/blob/main/verl/trainer/fsdp_sft_trainer.py>`_. 
-Users can customize their own SFT
-script using our FSDP SFT Trainer.
+PyTorch FSDP を使用した SFT トレーナーをこちらで提供しています: `fsdp_sft_trainer.py <https://github.com/volcengine/verl/blob/main/verl/trainer/fsdp_sft_trainer.py>`_。 ユーザーは、提供された FSDP SFT トレーナーを使用して独自の SFT スクリプトをカスタマイズできます。
 
-We also provide various training scripts for SFT on GSM8K dataset in `gsm8k sft directory <https://github.com/volcengine/verl/blob/main/examples/sft/gsm8k/>`_.
+また、GSM8K データセットに対する SFT 用のさまざまなトレーニングスクリプトを `gsm8k sft directory <https://github.com/volcengine/verl/blob/main/examples/sft/gsm8k/>`_ で提供しています。
 
 .. code:: shell
 
@@ -98,7 +81,7 @@ We also provide various training scripts for SFT on GSM8K dataset in `gsm8k sft 
        trainer.logger='["console","wandb"]'
 
 
-If you use AMD GPUs (ROCm kernel), you need to add the following environment variables into the run script:
+AMD GPU（ROCm カーネル）を使用する場合は、実行スクリプトに次の環境変数を追加する必要があります。
 
     .. code-block:: bash
 
@@ -107,34 +90,27 @@ If you use AMD GPUs (ROCm kernel), you need to add the following environment var
         export CUDA_VISIBLE_DEVICES=$HIP_VISIBLE_DEVICES
 
 
-Step 4: Perform PPO training with your model on GSM8K Dataset
+ステップ 4: GSM8K データセットでモデルの PPO トレーニングを実行する
 -------------------------------------------------------------
 
-- Prepare your own run.sh script. Here's an example for GSM8k dataset
-  and deepseek-llm-7b-chat model.
-- Users could replace the ``data.train_files`` ,\ ``data.val_files``,
-  ``actor_rollout_ref.model.path`` and ``critic.model.path`` based on
-  their environment.
-- See :doc:`config` for detailed explanation of each config field.
+- 独自の run.sh スクリプトを準備します。GSM8k データセットと deepseek-llm-7b-chat モデルの例を以下に示します。
+- ユーザーは、環境に応じて ``data.train_files``、``data.val_files``、``actor_rollout_ref.model.path``、および ``critic.model.path`` を置き換えることができます。
+- 各設定フィールドの詳細な説明については、:doc:`config` を参照してください。
 
-**Reward Model/Function**
+**報酬モデル/関数**
 
-We use a rule-based reward model. We force the model to produce a final
-answer following 4 “#” as shown in the solution. We extract the final
-answer from both the solution and model's output using regular
-expression matching. We compare them and assign a reward of 1 to correct
-answer, 0.1 to incorrect answer and 0 to no answer.
+ルールベースの報酬モデルを使用します。モデルが解答の最後にある 4 つの「#」に従って最終的な答えを生成するように強制します。解答とモデルの出力の両方から正規表現マッチングを使用して最終的な答えを抽出します。それらを比較し、正しい答えには 1、間違った答えには 0.1、答えがない場合は 0 の報酬を割り当てます。
 
-**Training Script**
+**トレーニングスクリプト**
 
-The training script example for FSDP and Megatron-LM backend are stored in examples/ppo_trainer directory.
+FSDP および Megatron-LM バックエンドのトレーニングスクリプトの例は examples/ppo_trainer ディレクトリに保存されています。
 
 .. code:: bash
 
    cd ../ppo_trainer
    bash run_deepseek7b_llm.sh
 
-The script of run_deepseek7b_llm.sh
+run_deepseek7b_llm.sh スクリプト
 
 .. code:: bash
 
@@ -179,7 +155,7 @@ The script of run_deepseek7b_llm.sh
       trainer.total_epochs=15 $@
 
 
-If you use AMD GPUs (ROCm kernel), you need to add the following environment variables into the run script:
+AMD GPU（ROCm カーネル）を使用する場合は、実行スクリプトに次の環境変数を追加する必要があります。
 
     .. code-block:: bash
 
@@ -187,4 +163,4 @@ If you use AMD GPUs (ROCm kernel), you need to add the following environment var
         export ROCR_VISIBLE_DEVICES=$HIP_VISIBLE_DEVICES
         export CUDA_VISIBLE_DEVICES=$HIP_VISIBLE_DEVICES
 
-If you encounter any issues in using AMD GPUs running VeRL, feel free to contact me - `Yusheng Su <https://yushengsu-thu.github.io/>`_.
+AMD GPU で VeRL の使用中に問題が発生した場合は、お気軽に私（`Yusheng Su <https://yushengsu-thu.github.io/>`_）にご連絡ください。

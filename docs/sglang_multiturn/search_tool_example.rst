@@ -1,19 +1,18 @@
+```rst
 =======================
-Search Tool Integration
+検索ツール統合
 =======================
 
-Last updated: 05/30/2025.
+最終更新日: 2025/05/30.
 
-Introduction
+導入
 ------------
-- We have added a search tool calling function to Multi-Turn RL, enabling the model to initiate retrieval requests during Actor rollout and directly use retrieval results for training. **We support using a local dense retriever as the retrieval tool, as well as integrating with your own local retrieval engine.**
+- マルチターン強化学習（Multi-Turn RL）に検索ツール呼び出し機能を追加しました。これにより、モデルはActorのロールアウト中に検索リクエストを開始し、その検索結果をトレーニングに直接利用できるようになりました。**検索ツールとして、ローカルの密ベクトルリトリーバーを使用するほか、独自のローカル検索エンジンと統合することもサポートしています。**
 
-
-
-Quick Reproduction
+クイック再現手順
 ------------------
 
-Create a New Docker Container
+新しいDockerコンテナの作成
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code:: bash
@@ -30,13 +29,13 @@ Create a New Docker Container
        lmsysorg/sglang:dev \
        /bin/zsh
 
-If you need to restart after exiting the container:
+コンテナを終了した後に再起動する場合:
 
 .. code:: bash
 
    docker start -i sglang_{your-name}
 
-Update Python and Configure the Virtual Environment using uv
+Pythonの更新とuvを使用した仮想環境の設定
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code:: bash
@@ -44,16 +43,16 @@ Update Python and Configure the Virtual Environment using uv
    apt update
    apt install -y python3.10 python3.10-venv
 
-   # Create a virtual environment
+   # 仮想環境の作成
    python3 -m venv ~/.python/verl-multiturn-rollout
 
-   # Activate the virtual environment
+   # 仮想環境のアクティベート
    source ~/.python/verl-multiturn-rollout/bin/activate
 
-   # Install uv
+   # uvのインストール
    python3 -m pip install uv
 
-Install verl Upstream
+verlのアップストリームのインストール
 ~~~~~~~~~~~~~~~~~~~~~
 
 .. code:: bash
@@ -62,76 +61,63 @@ Install verl Upstream
    git clone https://github.com/volcengine/verl.git
    cd verl
 
-   # Install verl
+   # verlのインストール
    python3 -m uv pip install .
    python3 -m uv pip install -r ./requirements_sglang.txt
 
-   # Manually install flash-attn
+   # flash-attnの手動インストール
    python3 -m uv pip install wheel
    python3 -m uv pip install packaging
    python3 -m uv pip install flash-attn --no-build-isolation --no-deps
 
-Set Up a Local Retrieval Engine
+ローカル検索エンジンのセットアップ
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-If you are using your own local retrieval service, you can skip this
-step. We chose the local dense retriever provided in the search-R1
-example; detailed instructions are in the `searchR1
-docs <https://raw.githubusercontent.com/PeterGriffinJin/Search-R1/refs/heads/main/docs/retriever.md>`__.
-In brief:
+独自のローカル検索サービスを使用する場合は、この手順をスキップできます。ここでは、search-R1の例で提供されているローカル密ベクトルリトリーバーを選択しました。詳細な手順は、`searchR1 docs <https://raw.githubusercontent.com/PeterGriffinJin/Search-R1/refs/heads/main/docs/retriever.md>`__に記載されています。要点は以下の通りです。
 
--  The GPU version offers higher accuracy and speed; each GPU uses about
-   5–7 GB of memory.
--  The CPU version can be used for simple testing but has lower
-   retrieval precision, which will degrade training performance. See the
-   `retriever
-   documentation <https://github.com/PeterGriffinJin/Search-R1/blob/main/docs/retriever.md>`__
-   in search-R1 for details.
--  Recommend using Conda to install faiss-gpu=1.8.0; venv may cause errors.
+-  GPU版は精度と速度が高く、各GPUは約5〜7 GBのメモリを使用します。
+-  CPU版は簡単なテストに使用できますが、検索精度が低く、トレーニングパフォーマンスが低下します。詳細はsearch-R1の`retriever documentation <https://github.com/PeterGriffinJin/Search-R1/blob/main/docs/retriever.md>`__を参照してください。
+-  Condaを使用して ``faiss-gpu=1.8.0`` をインストールすることを推奨します。venvを使用するとエラーが発生する可能性があります。
 
-**Note**: To start both the training process and the local retrieval
-service, we launch two separate Python environments. The training uses
-uv in the verl-multiturn-rollout environment, while the retriever uses
-conda to install ``faiss-gpu``.
+**注**: トレーニングプロセスとローカル検索サービスの両方を起動するには、2つの別々のPython環境を起動します。トレーニングには ``verl-multiturn-rollout`` 環境の ``uv`` を使用し、リトリーバーには ``conda`` を使用して ``faiss-gpu`` をインストールします。
 
 .. code:: bash
 
-   # Download the Miniconda installer script
+   # Minicondaインストーラースクリプトのダウンロード
    wget https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh -O ~/miniconda.sh
 
-   # Install to $HOME/miniconda3 in batch mode
+   # バッチモードで$HOME/miniconda3にインストール
    bash ~/miniconda.sh -b -p $HOME/miniconda3
 
-   # Activate conda (only in the current shell)
+   # condaのアクティベート（現在のシェルでのみ有効）
    eval "$($HOME/miniconda3/bin/conda shell.bash hook)"
 
-   # (Optional) Add conda to your default shell startup
+   # (オプション) デフォルトのシェルの起動時にcondaを追加
    conda init
 
-   # Reload shell config
+   # シェルの設定をリロード
    source ~/.bashrc
 
-   # Create and activate the retriever environment with Python 3.10
+   # Python 3.10でretriever環境を作成し、アクティベート
    conda create -n retriever python=3.10 -y
    conda activate retriever
 
-   # Install PyTorch (with GPU support) and related libraries
+   # PyTorch（GPUサポート付き）および関連ライブラリのインストール
    conda install pytorch==2.4.0 torchvision==0.19.0 torchaudio==2.4.0 pytorch-cuda=12.1 -c pytorch -c nvidia -y
 
-   # Install other Python packages
+   # その他のPythonパッケージのインストール
    pip install transformers datasets pyserini huggingface_hub
 
-   # Install the GPU version of faiss
+   # faissのGPU版のインストール
    conda install faiss-gpu=1.8.0 -c pytorch -c nvidia -y
 
-   # Install the API service framework
+   # APIサービスフレームワークのインストール
    pip install uvicorn fastapi
 
-Download the Indexing and Corpus
+インデックスとコーパスのダウンロード
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The local retrieval files are large—prepare sufficient disk space.
-Downloading is about 60–70 GB, and uncompressed takes about 132 GB:
+ローカル検索ファイルはサイズが大きいため、十分なディスク容量を確保してください。ダウンロードサイズは約60〜70 GBで、展開すると約132 GBになります。
 
 .. code:: bash
 
@@ -142,13 +128,12 @@ Downloading is about 60–70 GB, and uncompressed takes about 132 GB:
    cat $save_path/part_* > $save_path/e5_Flat.index
    gzip -d $save_path/wiki-18.jsonl.gz
 
-Start the Local flat e5 Retrieval Server
+ローカルflat e5検索サーバーの起動
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-1. The first startup will download models and load the index.
-2. Apart from the download, startup takes about 1–2 minutes.
-3. After startup, each GPU uses about 5–7 GB of memory, leaving the rest
-   for multi-turn RL training.
+1. 最初の起動時にモデルがダウンロードされ、インデックスがロードされます。
+2. ダウンロードを除き、起動には約1〜2分かかります。
+3. 起動後、各GPUは約5〜7 GBのメモリを使用し、残りはマルチターンRLトレーニングのために確保されます。
 
 .. code:: bash
 
@@ -167,48 +152,47 @@ Start the Local flat e5 Retrieval Server
      --retriever_model $retriever_path \
      --faiss_gpu
 
-Set Up WANDB_API_KEY
+WANDB_API_KEYの設定
 ~~~~~~~~~~~~~~~~~~~~
 
 .. code:: bash
 
    export WANDB_API_KEY={YOUR_WANDB_API_KEY}
 
-   # Define a timestamp function
+   # タイムスタンプ関数の定義
    function now() {
        date '+%Y-%m-%d-%H-%M'
    }
 
-**Preprocess the Dataset**
+**データセットの前処理**
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-   **Note:** The following data processing and training commands must be
-   run in the verl-multiturn-rollout environment.
+   **注**: 以下のデータ処理およびトレーニングコマンドは、``verl-multiturn-rollout`` 環境内で実行する必要があります。
 
 .. code:: bash
 
    python3 examples/data_preprocess/preprocess_search_r1_dataset.py
 
-Testing on 8 x H20
+8 x H20でのテスト
 ~~~~~~~~~~~~~~~~~~
 
 .. code:: bash
 
-   # Ensure the now() function is defined
-   # Create a logs directory
+   # now() 関数が定義されていることを確認
+   # logsディレクトリの作成
    mkdir -p logs
 
-   # Set GPUs and run with a suitable log path
+   # GPUを設定し、適切なログパスで実行
    export CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
 
    nohup bash examples/sglang_multiturn/search_r1_like/run_qwen2.5-3b_instruct_search_multiturn.sh \
      trainer.experiment_name=qwen2.5-3b-it_rm-searchR1-like-sgl-multiturn-$(now) \
      > logs/searchR1-like$(now).log 2>&1 &
 
-Custom Search Configuration
+カスタム検索設定
 ---------------------------
 
-To enable multi-turn reasoning, set the following fields in your config:
+マルチターン推論を有効にするには、設定ファイルで以下のフィールドを設定します。
 
 .. code:: yaml
 
@@ -218,7 +202,7 @@ To enable multi-turn reasoning, set the following fields in your config:
        multi_turn:
          enable: True
 
-You must specify ``retrieval_service_url`` in ``examples/sglang_multiturn/config/tool_config/search_tool_config.yaml``, and properly configure concurrency. For more details on concurrency, refer to the Sandbox Fusion example:
+``examples/sglang_multiturn/config/tool_config/search_tool_config.yaml`` 内で ``retrieval_service_url`` を指定し、コンカレンシーを適切に設定する必要があります。コンカレンシーの詳細については、Sandbox Fusionの例を参照してください。
 
 .. code:: yaml
 
@@ -230,35 +214,32 @@ You must specify ``retrieval_service_url`` in ``examples/sglang_multiturn/config
          rate_limit: 120
          timeout: 30
 
-The retriever input/output formats are as follows. If your service
-parameters match, only modify ``retrieval_service_url``. You can also
-customize in ``search_r1_like_utils.py``.
+リトリーバーの入出力形式は以下の通りです。サービスパラメータが一致する場合は、``retrieval_service_url`` のみ変更してください。``search_r1_like_utils.py`` でカスタマイズすることも可能です。
 
 .. code:: python
 
-   Input format:
+   入力フォーマット:
    {
      "queries": ["What is Python?", "Tell me about neural networks."],
      "topk": 3,
      "return_scores": true
    }
 
-   Output format (when return_scores=True, similarity scores are returned):
+   出力フォーマット (return_scores=Trueの場合、類似度スコアが返されます):
    {
        "result": [
-           [   # Results for each query
+           [   # 各クエリの結果
                {
                    "document": doc, "score": score
                },
-               # ... more documents
+               # ... さらに多くのドキュメント
            ],
-           # ... results for other queries
+           # ... 他のクエリの結果
        ]
    }
 
-Notes
+注記
 -----
 
-1. The total training time is about 27 hours; meanwhile, the validation
-   dataset is very large (51 k), and each validation takes about 6000 s.
-   (Therefore, ``val_before_train=False`` by default)
+1. 合計トレーニング時間は約27時間です。一方、検証データセットは非常に大きく（51 k）、各検証に約6000秒かかります。（そのため、デフォルトで ``val_before_train=False`` になっています）
+```

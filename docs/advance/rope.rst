@@ -1,10 +1,10 @@
-RoPE Scaling override
+RoPE スケーリングの上書き
 =======================================
 
-Last updated: 05/14/2025.
+最終更新日: 05/14/2025.
 
-Some models such as `Qwen/Qwen2.5-7B-Instruct <https://huggingface.co/Qwen/Qwen2.5-7B-Instruct#processing-long-texts>`_ support RoPE Scaling but don't have it defined in their config.json file.
-For example, this model supports this configuration:
+`Qwen/Qwen2.5-7B-Instruct <https://huggingface.co/Qwen/Qwen2.5-7B-Instruct#processing-long-texts>`_ のような一部のモデルは RoPE スケーリングをサポートしていますが、その設定が `config.json` ファイルで定義されていません。
+たとえば、このモデルは次の設定をサポートしています。
 
 .. code:: python
 
@@ -19,9 +19,9 @@ For example, this model supports this configuration:
 
 
 
-In order to support a longer context for such models, you must override the model configs when starting the trainer.
+このようなモデルでより長いコンテキストをサポートするために、トレーナーを開始するときにモデルの設定を上書きする必要があります。
 
-PPO example:
+PPO の例:
 
 .. code:: bash
 
@@ -30,7 +30,7 @@ PPO example:
     +actor_rollout_ref.model.override_config.rope_scaling.original_max_position_embeddings=32768 \
 
 
-And for the critic model
+そして、クリティックモデルの場合
 
 .. code:: bash
 

@@ -1,41 +1,39 @@
-Multinode Training
-==================
+マルチノードでのトレーニング
+==================================
 
-Last updated: 06/10/2025.
-
-.. _wuxibin89: https://github.com/wuxibin89
+最終更新日: 2025/06/10。
 
 Author: `Xibin Wu <https://github.com/wuxibin89>`_, `Yusheng Su <https://yushengsu-thu.github.io/>`_.
 
-Option 1: Launch Manually
+オプション 1: 手動で起動
 ------------------------------
 
-Set up multinode ray cluster
+マルチノードの Ray クラスターを設定
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-1. Start head node with ``ray start --head --dashboard-host=0.0.0.0``, there're 2 address you should care about:
+1. ``ray start --head --dashboard-host=0.0.0.0`` でヘッドノードを起動します。ここで重要となるアドレスは 2 つあります。
 
-- GCS address: ``ray start --address=<address>``, where worker node should connect to.
-- Dashboard address: ``<address>:8265``, where you should submit job to the cluster.
+- GCS アドレス: ワーカーノードが接続するために使用する ``ray start --address=<address>`` の `<address>`。
+- ダッシュボードアドレス: クラスターにジョブを投入するために使用する `<address>:8265`。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/head.png?raw=true
 
-2. Start worker node with ``ray start --address=<address>`` you get above.
+2. 上記で取得した `<address>` を使用して ``ray start --address=<address>`` でワーカーノードを起動します。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/worker.png?raw=true
 
-3. Now you should see the cluster have 2 nodes with ``ray status``.
+3. ``ray status`` を実行すると、クラスターが 2 ノードで構成されていることが確認できます。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/status.png?raw=true
 
-4. Additionally, you can access dashboard in the browser with the address you get above. 
+4. さらに、ブラウザで取得したアドレスを使用してダッシュボードにアクセスすることも可能です。
 
-*Firewall rules maybe need configure to access the dashboard, if there's any trouble, please contact your network administrator.*
+*ダッシュボードにアクセスするにはファイアウォールルールの設定が必要になる場合があります。問題が発生した場合は、ネットワーク管理者に連絡してください。*
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/overview.png?raw=true
 
-Submit job to ray cluster
+Ray クラスターにジョブを投入
 ~~~~~~~~~~~~~~~~~~~~~~~~~
-1. Submit ray job to cluster with the dashboard address you get above.
+1. 取得したダッシュボードアドレスを使用して、Ray ジョブをクラスターに投入します。
 
 .. code-block:: bash
 
@@ -50,37 +48,37 @@ Submit job to ray cluster
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/submit.png?raw=true
 
-2. Then you can check the job status with the following commands:
+2. 次のコマンドでジョブのステータスを確認できます。
 
-- ray job list: list all jobs submitted to the cluster.
-- ray job logs <Submission ID>: query the logs of the job.
-- ray job status <Submission ID>: query the status of the job.
-- ray job stop <Submission ID>: request the job to be stopped.
-- ray job list | grep submission_id | grep JobStatus | grep RUNNING | grep -oP 'raysubmit_[^'\''"]+' | head -n 1: get the latest job submission ID of the running job.
-- ray job logs <Submission ID> --follow: added ``--follow`` parameter to ray job logs command to enable continuous log streaming.
+- ray job list: クラスターに投入されたすべてのジョブを一覧表示します。
+- ray job logs <Submission ID>: ジョブのログを照会します。
+- ray job status <Submission ID>: ジョブのステータスを照会します。
+- ray job stop <Submission ID>: ジョブの停止を要求します。
+- ray job list | grep submission_id | grep JobStatus | grep RUNNING | grep -oP 'raysubmit_[^'\''"]+' | head -n 1: 実行中の最新のジョブ投入 ID を取得します。
+- ray job logs <Submission ID> --follow: ``--follow`` パラメータを ray job logs コマンドに追加することで、連続的なログストリーミングを有効にできます。
 
-3. You can also access driver/task/actor logs in ``/tmp/ray/session_latest/logs/``, driver log is ``job-driver-raysubmit_<Submission ID>.log``.
+3. ドライバー/タスク/アクターのログは ``/tmp/ray/session_latest/logs/`` からもアクセス可能で、ドライバーログは ``job-driver-raysubmit_<Submission ID>.log`` です。
 
-4. We strongly recommend you to view job detail from dashboard in multinode training, because it provide more structure way to view the job information.
+4. マルチノードトレーニングにおいては、ジョブ情報をより構造化された方法で確認できるため、ダッシュボードからジョブの詳細を確認することを強く推奨します。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/job.png?raw=true
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/job_detail.png?raw=true
 
-Option 2: Launch via SkyPilot on Kubernetes or clouds
+オプション 2: Kubernetes またはクラウド上の SkyPilot 経由で起動
 ------------------------------------------------------
 
 .. note::
-   Ready-to-use SkyPilot example configurations are available in the `examples/skypilot/ <https://github.com/volcengine/verl/tree/main/examples/skypilot>`_ directory:
+   すぐに使用できる SkyPilot のサンプル設定は、ディレクトリ `examples/skypilot/ <https://github.com/volcengine/verl/tree/main/examples/skypilot>`_ にあります。
    
-   - ``verl-ppo.yaml`` - PPO training with GSM8K dataset
-   - ``verl-grpo.yaml`` - GRPO training with MATH dataset  
-   - ``verl-multiturn-tools.yaml`` - Multi-turn tool usage training
+   - ``verl-ppo.yaml`` - GSM8K データセットを使用した PPO トレーニング
+   - ``verl-grpo.yaml`` - MATH データセットを使用した GRPO トレーニング  
+   - ``verl-multiturn-tools.yaml`` - マルチターンツール使用のトレーニング
    
-   See the `SkyPilot examples README <https://github.com/volcengine/verl/tree/main/examples/skypilot>`_ for detailed usage instructions.
+   詳細な使用方法については、`SkyPilot examples README <https://github.com/volcengine/verl/tree/main/examples/skypilot>`_ を参照してください。
 
-Step 1: Setup SkyPilot
+ステップ 1: SkyPilot のセットアップ
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-SkyPilot can support different clouds, here we use GCP as example. `install skypilot <https://docs.skypilot.co/en/latest/getting-started/installation.html>`_
+SkyPilot はさまざまなクラウドをサポートできます。ここでは GCP を例として使用します。`skypilot のインストール <https://docs.skypilot.co/en/latest/getting-started/installation.html>`_
 
 .. code-block:: bash
 
@@ -91,16 +89,16 @@ SkyPilot can support different clouds, here we use GCP as example. `install skyp
     conda install -c conda-forge google-cloud-sdk
     gcloud init
 
-    # Run this if you don't have a credential file.
-    # This will generate ~/.config/gcloud/application_default_credentials.json.
+    # 認証ファイルがない場合に実行します。
+    # これにより ~/.config/gcloud/application_default_credentials.json が生成されます。
     gcloud auth application-default login
 
-    # Check if the GCP credential is correctly setup.
+    # GCP 認証情報が正しく設定されているか確認します。
     sky check gcp
 
 .. image:: https://github.com/yottalabsai/open-source/blob/main/static/verl/setup_skypilot.png?raw=true
 
-Step 2: Prepare dataset
+ステップ 2: データセットの準備
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: bash
@@ -110,77 +108,77 @@ Step 2: Prepare dataset
    python3 gsm8k.py --local_save_dir ~/data/gsm8k
 
 
-Step 3: Submit a job with SkyPilot
+ステップ 3: SkyPilot を使用したジョブの投入
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-1. Create a SkyPilot YAML ``verl-cluster.yml`` with the following content:
+1. 次の内容で SkyPilot YAML ``verl-cluster.yml`` を作成します。
 
-.. parsed-literal:: workdir: .  will sync all the data in the current dir to the remote cluster.
+.. parsed-literal:: workdir: .  カレントディレクトリのすべてのデータをリモートクラスターに同期します。
 
 .. code-block:: yaml
 
    resources:
-     accelerators: L4:1 # every node has 1 L4 GPU
+     accelerators: L4:1 # 各ノードに 1 基の L4 GPU
      image_id: docker:verlai/verl:base-verl0.5-cu126-cudnn9.8-torch2.7.0-fa2.7.4
-     memory: 64+        # every node has 64 GB memory
-     ports: 8265        # expose port for ray dashboard
+     memory: 64+        # 各ノードに 64 GB メモリ
+     ports: 8265        # Ray ダッシュボード用のポートを開放
 
-   num_nodes: 2         # cluster size
+   num_nodes: 2         # クラスターサイズ
 
-   # --------------- Work Directory Synchronization (workdir) ---------------
-   # Defines the local working directory to be synchronized to the remote cluster.
-   # Here, '.' means synchronizing the directory where the sky submit command is currently run.
+   # --------------- 作業ディレクトリの同期 (workdir) ---------------
+   # リモートクラスターに同期するローカルの作業ディレクトリを定義します。
+   # ここで '.' は、sky submit コマンドが現在実行されているディレクトリを同期することを意味します。
    workdir: .
 
    # --------------- (secrets) ---------------
    secrets:
-     ## your wandb api key ##
+     ## wandb API キー ##
      WANDB_API_KEY: null
 
-   # --------------- File Mounts/Data Upload (file_mounts) ---------------
-   # If your dataset (gsm8k folder) is local, it needs to be uploaded to the remote cluster.
+   # --------------- ファイルマウント/データアップロード (file_mounts) ---------------
+   # データセット (gsm8k フォルダー) がローカルにある場合、リモートクラスターにアップロードする必要があります。
    file_mounts:
-     # Remote path (relative to remote user's home directory): Local path
+     # リモートパス (リモートユーザーのホームディレクトリからの相対パス): ローカルパス
      # /remote/dir1/file: /local/dir1/file
      data/gsm8k: ~/data/gsm8k
 
-   # --------------- Environment Setup (setup) ---------------
-   # Commands run on each node of the remote cluster to set up the environment (e.g., install dependencies). These are run directly inside Docker.
+   # --------------- 環境設定 (setup) ---------------
+   # リモートクラスターの各ノードで実行され、環境を設定するコマンド (例: 依存関係のインストール)。これらは Docker 内で直接実行されます。
    setup: |
      rm -rf verl
      git clone https://github.com/volcengine/verl.git
      cd verl
      pip3 install -v -e .[vllm]
 
-   # --------------- Run Command (run) ---------------
-   # The actual task commands to be executed on the remote cluster.
-   # This script will first start the Ray cluster (different ray start commands are executed on Head and Worker nodes).
-   # Then, your training script will only be run on the Head node (SKYPILOT_NODE_RANK == 0).
+   # --------------- 実行コマンド (run) ---------------
+   # リモートクラスターで実際に実行されるタスクコマンド。
+   # このスクリプトは、まず Ray クラスターを起動します (ヘッドノードとワーカーノードで実行される Ray start コマンドは異なります)。
+   # その後、トレーニングスクリプトはヘッドノードでのみ実行されます (SKYPILOT_NODE_RANK == 0)。
    run: |
-     # Get the Head node's IP and total number of nodes (environment variables injected by SkyPilot).
+     # SkyPilot によって注入される環境変数からヘッドノードの IP とノード総数を取得します。
      head_ip=`echo "$SKYPILOT_NODE_IPS" | head -n1`
-     num_nodes=`echo "$SKYPILOT_NODE_IPS" | wc -l` # Here num_nodes should be equal to 2.
+     num_nodes=`echo "$SKYPILOT_NODE_IPS" | wc -l` # ここでは num_nodes は 2 になるはずです。
 
-     # login wandb
+     # wandb ログイン
      python3 -c "import wandb; wandb.login(relogin=True, key='$WANDB_API_KEY')"
 
-     # Start Ray based on node role (Head=0, Worker>0).
-     # This logic is a standard Ray cluster startup script.
+     # ノードの役割に基づいて Ray を起動します (Head=0, Worker>0)。
+     # このロジックは標準的な Ray クラスター起動スクリプトです。
      if [ "$SKYPILOT_NODE_RANK" == "0" ]; then
-       # Head node starts Ray Head.
+       # ヘッドノードが Ray Head を起動します。
        echo "Starting Ray head node..."
-       # Check if a Ray Head is already running to avoid duplicate starts.
+       # 重複起動を防ぐために、Ray Head が既に実行されていないか確認します。
        ps aux | grep ray | grep 6379 &> /dev/null ||  ray start --head --disable-usage-stats \
              --port=6379 \
              --dashboard-host=0.0.0.0 \
              --dashboard-port=8265
 
-       # Wait for all worker nodes to join the cluster.
+       # すべてのワーカーノードがクラスターに参加するのを待ちます。
        while [ $(ray nodes | grep NODE_ID | wc -l) -lt $num_nodes ]; do
          echo "Waiting for all nodes to join... ($(ray nodes | grep NODE_ID | wc -l)/$num_nodes)"
          sleep 5
        done
 
-       # Head node executes the training script.
+       # ヘッドノードがトレーニングスクリプトを実行します。
        echo "Executing training script on head node..."
 
        python3 -m verl.trainer.main_ppo \
@@ -214,19 +212,19 @@ Step 3: Submit a job with SkyPilot
         trainer.experiment_name=experiment_name_gsm8k
 
      else
-       # Wait for Ray Head to start.
-       sleep 10 # Increase waiting time to ensure Head finishes starting.
-       # Worker node starts Ray Worker.
+       # Ray Head の起動を待ちます。
+       sleep 10 # Head の起動完了を確実にするため、待機時間を増やします。
+       # ワーカーノードが Ray Worker を起動します。
        echo "Starting Ray worker node..."
 
-       # Check if a Ray Worker is already running to avoid duplicate starts.
+       # 重複起動を防ぐために、Ray Worker が既に実行されていないか確認します。
        ps aux | grep ray | grep $head_ip:6379 &> /dev/null || ray start --address $head_ip:6379 --disable-usage-stats
 
-       # Add sleep to after `ray start` to give ray enough time to daemonize
-       sleep 5 # Ensure Worker successfully connects to Head.
+       # Worker が Head に正常に接続する時間を確保するため、`ray start` の後にスリープを追加します。
+       sleep 5 # Worker が Head に正常に接続する時間を確保します。
      fi
 
-     # No commands are added to the Worker node here; the Worker's main task is to start Ray and wait for the Head node to assign tasks.
+     # ワーカーノードにはコマンドが追加されません。ワーカーの主なタスクは Ray を起動し、ヘッドノードからのタスク割り当てを待機することです。
      echo "Node setup and Ray start script finished for rank $SKYPILOT_NODE_RANK."
 
 
@@ -239,13 +237,13 @@ Step 3: Submit a job with SkyPilot
 .. image:: https://github.com/yottalabsai/open-source/blob/main/static/verl/running_job_1.png?raw=true
 .. image:: https://github.com/yottalabsai/open-source/blob/main/static/verl/finished.png?raw=true
 
-**Check the cluster on GCP**
+**GCP でクラスターを確認**
 
 .. image:: https://github.com/yottalabsai/open-source/blob/main/static/verl/gcp_instances.png?raw=true
 
-**Check Ray Dashboard**
+**Ray ダッシュボードを確認**
 
-We can see the cluster on the RAY Dashboard with the GCP head node:
+GCP のヘッドノードを使用して、RAY ダッシュボードでクラスターを確認できます。
 
 ```console
 $ sky status --endpoint 8265 verl
@@ -257,70 +255,64 @@ $ sky status --endpoint 8265 verl
 .. image:: https://github.com/yottalabsai/open-source/blob/main/static/verl/ray_dashboard_cluster.png?raw=true
 
 
-**Check the checkpoint of model**
+**モデルのチェックポイントを確認**
 
 .. code-block:: bash
 
-    # login the head node
+    # ヘッドノードにログイン
     ssh verl
-    # The global step will vary. Find the correct path from the training logs.
+    # グローバルステップは変動します。トレーニングログから正しいパスを見つけてください。
     cd ~/sky_workdir/checkpoints/verl_examples/gsm8k/
-    # Then list contents to find the checkpoint, e.g.:
+    # その後、内容をリストしてチェックポイントを見つけます。例:
     ls -R .
 
 .. image:: https://github.com/yottalabsai/open-source/blob/main/static/verl/saved_model.png?raw=true
 
 
-Option 3: Launch via Slurm
+オプション 3: Slurm 経由で起動
 ------------------------------
 
-Ray provides users with `this <https://docs.ray.io/en/latest/cluster/vms/user-guides/community/slurm.html>`_ official
-tutorial to start a Ray cluster on top of Slurm. We have verified the :doc:`GSM8K example<../examples/gsm8k_example>`
-on a Slurm cluster under a multi-node setting with the following steps.
+Ray は、Slurm 上で Ray クラスターを起動するための `こちら <https://docs.ray.io/en/latest/cluster/vms/user-guides/community/slurm.html>`_ の公式チュートリアルをユーザーに提供しています。私たちは、以下の手順でマルチノード設定の Slurm クラスター上で :doc:`GSM8K の例 <../examples/gsm8k_example>` を検証しました。
 
-1. [Optional] If your cluster support `Apptainer or Singularity <https://apptainer.org/docs/user/main/>`_ and you wish
-to use it, convert verl's Docker image to an Apptainer image. Alternatively, set up the environment with the package
-manager available on your cluster or use other container runtimes (e.g. through `Slurm's OCI support <https://slurm.schedmd.com/containers.html>`_) available to you.
+1. [オプション] クラスターが `Apptainer または Singularity <https://apptainer.org/docs/user/main/>`_ をサポートしており、それを使用したい場合は、Verl の Docker イメージを Apptainer イメージに変換します。または、クラスターで利用可能なパッケージマネージャーを使用して環境を設定するか、利用可能な他のコンテナーランタイム (例: `Slurm の OCI サポート <https://slurm.schedmd.com/containers.html>`_ 経由) を使用します。
 
 .. code:: bash
 
     apptainer pull /your/dest/dir/vemlp-th2.4.0-cu124-vllm0.6.3-ray2.10-te1.7-v0.0.3.sif docker://verlai/verl:vemlp-th2.4.0-cu124-vllm0.6.3-ray2.10-te1.7-v0.0.3
 
-2. Follow :doc:`GSM8K example<../examples/gsm8k_example>` to prepare the dataset and model checkpoints.
+2. データセットとモデルのチェックポイントを準備するには、:doc:`GSM8K の例 <../examples/gsm8k_example>` に従います。
 
-3. Modify `examples/slurm/ray_on_slurm.slurm <https://github.com/volcengine/verl/blob/main/examples/slurm/ray_on_slurm.slurm>`_ with your cluster's own information.
+3. `examples/slurm/ray_on_slurm.slurm <https://github.com/volcengine/verl/blob/main/examples/slurm/ray_on_slurm.slurm>`_ をクラスター固有の情報で変更します。
 
-4. Submit the job script to the Slurm cluster with `sbatch`.
+4. `sbatch` を使用してジョブスクリプトを Slurm クラスターに投入します。
 
-Please note that Slurm cluster setup may vary. If you encounter any issues, please refer to Ray's
-`Slurm user guide <https://docs.ray.io/en/latest/cluster/vms/user-guides/community/slurm.html>`_ for common caveats.
+Slurmクラスターの設定は異なる場合があることに注意してください。問題が発生した場合は、一般的な注意事項について Ray の `Slurm ユーザーガイド <https://docs.ray.io/en/latest/cluster/vms/user-guides/community/slurm.html>`_ を参照してください。
 
-If you changed Slurm resource specifications, please make sure to update the environment variables in the job script if necessary.
+Slurm リソースの仕様を変更した場合は、必要に応じてジョブスクリプト内の環境変数を更新してください。
 
 
-Option 4: Launch via dstack
+オプション 4: dstack 経由で起動
 ------------------------------
 
-`dstackai/dstack <https://github.com/dstackai/dstack>`_ is an open-source container orchestrator that simplifies distributed training across cloud providers and on-premises environments
-without the need to use K8S or Slurm.
+`dstackai/dstack <https://github.com/dstackai/dstack>`_ は、K8S や Slurm を使用せずに、クラウドプロバイダーやオンプレミス環境全体で分散トレーニングを簡素化するオープンソースのコンテナーオーケストレーターです。
 
-Prerequisite
+前提条件
 ~~~~~~~~~~~~
-Once dstack is `installed <https://dstack.ai/docs/installation>`_, initialize the directory as a repo with ``dstack init``. 
+dstack が `インストール <https://dstack.ai/docs/installation>`_ されたら、``dstack init`` でディレクトリをリポジトリとして初期化します。
 
 .. code-block:: bash
 
     mkdir myproject && cd myproject
     dstack init
 
-**Create a fleet**
+**フリートの作成**
 
-Before submitting distributed training jobs, create a `dstack` `fleet <https://dstack.ai/docs/concepts/fleets>`_.
+分散トレーニングジョブを投入する前に、`dstack` の `フリート <https://dstack.ai/docs/concepts/fleets>`_ を作成します。
 
-Run a Ray cluster task
+Ray クラスタータスクの実行
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Once the fleet is created, define a Ray cluster task, e.g. in ``ray-cluster.dstack.yml``:
+フリートが作成されたら、Ray クラスタータスクを定義します。例: ``ray-cluster.dstack.yml``:
 
 .. code-block:: yaml
 
@@ -349,7 +341,7 @@ Once the fleet is created, define a Ray cluster task, e.g. in ``ray-cluster.dsta
             ray start --address=$DSTACK_MASTER_NODE_IP:6379
         fi
 
-    # Expose Ray dashboard port
+    # Ray ダッシュボードポートを開放
     ports:
         - 8265
 
@@ -357,28 +349,28 @@ Once the fleet is created, define a Ray cluster task, e.g. in ``ray-cluster.dsta
         gpu: 80GB:8
         shm_size: 128GB
 
-    # Save checkpoints on the instance
+    # インスタンス上のチェックポイントを保存
     volumes:
         - /checkpoints:/checkpoints
 
-Now, if you run this task via `dstack apply`, it will automatically forward the Ray's dashboard port to `localhost:8265`.
+ここで、`dstack apply` を実行すると、Ray のダッシュボードポートが自動的に `localhost:8265` に転送されます。
 
 .. code-block:: bash
 
     dstack apply -f ray-cluster.dstack.yml
 
-As long as the `dstack apply` is attached, you can use `localhost:8265` to submit Ray jobs for execution
+`dstack apply` がアタッチされている限り、`localhost:8265` を使用して Ray ジョブを投入し、実行させることができます。
 
-Submit Ray jobs
+Ray ジョブの投入
 ~~~~~~~~~~~~~~~
 
-Before you can submit Ray jobs, ensure to install `ray` locally:
+Ray ジョブを投入する前に、ローカルに `ray` をインストールする必要があります。
    
 .. code-block:: shell
 
     pip install ray
 
-Now you can submit the training job to the Ray cluster which is available at ``localhost:8265``:
+これで、`localhost:8265` で利用可能な Ray クラスターにトレーニングジョブを投入できます。
    
 .. code-block:: shell
 
@@ -414,121 +406,120 @@ Now you can submit the training job to the Ray cluster which is available at ``l
         trainer.resume_mode=disable
 
 
-For more details on how `dstack` works, check out its `documentation <https://dstack.ai/docs>`_.
+dstack の動作の詳細については、その `ドキュメンテーション <https://dstack.ai/docs>`_ を確認してください。
 
-How to debug?
+デバッグ方法
 ---------------------
 
 
-Ray Distributed Debugger VSCode Extension (Recommended)
+Ray 分散デバッガー VSCode 拡張機能 (推奨)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-1. Starting with Ray 2.39, Anyscale has introduced the `Ray Distributed Debugger <https://docs.ray.io/en/latest/ray-observability/ray-distributed-debugger.html>`_ VSCode extension. Follow the extension’s installation instructions, then add your cluster using the dashboard URL you obtained earlier.
+1. Ray 2.39 以降では、Anyscale が `Ray 分散デバッガー <https://docs.ray.io/en/latest/ray-observability/ray-distributed-debugger.html>`_ VSCode 拡張機能を導入しました。拡張機能のインストール手順に従ってから、取得したダッシュボード URL を使用してクラスターを追加します。
 
    .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/debugger.png?raw=true
-      :alt: Ray Distributed Debugger VSCode extension screenshot
+      :alt: Ray 分散デバッガー VSCode 拡張機能のスクリーンショット
 
-2. Prerequisites.
+2. 前提条件。
 
-   Ensure the following are installed (see the extension README for more detail):
+   以下がインストールされていることを確認してください (詳細については拡張機能の README を参照)。
 
    - Visual Studio Code  
-   - `ray[default]` >= 2.9.1  
-   - `debugpy` >= 1.8.0  
+   - `ray[default]` >= 2.9.1  
+   - `debugpy` >= 1.8.0  
 
    .. image:: https://github.com/aoshen524/verl/blob/main/docs/start/c7098b755ff689859837773a916c857.png?raw=true
-      :alt: VSCode with Ray prerequisites
+      :alt: VSCode と Ray の前提条件
 
-3. Environment Variables.
+3. 環境変数。
 
-   To enable post‑mortem debugging, set:
+   ポストモーテムデバッグを有効にするには、以下を設定します。
 
    .. code-block:: bash
 
       export RAY_DEBUG_POST_MORTEM=1
 
-   .. admonition:: Note
+   .. admonition:: 注意
       :class: important
 
-      Be sure to remove any legacy flags before starting Ray:
+      Ray を起動する前に、レガシーフラグをすべて削除してください。
 
       - `RAY_DEBUG=legacy`  
       - `--ray-debugger-external`
 
-4. Configuring BreakpointsSet up breakpoint() in your code, and submit job to cluster. Then the extension will show the breakpoint information.
+4. ブレークポイントの設定コード内に `breakpoint()` を挿入し、クラスターにジョブを投入します。その後、拡張機能にブレークポイント情報が表示されます。
 
+   1. リモート関数内に `breakpoint()` 呼び出しを挿入します。  
+   2. クラスターにジョブを投入します。  
 
-   1. Insert `breakpoint()` calls into your remote functions.  
-   2. Submit your job to the cluster.  
-
-   The extension will detect active breakpoints and display them in VSCode.
+   拡張機能はアクティブなブレークポイントを検出し、VSCode に表示します。
 
    .. image:: https://github.com/aoshen524/verl/blob/main/docs/start/4ddad74395c79a1402331c0ce73316f.png?raw=true
-      :alt: Detected breakpoint in VSCode
+      :alt: VSCode で検出されたブレークポイント
 
-   **Note:** Breakpoints are only supported inside functions decorated with `@ray.remote`.
+   **注意:** ブレークポイントは、`@ray.remote` でデコレートされた関数内でのみサポートされます。
 
-5. Launching the Debugger.
+5. デバッガーの起動。
 
-   Run your job directly from the command line (do not use a `launch.json`):
+   コマンドラインから直接ジョブを実行します (``launch.json`` は使用しないでください)。
 
    .. code-block:: bash
 
       python job.py
 
-6. Attaching to a Breakpoint.
+6. ブレークポイントへのアタッチ。
 
- Once the process hits the first `breakpoint()`, click the Ray Distributed Debugger icon in the VSCode sidebar to attach the debugger.
+   プロセスが最初の `breakpoint()` に到達したら、VSCode サイドバーにある Ray Distributed Debugger アイコンをクリックしてデバッガーにアタッチします。
 
    .. image:: https://github.com/aoshen524/verl/blob/main/docs/start/4ddad74395c79a1402331c0ce73316f.png?raw=true
-      :alt: Attaching VSCode debugger to Ray process
+      :alt: VSCode デバッガーを Ray プロセスにアタッチ中
 
-7. Debugging With Multiple breakpoint().
+7. 複数の breakpoint() を使用したデバッグ。
 
-   For each subsequent task, first disconnect the current debugger session, then click the extension icon again to attach to the next breakpoint.
+   後続のタスクについては、現在のデバッガーセッションを切断してから、拡張機能アイコンを再度クリックして次のブレークポイントにアタッチします。
 
    .. image:: https://github.com/aoshen524/verl/blob/main/docs/start/6e83c910a62c82fecb89c6619e001cd.png?raw=true
-      :alt: Disconnecting and reconnecting the debugger
+      :alt: デバッガーの切断と再接続
 
-Legacy Ray Debugger
+レガシー Ray デバッガー
 ~~~~~~~~~~~~~~~~~~~
-1. Ray has a builtin legacy `debugger <https://docs.ray.io/en/latest/ray-observability/user-guides/debug-apps/ray-debugging.html>`_ that allows you to debug your distributed applications. To enable debugger, start ray cluster with ``RAY_DEBUG=legacy`` and ``--ray-debugger-external``.
+1. Ray には、分散アプリケーションのデバッグを可能にする組み込みのレガシー `デバッガー <https://docs.ray.io/en/latest/ray-observability/user-guides/debug-apps/ray-debugging.html>`_ があります。デバッガーを有効にするには、Ray クラスターを ``RAY_DEBUG=legacy`` および ``--ray-debugger-external`` で起動します。
 
 .. code-block:: bash
 
-    # start head node
+    # ヘッドノードの起動
     RAY_DEBUG=legacy ray start --head --dashboard-host=0.0.0.0 --ray-debugger-external
-    # start worker node
+    # ワーカーノードの起動
     RAY_DEBUG=legacy ray start --address='10.124.46.192:6379' --ray-debugger-external
 
-2. Set up breakpoint in your code, and submit job to cluster. Then run ``ray debug`` to wait breakpoint:
+2. コード内に breakpoint() を設定し、クラスターにジョブを投入します。その後、``ray debug`` を実行してブレークポイントを待ちます。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/legacy.png?raw=true
 
 
-Multi-node training on AMD clusters
+AMD クラスターでのマルチノードトレーニング
 ---------------------------------------------------------------------------------------
 
-If you want to run multi-node training with slurm with Docker/Podman container on AMD Cluster, you can use the following script. 
+Slurm を使用して、Docker/Podman コンテナーで AMD クラスター上でマルチノードトレーニングを実行したい場合は、次のスクリプトを使用できます。
 
-If you encounter any issues in using AMD GPUs running verl, please contact `Yusheng Su <https://yushengsu-thu.github.io/>`_.
+AMD GPU を使用して verl を実行する際に問題が発生した場合は、`Yusheng Su <https://yushengsu-thu.github.io/>`_ に連絡してください。
 
 .. note::
-    1. You need to use ``podman`` or ``docker`` in the following script. We will release the apptainer script later.
-    2. If you want to use ``podman``, you just replace ``docker`` with ``podman`` in the following script.
+    1. 次のスクリプトでは ``podman`` または ``docker`` を使用する必要があります。Apptainer スクリプトは後日リリースします。
+    2. ``podman`` を使用したい場合は、スクリプト内の ``docker`` を ``podman`` に置き換えてください。
 
-The script includes the following steps:
+スクリプトには以下のステップが含まれます。
 
-1. SLURM Configuration
-2. Environment Setup
-3. Docker/Podman Container Setup
-4. Ray Cluster Initialization
-5. Data Preprocessing
-6. Model Setup
-7. Training Launch
+1. SLURM 設定
+2. 環境設定
+3. Docker/Podman コンテナー設定
+4. Ray クラスター初期化
+5. データ前処理
+6. モデル設定
+7. トレーニング起動
 
 
-slurm_script.sh
+slurm\_script.sh
 ~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: bash
@@ -547,17 +538,17 @@ slurm_script.sh
     #SBATCH --nodelist=gpu-[0,1]
 
 
-    # load necessary modules
-    ### Run this setup
-    # [Cluster]: Use docker
+    # 必要なモジュールのロード
+    ### このセットアップを実行
+    # [クラスター]: docker を使用
     # docker pull docker.io/rocm/vllm:rocm6.2_mi300_ubuntu20.04_py3.9_vllm_0.6.4
 
 
     ##########################################################################
-    ###The following setting should be set in different project and cluster###
+    ###次の設定は、異なるプロジェクトとクラスターで設定する必要があります###
     ##########################################################################
 
-    ### Project
+    ### プロジェクト
     CONTAINER_NAME="multinode_verl_training"
     IMG="verl.rocm"
     DOCKERFILE="docker/Dockerfile.rocm"
@@ -566,7 +557,7 @@ slurm_script.sh
     export TRANSFORMERS_CACHE="${HOME}/.cache/huggingface"
     export HF_HOME=$TRANSFORMERS_CACHE
 
-    ### Cluster Network Setting
+    ### クラスターネットワーク設定
     export NCCL_DEBUG=TRACE
     export GPU_MAX_HW_QUEUES=2
     export TORCH_NCCL_HIGH_PRIORITY=1
@@ -582,37 +573,37 @@ slurm_script.sh
     export HSA_NO_SCRATCH_RECLAIM=1
     ##########################################################################
 
-    ### For rocm and training script
+    ### ROCm およびトレーニングスクリプト用
     export HIP_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
     export ROCR_VISIBLE_DEVICES=$HIP_VISIBLE_DEVICES
     export CUDA_VISIBLE_DEVICES=$HIP_VISIBLE_DEVICES
 
 
-    # Build and launch the Docker container
+    # Docker コンテナーのビルドと起動
     srun bash -c "
-        # Exit on any error
+        # エラー発生時に終了
         set -e 
 
-        # Clean up dangling images (images with <none> tag)
+        # ぶら下がっているイメージ (タグが <none> のイメージ) をクリーンアップします
         docker image prune -f
 
-        # Need to pull the docker first
+        # docker を事前にプルする必要があります
         docker pull docker.io/rocm/vllm:rocm6.2_mi300_ubuntu20.04_py3.9_vllm_0.6.4
         
-        if ! docker images --format "{{.Repository}}:{{.Tag}}" | grep -q "${IMG}"; then
+        if ! docker images --format \"{{.Repository}}:{{.Tag}}\" | grep -q \"${IMG}\"; then
             echo \"Building ${IMG} image...\"
             docker build -f \"${DOCKERFILE}\" -t \"${IMG}\" .
         else
             echo \"${IMG} image already exists, skipping build\"
         fi
 
-        # Removing old container if exists
+        # 既存のコンテナーを削除します
         docker rm \"${CONTAINER_NAME}\" 2>/dev/null || true
 
-        # Checking network devices
+        # ネットワークデバイスの確認
         ibdev2netdev
 
-        # Launch the docker
+        # docker の起動
         docker run --rm -d \
         -e HYDRA_FULL_ERROR=1 \
         -e HIP_VISIBLE_DEVICES=${HIP_VISIBLE_DEVICES} \
@@ -642,7 +633,7 @@ slurm_script.sh
         --privileged \
         -v \${HOME}:\${HOME} \
         -v \${HOME}/.ssh:/root/.ssh \
-        -w "${verl_workdir}" \
+        -w \"${verl_workdir}\" \
         --shm-size 128G \
         --name \"${CONTAINER_NAME}\" \
         \"${IMG}\" \
@@ -650,23 +641,23 @@ slurm_script.sh
 
         echo \"Container setup completed\"
     "
-        # (Optional): If you do not want to root mode and require assign yuorself as the user
-        # Please add `-e HOST_UID=$(id -u)` and `-e HOST_GID=$(id -g)` into the above docker launch script. 
+        # (オプション): ルートモードを希望せず、ユーザーを自分で指定する必要がある場合
+        # 上記の docker launch スクリプトに `-e HOST_UID=$(id -u)` および `-e HOST_GID=$(id -g)` を追加してください。 
 
 
 
 
 
-    ### Ray launch the nodes before training
+    ### トレーニングの前に Ray を起動します
 
-    # Getting the node names
+    # ノード名の取得
     nodes_array=($(scontrol show hostnames "$SLURM_JOB_NODELIST" | tr '\n' ' '))
 
     head_node=${nodes_array[0]}
     head_node_ip=$(srun --nodes=1 --ntasks=1 -w "$head_node" hostname --ip-address)
 
-    # if we detect a space character in the head node IP, we'll
-    # convert it to an ipv4 address. This step is optional.
+    # head node の IP にスペース文字が含まれていることが検出された場合、
+    # ipv4 アドレスに変換します。このステップはオプションです。
     if [[ "$head_node_ip" == *" "* ]]; then
         IFS=' ' read -ra ADDR <<<"$head_node_ip"
     if [[ ${#ADDR[0]} -gt 16 ]]; then
@@ -682,9 +673,9 @@ slurm_script.sh
     export ip_head
     echo "IP Head: $ip_head"
 
-    # make sure we set environment variables before Ray initialization
+    # Ray 初期化前に環境変数を設定する必要があります
 
-    # Print out all env variables
+    # すべての環境変数の出力
     printenv
 
     echo "Starting HEAD at $head_node"
@@ -693,10 +684,10 @@ slurm_script.sh
             ray start --head --node-ip-address="$head_node_ip" --port=$port \
             --dashboard-port=8266 \
             --num-cpus "${SLURM_CPUS_PER_TASK}" --num-gpus "${SLURM_GPUS_PER_NODE}" --block &
-    # optional, though may be useful in certain versions of Ray < 1.0.
+    # オプションですが、特定のバージョンの Ray (< 1.0) では役立つ場合があります。
     sleep 10
 
-    # number of nodes other than the head node
+    # ヘッドノード以外のノード数
     worker_num=$((SLURM_JOB_NUM_NODES - 1))
 
     for ((i = 1; i <= worker_num; i++)); do
@@ -716,7 +707,7 @@ slurm_script.sh
 
 
 
-    # Ray initlization test (See whether any error in the above execution)
+    # Ray 初期化テスト (上記実行でエラーがないか確認します)
     echo "Testing Ray initialization in the slurm nodes..."
     docker exec "${CONTAINER_NAME}" python3 -c '
     import ray
@@ -737,7 +728,7 @@ slurm_script.sh
 
 
 
-    # Run data preprocessing
+    # データ前処理の実行
 
     echo "Starting data preprocessing..."
     docker exec "${CONTAINER_NAME}" \
@@ -750,13 +741,13 @@ slurm_script.sh
     train_files="../data/gsm8k/train.parquet"
     val_files="../data/gsm8k/test.parquet"
 
-    # Download and test model
+    # モデルのダウンロードとテスト
     echo "Loading model..."
     docker exec "${CONTAINER_NAME}" \
         python3 -c "import transformers; transformers.pipeline('text-generation', model='Qwen/Qwen2-7B-Instruct')"
     MODEL_PATH="Qwen/Qwen2-7B-Instruct"
 
-    # Set model path after pipeline test
+    # pipeline テスト後にモデルパスを設定
     MODEL_PATH="Qwen/Qwen2.5-0.5B-Instruct"
 
     echo "== Data and model loading Done =="
@@ -811,11 +802,10 @@ slurm_script.sh
         trainer.total_epochs=15
 
 
-Run multi-node training with above slurm_script.sh
+上記 slurm\_script.sh を使用してマルチノードトレーニングを実行
 ~~~~~~~~~~~~~~~~~~~~
-Just sbatch your slurm_script.sh
+sbatch するだけです: slurm\_script.sh
 
 .. code-block:: bash
 
     sbatch slurm_script.sh
-

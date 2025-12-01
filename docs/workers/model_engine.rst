@@ -1,125 +1,95 @@
 Model Engine
 ============
 
-.. _vermouth: https://github.com/vermouth1992
-
 Author: `Chi Zhang <https://github.com/vermouth1992>`_
 
-Last updated: 09/25/2025.
+最終更新日: 09/25/2025.
 
-Current Support Matrix
+現在のサポートマトリックス
 ----------------------
 
 +----------+-----------+--------------+-------------+--------------------------+
-| Backends | Model     | Scalability  | Model       | Pain points              |
-|          | Supported |              | Definition  |                          |
+| バックエンド | サポートモデル | スケーラビリティ | モデル定義 | 課題点 |
+|          |           |              |             |                          |
 |          |           |              |             |                          |
 +==========+===========+==============+=============+==========================+
-| FSDP     | Day 1     | - Dense is OK| Huggingface | Monkey patch can be      |
-| +        | support   |              | + monkey    | easily impacted by       |
-| ulysses  | HF model  | - MoE is bad | patch       | transformers version     |
+| FSDP     | Day 1     | - Dense はOK | Huggingface | Monkey patchによって      |
+| +        | サポート    |              | + monkey    | transformersのバージョンに |
+| ulysses  | HF モデル  | - MoE はNG   | patch       |容易に影響を受ける         |
 +----------+-----------+--------------+-------------+--------------------------+
-| MCore    | Limited   | Best         | GPTModel    | Supporting new models is |
-|          |           |              | (One model  | difficult                |
-|          |           |              | for all)    |                          |
+| MCore    | 限定的      | 最良         | GPTModel    | 新しいモデルのサポートが     |
+|          |           |              | (全モデルに1つ | 難しい                   |
+|          |           |              | のモデル)   |                          |
 +----------+-----------+--------------+-------------+--------------------------+
 
--  We monkey patch attention function to support ulysses
--  We monkey patch VLM models to support FSDP with mixed data with and
-   without images
+-  ulysses をサポートするために、アテンション関数に monkey patch を適用します。
+-  FSDP で画像あり/なしの混合データをサポートするために、VLM モデルに monkey patch を適用します。
 
-Class Hierarchy
+クラス階層
 ---------------
 
-Note that all the workers and trainers run in **SPMD** mode. SFT/DPO/RM
-trainer is directly invoked by ``torchrun``. The Actor/Critic worker can
-also be invoked by a RayWorkerGroup and provides APIs to a single
-controller.
+すべてのワーカーとトレーナーは **SPMD** モードで実行されることに注意してください。SFT/DPO/RM トレーナーは ``torchrun`` によって直接呼び出されます。Actor/Critic ワーカーは RayWorkerGroup によって呼び出されることも可能で、単一のコントローラーに API を提供します。
 
--  Base Engine level: implement model init, optimizer init, lr scheduler
-   init, sharding, checkpoint manager.
--  Full Engine level: subclass base engine and implement
-   ``forward_step``.
--  Worker/SPMD trainer level: **engine agnostic**, implement training
-   logics using abstract engine APIs
+-  Base Engine レベル: モデルの初期化、オプティマイザの初期化、学習率スケジューラの初期化、シャーディング、チェックポイントマネージャを実装します。
+-  Full Engine レベル: ベースエンジンをサブクラス化し、``forward_step`` を実装します。
+-  Worker/SPMD トレーナーレベル: **エンジン非依存** であり、抽象的なエンジン API を使用してトレーニングロジックを実装します。
 
-RL trainer utilizes workers to construct HybridFlow program. This is out
-of the scope of model engine.
+RL トレーナーはワーカーを利用して HybridFlow プログラムを構築します。これはモデルエンジンのスコープ外です。
 
-Existing Model Types
+既存のモデルタイプ
 --------------------
 
 ========== ====================== ======================
-Model type Language model         Value model
+モデルタイプ 言語モデル           値モデル
 ========== ====================== ======================
-Input      text/image/video/audio text/image/video/audio
-Output     logits for next token  logits as value
+入力       text/image/video/audio text/image/video/audio
+出力       次のトークンのロジット   値としてのロジット
 ========== ====================== ======================
 
-Currently, we have two model types: language model and value model. We
-expect to expand the category to include Qwen-Omni family (output both
-text and audio) and VLA models.
+現在、言語モデルと値モデルの 2 種類のモデルタイプがあります。将来的には、(テキストとオーディオの両方を出力する) Qwen-Omni ファミリーや VLA モデルを含むようにカテゴリを拡張する予定です。
 
-Data Format
+データ形式
 -----------
 
-Currently, verl adopts left-right padding data format in RL trainer.
-This creates massive padding when the discrepancy between response
-length is large. We will start to implement no-padding format throughout
-the whole system.
+現在、``verl`` は RL トレーナーで左から右へのパディングデータ形式を採用しています。これは、応答長の不一致が大きい場合に大量のパディングを発生させます。システム全体でパディングなしの形式を実装し始めます。
 
 .. image:: https://github.com/vermouth1992/verl-data/blob/master/images/data_format.png?raw=true
    :alt: Data Format
 
-Here is the migration plan:
-- Implement no-padding format in engine
-- Add a transformation layer in Actor/Critic worker.
-- Replace Actor/Critic Worker in RL trainer
-- Implement no-padding throughput system
+移行計画は次のとおりです。
+- エンジンでパディングなしの形式を実装する
+- Actor/Critic ワーカーに変換レイヤーを追加する
+- RL トレーナー内の Actor/Critic ワーカーを置き換える
+- パディングなしのスループットシステムを実装する
 
-Checkpoint System
------------------
+チェックポイントシステム
+--------------------
 
 .. image:: https://github.com/vermouth1992/verl-data/blob/master/images/verl-ckpt.png?raw=true
    :alt: Model Engine Checkpoint System
 
-The engine constructs the model using huggingface config, then load
-weights from huggingface checkpoint. If the engine directly uses
-huggingface model definition, it can use function provided by
-``transformers``. Otherwise, each engine has to write their own
-checkpoint load logic (e.g.,
-`mbridge <https://github.com/ISEEKYAN/mbridge>`__). During model
-training, each engine has to implement save_checkpoint and
-load_checkpoint that save/load intermediate sharded checkpoint including
-model, optimizer and lr scheduler states. Each engine has to implement a
-checkpoint merge script, that merges the intermediate sharded checkpoint
-back to huggingface format.
+エンジンは Hugging Face の設定を使用してモデルを構築し、Hugging Face のチェックポイントから重みをロードします。エンジンが Hugging Face のモデル定義を直接使用する場合、``transformers`` によって提供される関数を使用できます。そうでない場合、各エンジンは独自のチェックポイントロードロジックを記述する必要があります (例: ``mbridge <https://github.com/ISEEKYAN/mbridge>`__)。モデルトレーニング中、各エンジンは、モデル、オプティマイザ、および学習率スケジューラの状態を保存する中間シャーディングされたチェックポイントを保存/ロードするために ``save_checkpoint`` および ``load_checkpoint`` を実装する必要があります。各エンジンは、中間シャーディングされたチェックポイントを Hugging Face 形式にマージするチェックポイントマージスクリプトを実装する必要があります。
 
 API
 ---
 
-A tentative model engine API can be found:
+暫定的なモデルエンジンの API は以下で確認できます。
 https://github.com/volcengine/verl/blob/main/verl/workers/engine/base.py#L24
 
-Extension
+拡張
 ---------
 
-Add a new backend
+新しいバックエンドの追加
 ~~~~~~~~~~~~~~~~~
 
--  Start a new folder under ``verl/workers/engine``. Then, implement
-   ``transformer_impl.py``. If you want to implement a non-transformer
-   model, please contact us in advance.
--  Add the engine config to the GSM8k SFT trainer script:
-   https://github.com/volcengine/verl/blob/main/tests/special_e2e/sft/run_sft_engine_gsm8k.sh
--  Invoke the tests with your backend:
-   https://github.com/volcengine/verl/blob/main/tests/special_e2e/sft/test_sft_engine_all.sh.
-   This test script will run various backends and various
-   configurations, and compare the loss and grad norm of the first step
-   to make sure they are close.
+- ``verl/workers/engine`` の下に新しいフォルダを作成し、``transformer_impl.py`` を実装します。トランスフォーマーモデルではないモデルを実装したい場合は、事前にご連絡ください。
+- エンジン設定を GSM8k SFT トレーナー スクリプトに追加します。
+  https://github.com/volcengine/verl/blob/main/tests/special_e2e/sft/run_sft_engine_gsm8k.sh
+- バックエンドを指定してテストを呼び出します。
+  https://github.com/volcengine/verl/blob/main/tests/special_e2e/sft/test_sft_engine_all.sh.
+  このテストスクリプトは、さまざまなバックエンドとさまざまな設定を実行し、最初のステップの損失と勾配ノルムを比較して、それらが近いことを確認します。
 
-Add a new model type
+新しいモデルタイプの追加
 ~~~~~~~~~~~~~~~~~~~~
 
--  This is mainly reserved for models whose the output is not just text
-   (e.g., Qwen3-Omni). Please discuss with us before you proceed.
+- これは主に、出力がテキストだけではないモデル (例: Qwen3-Omni) のために予約されています。続行する前に、私たちと相談してください。

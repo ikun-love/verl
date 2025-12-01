@@ -1,71 +1,57 @@
-Implement Reward Function for Dataset
-======================================
+データセットに対する報酬関数の実装
+=============================
 
-Last updated: 06/02/2025.
+最終更新日: 06/02/2025.
 
-For each dataset, we need to implement a reward function or utilize a reward model to compute the rewards for the generated responses.
-We already pre-implemented some reward functions in `reward_score directory <https://github.com/volcengine/verl/blob/main/verl/utils/reward_score>`_.
-You can also use customized reward functions.
+各データセットについて、生成された応答のスコアを計算するために、報酬関数を実装するか、報酬モデルを利用する必要があります。
+`reward_score` ディレクトリ内に、すでにいくつかの報酬関数を事前実装済みです。 こちらも参照してください。
+カスタマイズされた報酬関数を利用することも可能です。
 
-Currently, we support reward functions for GSM8k and MATH datasets. For RLHF datasets (e.g.,
-full_hh_rlhf) and Code Generation (e.g., APPS), we utilize reward model
-and SandBox (will opensource soon) for evaluation respectively.
+現在、GSM8k および MATH データセットに対する報酬関数をサポートしています。RLHF データセット（例: `full_hh_rlhf`）やコード生成（例: APPS）では、それぞれ報酬モデルおよび SandBox（近日中にオープンソース化予定）を評価に使用します。
 
-RewardManager
--------------
+`RewardManager`
+-----------------
 
-In the entrypoint of the PPO Post-Training script `main_ppo.py <https://github.com/volcengine/verl/blob/main/verl/trainer/main_ppo.py#L33>`_,
-we implement a ``RewardManager`` that utilize pre-implemented reward functions to compute the scores for each response.
+PPO 事後学習スクリプト `main_ppo.py` のエントリーポイントにおいて、`RewardManager` は事前実装された報酬関数を利用して、各応答のスコアを計算します。
 
-In the ``RewardManager``, we implemented a ``__call__`` function to
-compute the score for each response. 
-All the reward functions are executed by ``compute_score_fn``.
-The input is a ``DataProto``, which includes:
+`RewardManager` 内では、`__call__` 関数を実装して、各応答のスコアを計算します。
+すべての報酬関数は `compute_score_fn` によって実行されます。
+入力は `DataProto` であり、これには以下が含まれます：
 
-- ``input_ids``, ``attention_mask``: ``input_ids`` and ``attention_mask`` after applying
-  chat_template, including prompt and response
-- ``responses``: response tokens
-- ``ground_truth``: The ground truth string of the current prompt.
-  Stored in ``non_tensor_batch`` in the ``DataProto``, which should be
-  preprocessed in the parquet files.
-- ``data_source``: The dataset name of the current prompt. Stored in
-  ``non_tensor_batch`` in the ``DataProto``, which should be
-  preprocessed in the parquet files.
+- ``input_ids``, ``attention_mask``: chat\_template 適用後の `input_ids` および `attention_mask`（プロンプトと応答を含む）
+- ``responses``: 応答トークン
+- ``ground_truth``: 現在のプロンプトの正解（グラウンドトゥルース）文字列。
+  `DataProto` の `non_tensor_batch` に格納されており、parquet ファイルで前処理されている必要があります。
+- ``data_source``: 現在のプロンプトのデータセット名。
+  `DataProto` の `non_tensor_batch` に格納されており、parquet ファイルで前処理されている必要があります。
 
-After detokenize the responses, the responses string and the ground
-truth string will be input to the ``compute_score_fn`` to compute the
-score for each response.
+応答をデトークン化した後、応答文字列と正解文字列が `compute_score_fn` に入力され、各応答のスコアが計算されます。
 
-Reward Functions
-----------------
+報酬関数
+--------
 
-Pre-implemented
+事前実装済み
 ~~~~~~~~~~~~~~~
 
-We already pre-implemented some reward functions in `reward_score directory <https://github.com/volcengine/verl/blob/main/verl/utils/reward_score>`_.
+`reward_score` ディレクトリ内に、いくつかの報酬関数を事前実装済みです。
 
-- In the `GSM8k example <https://github.com/volcengine/verl/blob/main/verl/utils/reward_score/gsm8k.py>`_, we
-  force the response to output the final answer after four ####, then
-  use string matching to compare with the ground truth. If completely
-  correct, score 1 point; if the format is correct, score 0.1 points; if
-  the format is incorrect, score 0 points.
-- In the `MATH example <https://github.com/volcengine/verl/blob/main/verl/utils/reward_score/math.py>`_, we follow
-  the implementation in `lm-evaluation-harness repository <https://github.com/EleutherAI/lm-evaluation-harness/blob/main/lm_eval/tasks/hendrycks_math/utils.py>`_.
+- `GSM8k の例` では、応答が 4 つの `####` の後に最終解答を出力するように強制し、文字列マッチングを使用して正解と比較します。完全に正しければ 1 ポイント、フォーマットが正しければ 0.1 ポイント、フォーマットが不正解であれば 0 ポイントを付与します。
+- `MATH の例` では、`lm-evaluation-harness` リポジトリの `lm_eval/tasks/hendrycks_math/utils.py` の実装に従います。
 
-Customized
+カスタマイズ
 ~~~~~~~~~~
 
-You can implement customized reward functions in a separate file and specify them using ``custom_reward_function.path`` and ``custom_reward_function.name``. For the set of them, please refer to :ref:`config-explain-page`.
+カスタムの報酬関数を別のファイルで実装し、``custom_reward_function.path`` および ``custom_reward_function.name`` を使用して指定できます。これらの設定一覧については、:ref:`config-explain-page` を参照してください。
 
-The parameters of your reward function should be ``data_source``, ``solution_str``, ``ground_truth``, and ``extra_info``.
-For example:
+報酬関数のパラメータは、``data_source``, ``solution_str``, ``ground_truth``, および ``extra_info`` とする必要があります。
+例：
 
 .. code:: python
 
   def my_reward_fn(data_source, solution_str, ground_truth, extra_info=None):
     return len(solution_str)/100
 
-If you are testing only a single customized reward function, you can simply name it 'compute_score' and leave ``custom_reward_function.name`` unset.
+単一のカスタム報酬関数のみをテストする場合、単に名前を 'compute\_score' とし、``custom_reward_function.name`` を未設定のままにしておくことができます。
 
-To run multiple tests with different customized reward functions, you can modify both ``custom_reward_function.path`` and ``custom_reward_function.name`` for each trial. 
-For instance, you might create a single `my_reward.py` file and implement multiple reward functions within it. This way, for different trials, you only need to adjust ``custom_reward_function.name``, making it more convenient to conduct multiple tests within scripts.
+異なるカスタム報酬関数で複数のテストを実行するには、試行（trial）ごとに ``custom_reward_function.path`` と ``custom_reward_function.name`` の両方を変更できます。
+例えば、単一の `my_reward.py` ファイルを作成し、その中に複数の報酬関数を実装することができます。この方法であれば、異なる試行では ``custom_reward_function.name`` のみを調整するだけでよく、複数のテストをスクリプト内でより便利に実行できます。

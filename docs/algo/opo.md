@@ -1,33 +1,33 @@
-# On-Policy RL with Optimal Reward Baseline (OPO)
+# 最適報酬ベースラインを用いたオンポリシー強化学習 (OPO)
 
-Last updated: 06/02/2025.
+最終更新日: 06/02/2025.
 
-Loose on-policy constraints and suboptimal baselines in reinforcement learning often lead to training instability such as large policy shifts and entropy collapse. OPO addresses these challenges by using exact on-policy training with the theretically optimal reward baseline for advantage estimation. It achieves lower policy shifts and higher output entropy, encouraging more diverse and less repetitive responses.
+強化学習において、緩いオンポリシー制約や最適でないベースラインを使用すると、ポリシーの大幅な変化やエントロピーの崩壊といった学習の不安定化を招くことがよくあります。OPO は、アドバンテージ推定のために理論的に最適な報酬ベースラインを用いた正確なオンポリシー学習を行うことで、これらの課題に対処します。これにより、ポリシーのシフトを低減し、出力エントロピーを高く保つことができ、より多様で反復性の低い応答を促進します。
 
-OPO uses group sampling to generate multiple outputs for each input like GRPO. Unlike group-based algorithms which typically use the mean reward of a group as its baseline, OPO employs a theoretically optimal baseline: the length-weighted reward of the group. It also  omits the standard deviation normalization. By adopting these two key components, OPO enables the training of a single policy model with the objective of maximizing only the expected reward. For more detailes, refer to the original paper [On-Policy RL with Optimal Reward Baseline](https://arxiv.org/pdf/2505.23585).
+OPO は、GRPO と同様に、各入力に対して複数の出力を生成するためにグループサンプリングを使用します。通常、グループの平均報酬をベースラインとして使用するグループベースのアルゴリズムとは異なり、OPO は理論的に最適なベースライン、すなわち**長さで重み付けされたグループの報酬**を採用します。また、標準偏差正規化は省略されます。これらの 2 つの主要コンポーネントを採用することにより、OPO は単一のポリシーモデルの学習を可能にし、期待報酬の最大化のみを目的とします。詳細については、元の論文 [On-Policy RL with Optimal Reward Baseline](https://arxiv.org/pdf/2505.23585) を参照してください。
 
-## Key Components
+## 主要コンポーネント
 
-- Exact On-Policy Training: always generates responses from the current policy, without using any pre-generated data or off-policy data.
-- Optimal Reward Baseline: uses a length-weighted reward of the group as the baseline for normalizing the rewards.
+- **正確なオンポリシー学習 (Exact On-Policy Training)**: 事前生成されたデータやオフポリシーデータを使用せず、常に現在のポリシーから応答を生成します。
+- **最適な報酬ベースライン (Optimal Reward Baseline)**: 報酬を正規化するためのベースラインとして、グループの長さで重み付けされた報酬を使用します。
 
-## Configuration
+## 設定
 
-To configure OPO within the framework, use the following YAML settings. These parameters are crucial for enabling exact on-policy training and activating the optimal reward baseline.
+フレームワーク内で OPO を設定するには、以下の YAML 設定を使用します。これらのパラメータは、正確なオンポリシー学習を有効にし、最適な報酬ベースラインをアクティブにするために重要です。
 
 ```yaml
 algorithm:
-  adv_estimator: opo  # Use OPO for optimal reward baseline 
+  adv_estimator: opo  # 最適な報酬ベースラインとして OPO を使用
 data:
   train_batch_size: 1024
 actor_rollout_ref:
   actor:
-    ppo_mini_batch_size: 1024 # ppo_mini_batch_size should equal to train_batch_size to enable exact on-policy training
-    entropy_coeff: 0 # disable entropy regularization
-    use_kl_loss: False # disable kl regularization
+    ppo_mini_batch_size: 1024 # 正確なオンポリシー学習を有効にするには、ppo_mini_batch_size は train_batch_size と等しくする必要があります
+    entropy_coeff: 0 # エントロピー正則化を無効化
+    use_kl_loss: False # KL正則化を無効化
     kl_loss_coef: 0 
 ```
 
-## Advanced Extensions
+## 高度な拡張機能
 
-OPO can also be extended to other algorithms like RLOO and Reinforce++. It just needs to adjust their configurations to enable exact on-policy training and incorporate the optimal length-weighted reward baseline with minimal modifications to their advantage estimation functions.
+OPO は、RLOO や Reinforce++ のような他のアルゴリズムにも拡張できます。アドバンテージ推定関数に対して最小限の変更を加えるだけで、正確なオンポリシー学習を有効にし、最適な長さ重み付け報酬ベースラインを組み込むように各アルゴリズムの設定を調整する必要があります。

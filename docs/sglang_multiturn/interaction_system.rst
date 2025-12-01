@@ -1,65 +1,65 @@
 Interaction System for Multi-turn RL Training
 =============================================
 
-Last updated: 06/25/2025.
+最終更新日: 06/25/2025.
 
-Overview
+概要
 --------
 
-The verl interaction system enables dynamic, multi-turn conversational feedback during reinforcement learning training. This system allows models to engage in iterative problem-solving scenarios where interaction agents can provide corrective feedback, guidance, or evaluation based on the model's responses.
+`verl` のインタラクションシステムは、強化学習トレーニング中の動的でマルチターンな対話型フィードバックを可能にします。このシステムにより、モデルは反復的な問題解決シナリオに関与でき、インタラクションエージェントがモデルの応答に基づいて修正フィードバック、ガイダンス、または評価を提供できるようになります。
 
-**New in Multi-Interaction Support**: The system now supports multiple named interactions within a single training session, enabling sophisticated training scenarios where different samples can use different interaction strategies. This allows for curriculum learning, domain-specific feedback, and flexible agent switching at the sample level.
+**マルチインタラクションサポートの新規点**: このシステムは、単一のトレーニングセッション内での複数の名前付きインタラクションをサポートするようになりました。これにより、異なるサンプルが異なるインタラクション戦略を使用できる洗練されたトレーニングシナリオが可能になります。これにより、カリキュラム学習、ドメイン固有のフィードバック、およびサンプルレベルでの柔軟なエージェント切り替えが可能になります。
 
-Key features:
+主な機能:
 
-- **Async-based Architecture**: Non-blocking interaction processing for distributed training
-- **Instance Management**: Stateful session handling with unique instance IDs for concurrent interactions
-- **SGLang Integration**: Seamless integration with SGLang rollout system for multi-turn conversations
-- **Configuration-driven**: Dynamic agent loading via YAML configuration files
-- **Multi-Interaction Support**: Registry system enabling multiple named interactions per rollout
-- **Sample-Level Selection**: Each sample can specify which interaction to use via configuration
-- **Reward Integration**: Turn-level scoring mechanism integrated with verl's reward system
+- **Async ベースのアーキテクチャ**: 分散トレーニングのためのノンブロッキングなインタラクション処理
+- **インスタンス管理**: 複数の同時インタラクションを実現するための固有のインスタンスIDを持つステートフルなセッション処理
+- **SGLang 統合**: マルチターン対話のための SGLang ロールアウトシステムとのシームレスな統合
+- **設定駆動型**: YAML 設定ファイルによる動的なエージェントロード
+- **マルチインタラクションサポート**: ロールアウトごとの複数の名前付きインタラクションを可能にするレジストリシステム
+- **サンプルレベルの選択**: 各サンプルが設定を介して使用するインタラクションを指定可能
+- **報酬統合**: `verl` の報酬システムに統合されたターンレベルのスコアリングメカニズム
 
-Architecture
+アーキテクチャ
 ------------
 
-The interaction system follows a plugin-based architecture with clear separation of concerns:
+インタラクションシステムは、懸念事項の明確な分離を持つプラグインベースのアーキテクチャに従います。
 
 .. code-block::
 
-    Interaction Registry System
+    インタラクションレジストリシステム
          ↓
-    BaseInteraction (Abstract Interface)
+    BaseInteraction (抽象インターフェース)
          ↓
-    Multiple Named Interactions (e.g., Gsm8kInteraction, CustomInteraction)
+    複数の名前付きインタラクション (例: Gsm8kInteraction, CustomInteraction)
          ↓
-    SGLang Rollout Integration (interaction_map)
+    SGLang ロールアウト統合 (interaction\_map)
          ↓
-    Sample-Level Interaction Selection
+    サンプルレベルのインタラクション選択
          ↓
-    Async Request Lifecycle Management
+    非同期リクエストのライフサイクル管理
 
-Core Components
+コアコンポーネント
 ~~~~~~~~~~~~~~~
 
-**Interaction Registry System**
+**インタラクションレジストリシステム**
 
-The interaction registry system allows loading and managing multiple named interactions:
+インタラクションレジストリシステムにより、複数の名前付きインタラクションのロードと管理が可能になります。
 
 .. code-block:: python
 
     from verl.interactions.utils.interaction_registry import initialize_interactions_from_config
     
-    # Load multiple interactions from config
+    # config から複数のインタラクションをロード
     interaction_map = initialize_interactions_from_config("config.yaml")
     
-    # Access specific interaction by name
+    # 名前で特定のインタラクションにアクセス
     gsm8k_interaction = interaction_map["gsm8k"]
     custom_interaction = interaction_map["custom_solver"]
 
-**BaseInteraction Interface**
+**BaseInteraction インターフェース**
 
-All interaction agents must implement the ``BaseInteraction`` abstract class:
+すべてのインタラクションエージェントは、``BaseInteraction`` 抽象クラスを実装する必要があります。
 
 .. code-block:: python
 
@@ -72,32 +72,32 @@ All interaction agents must implement the ``BaseInteraction`` abstract class:
             self.name: str = config.get("name", "interaction_agent")
         
         async def start_interaction(self, instance_id: Optional[str] = None, **kwargs) -> str:
-            """Initialize interaction session, return instance_id"""
+            """インタラクションセッションを初期化し、instance_id を返す"""
             
         async def generate_response(self, instance_id: str, messages: List[Dict[str, Any]], **kwargs) -> Tuple[bool, str, float, Dict[str, Any]]:
-            """Generate response, return (should_terminate, response, score, metadata)"""
+            """応答を生成し、(終了すべきか, 応答, スコア, メタデータ) を返す"""
             
         async def calculate_score(self, instance_id: str, **kwargs) -> float:
-            """Calculate turn-level score for RL training"""
+            """RL トレーニングのためのターンレベルのスコアを計算する"""
             
         async def finalize_interaction(self, instance_id: str, **kwargs) -> None:
-            """Clean up resources"""
+            """リソースをクリーンアップする"""
 
-**Request Lifecycle**
+**リクエストのライフサイクル**
 
-The interaction system integrates with SGLang's async rollout via state management:
+インタラクションシステムは、状態管理を介して SGLang の非同期ロールアウトと統合されます。
 
-1. ``PENDING`` → Initialize interaction via ``start_interaction()``
-2. ``GENERATING`` → Model generates response
-3. ``INTERACTING`` → Process response via ``generate_response()``
-4. ``GENERATING`` → Continue if not terminated, otherwise ``COMPLETED``
+1. ``PENDING`` → ``start_interaction()`` を介してインタラクションを初期化
+2. ``GENERATING`` → モデルが応答を生成中
+3. ``INTERACTING`` → ``generate_response()`` を介して応答を処理
+4. ``GENERATING`` → 終了しない場合は続行、そうでない場合は ``COMPLETED``
 
-Configuration
+設定
 -------------
 
-**Basic Setup**
+**基本セットアップ**
 
-Enable interaction in your rollout configuration:
+ロールアウト設定でインタラクションを有効にします。
 
 .. code-block:: yaml
 
@@ -109,11 +109,11 @@ Enable interaction in your rollout configuration:
                 max_user_turns: 10
                 max_assistant_turns: 10
 
-**Interaction Configuration File**
+**インタラクション設定ファイル**
 
-Create an interaction configuration file (e.g., ``interaction_config.yaml``):
+インタラクション設定ファイル (例: ``interaction_config.yaml``) を作成します。
 
-**Single Interaction (Legacy Format)**
+**単一インタラクション (レガシー形式)**
 
 .. code-block:: yaml
 
@@ -122,7 +122,7 @@ Create an interaction configuration file (e.g., ``interaction_config.yaml``):
         class_name: "verl.interactions.gsm8k_interaction.Gsm8kInteraction"
         config: {}
 
-**Multiple Interactions (New Format)**
+**複数インタラクション (新しい形式)**
 
 .. code-block:: yaml
 
@@ -140,23 +140,23 @@ Create an interaction configuration file (e.g., ``interaction_config.yaml``):
         config: 
           verification_mode: "strict"
 
-**Automatic Name Generation**
+**自動名前生成**
 
-If no ``name`` field is provided, the system will automatically generate one from the class name:
+``name`` フィールドが提供されていない場合、システムはクラス名から自動的に名前を生成します。
 
 .. code-block:: yaml
 
     interaction:
       - class_name: "verl.interactions.gsm8k_interaction.Gsm8kInteraction"
         config: {}
-        # Automatically generates name: "gsm8k"
+        # 名前を自動生成: "gsm8k"
 
-The system will dynamically load all specified interaction classes and make them available by name.
+システムは指定されたすべてのインタラクションクラスを動的にロードし、名前で利用可能にします。
 
-Implementation Example: GSM8K
+実装例: GSM8K
 -----------------------------
 
-The GSM8K interaction demonstrates a complete implementation for math problem-solving scenarios:
+GSM8K インタラクションは、数学の問題解決シナリオの完全な実装を示しています。
 
 .. code-block:: python
 
@@ -180,14 +180,14 @@ The GSM8K interaction demonstrates a complete implementation for math problem-so
             return instance_id
 
         async def generate_response(self, instance_id, messages, **kwargs):
-            # Extract last assistant message content
+            # 最後の assistant メッセージの内容を抽出
             content = ""
             for item in reversed(messages):
                 if item.get("role") == "assistant":
                     content = item.get("content", "")
                     break
 
-            # Ensure GSM8K format (#### prefix)
+            # GSM8K 形式 (#### プレフィックス) を保証
             self._instance_dict[instance_id]["response"] = content
 
             reward = await self.calculate_score(instance_id)
@@ -206,12 +206,12 @@ The GSM8K interaction demonstrates a complete implementation for math problem-so
         async def finalize_interaction(self, instance_id, **kwargs):
             del self._instance_dict[instance_id]
 
-Training Integration
+トレーニング統合
 --------------------
 
-**Training Script Configuration**
+**トレーニングスクリプトの設定**
 
-Include interaction configuration in your training command:
+トレーニングコマンドにインタラクション設定を含めます。
 
 .. code-block:: bash
 
@@ -225,26 +225,26 @@ Include interaction configuration in your training command:
         actor_rollout_ref.rollout.multi_turn.interaction_config_path="$PROJECT_DIR/examples/sglang_multiturn/config/interaction_config/gsm8k_interaction_config.yaml" \\
         trainer.total_epochs=15
 
-**Data Requirements**
+**データ要件**
 
-Ensure your dataset includes interaction parameters with the ``name`` field for interaction selection:
+データセットに、インタラクション選択のために ``name`` フィールドを含むインタラクションパラメータが含まれていることを確認してください。
 
 .. code-block:: python
 
-    # Dataset should include interaction_kwargs in non_tensor_batch
+    # データセットには、non_tensor_batch 内に interaction_kwargs が含まれている必要があります
     interaction_kwargs = [
         {"name": "gsm8k", "query": "What is 2+2?", "ground_truth": "4"},
         {"name": "custom_solver", "query": "Solve: x^2 + 5x + 6 = 0", "ground_truth": "x = -2, -3"},
         {"name": "gsm8k", "query": "What is 3+3?", "ground_truth": "6"},
     ]
 
-**Sample-Level Interaction Selection**
+**サンプルレベルのインタラクション選択**
 
-Each sample can specify which interaction to use via the ``name`` field. This enables flexible training scenarios where different samples use different interaction strategies:
+各サンプルは、``name`` フィールドを介して使用するインタラクションを指定できます。これにより、異なるサンプルが異なるインタラクション戦略を使用する柔軟なトレーニングシナリオが可能になります。
 
 .. code-block:: python
 
-    # Example: Math problems use GSM8K interaction, code problems use code verifier
+    # 例: 数学の問題には GSM8K インタラクションを使用し、コードの問題にはコードベリファイアを使用
     data_samples = [
         {
             "prompt": "What is 15% of 200?",
@@ -264,28 +264,28 @@ Each sample can specify which interaction to use via the ``name`` field. This en
         }
     ]
 
-**Backward Compatibility**
+**後方互換性**
 
-If no ``name`` field is provided in ``interaction_kwargs``, the system defaults to ``"gsm8k"`` for backward compatibility.
+``interaction_kwargs`` に ``name`` フィールドが指定されていない場合、後方互換性のためにシステムはデフォルトで ``"gsm8k"`` を使用します。
 
-Best Practices
+ベストプラクティス
 --------------
 
-**Resource Management**
+**リソース管理**
 
-- Always implement proper cleanup in ``finalize_interaction()``
-- Use unique instance IDs to avoid conflicts in concurrent training
-- Handle edge cases like empty messages or malformed content
+- ``finalize_interaction()`` で適切なクリーンアップを必ず実装する
+- 複数の同時セッションでの競合を避けるために一意のインスタンス ID を使用する
+- 空のメッセージや不正な形式のコンテンツなどのエッジケースを処理する
 
-**Performance Optimization**
+**パフォーマンス最適化**
 
-- Keep interaction logic lightweight to avoid blocking training
-- Use async/await properly to maintain non-blocking behavior
-- Consider caching expensive computations within interaction instances
+- トレーニングをブロックしないように、インタラクションロジックを軽量に保つ
+- ノンブロッキング動作を維持するために async/await を適切に使用する
+- インタンス内でコストの高い計算をキャッシュすることを検討する
 
-**Testing**
+**テスト**
 
-Comprehensive testing is essential for interaction systems:
+インタラクションシステムには包括的なテストが不可欠です。
 
 .. code-block:: python
 
@@ -296,7 +296,7 @@ Comprehensive testing is essential for interaction systems:
     async def test_interaction_workflow():
         interaction = YourInteraction({})
         
-        # Test complete workflow
+        # 完全なワークフローをテスト
         instance_id = await interaction.start_interaction(ground_truth="expected_answer")
         
 
@@ -308,16 +308,16 @@ Comprehensive testing is essential for interaction systems:
         
         await interaction.finalize_interaction(instance_id)
 
-Advanced Usage
+高度な使用方法
 --------------
 
-**Multi-Interaction Training Strategies**
+**マルチインタラクション トレーニング戦略**
 
-You can design sophisticated training scenarios using multiple interactions:
+複数のインタラクションを使用して洗練されたトレーニングシナリオを設計できます。
 
 .. code-block:: python
 
-    # Example: Progressive difficulty with different interaction agents
+    # 例: 異なるインタラクションエージェントを使用した段階的な難易度
     class MathTrainingPipeline:
         def create_interaction_config(self):
             return {
@@ -348,9 +348,9 @@ You can design sophisticated training scenarios using multiple interactions:
             else:
                 return [{"name": "competition_math", ...} for _ in samples]
 
-**Custom Scoring Functions**
+**カスタム スコアリング関数**
 
-You can integrate custom reward functions:
+カスタム報酬関数を統合できます。
 
 .. code-block:: python
 
@@ -358,15 +358,15 @@ You can integrate custom reward functions:
         response = self._instance_dict[instance_id]["response"]
         ground_truth = self._instance_dict[instance_id]["ground_truth"]
         
-        # Custom evaluation logic
+        # カスタム評価ロジック
         if custom_evaluation_function(response, ground_truth):
             return 1.0
         else:
             return 0.0
 
-**Multi-step Interactions**
+**マルチステップ インタラクション**
 
-For complex scenarios requiring multiple feedback rounds:
+複数回のフィードバックラウンドが必要な複雑なシナリオ向け:
 
 .. code-block:: python
 
@@ -374,7 +374,7 @@ For complex scenarios requiring multiple feedback rounds:
         instance = self._instance_dict[instance_id]
         instance["attempts"] += 1
         
-        # Evaluate current response
+        # 現在の応答を評価
         reward = await self.calculate_score(instance_id)
         
         if reward > 0.8:
@@ -384,34 +384,34 @@ For complex scenarios requiring multiple feedback rounds:
         else:
             return True, "Maximum attempts reached.", reward, {}
 
-Troubleshooting
+トラブルシューティング
 ---------------
 
-**Common Issues**
+**一般的な問題**
 
-1. **Instance ID Conflicts**: Ensure unique instance IDs across concurrent sessions
-2. **Memory Leaks**: Always call ``finalize_interaction()`` to clean up resources
-3. **Blocking Operations**: Keep interaction logic async and non-blocking
-4. **Configuration Errors**: Verify interaction config path and class name are correct
-5. **Interaction Name Conflicts**: Ensure all interactions have unique names in the configuration
-6. **Missing Interaction**: Verify the ``name`` field in ``interaction_kwargs`` matches available interactions
-7. **Backward Compatibility**: When migrating from single to multi-interaction, add ``name`` fields to existing data
+1. **インスタンス ID の競合**: 複数の同時セッション間で一意のインスタンス ID があることを確認する
+2. **メモリリーク**: 必ず ``finalize_interaction()`` を呼び出してリソースをクリーンアップする
+3. **ブロッキング操作**: インタラクションロジックを非同期かつノンブロッキングに保つ
+4. **設定エラー**: インタラクション設定パスとクラス名が正しいことを確認する
+5. **インタラクション名 の競合**: 設定内のすべてのインタラクションに一意の名前があることを確認する
+6. **インタラクションの欠落**: ``interaction_kwargs`` 内の ``name`` フィールドが利用可能なインタラクションと一致することを確認する
+7. **後方互換性**: シングルインタラクションからマルチインタラクションへ移行する際は、既存のデータに ``name`` フィールドを追加する
 
-**Debugging**
+**デバッグ**
 
-Enable debug logging to trace interaction flow:
+デバッグログを有効にしてインタラクションの流れをトレースします。
 
 .. code-block:: bash
 
     export VERL_LOGGING_LEVEL=DEBUG
 
-**Performance Monitoring**
+**パフォーマンス監視**
 
-Monitor interaction performance impact on training throughput and adjust accordingly.
+トレーニングスループットに対するインタラクションパフォーマンスの影響を監視し、それに応じて調整します。
 
-Related Documentation
+関連ドキュメント
 --------------------
 
-- :doc:`multiturn`: Basic multi-turn rollout configuration
-- :doc:`sandbox_fusion`: Tool integration with SGLang
-- :doc:`search_tool_example`: Search tool implementation example
+- :doc:`multiturn`: 基本的なマルチターンロールアウト設定
+- :doc:`sandbox_fusion`: SGLang とのツール統合
+- :doc:`search_tool_example`: 検索ツール実装例

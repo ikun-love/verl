@@ -1,155 +1,156 @@
+```rst
 =========================================================
-HybridFlow Programming Guide
+HybridFlow プログラミングガイド
 =========================================================
 
-Last updated: 06/02/2025.
+最終更新日: 06/02/2025.
 
 .. _vermouth: https://github.com/vermouth1992
 
-Author: `Chi Zhang <https://github.com/vermouth1992>`_
+著者: `Chi Zhang <https://github.com/vermouth1992>`_
 
-verl is an open source implementation of the paper `HybridFlow <https://arxiv.org/abs/2409.19256v2>`_ [1]_. In this section, we will introduce the basic concepts of HybridFlow, the motivation and how to program with verl APIs.
+verl は、論文 `HybridFlow <https://arxiv.org/abs/2409.19256v2>`_ [1]_ のオープンソース実装です。本セクションでは、HybridFlow の基本概念、設計の動機、および verl API を使用したプログラミング方法について説明します。
 
-Motivation and Design
+動機と設計
 ------------------------
-We use dataflow to represent RL systems. [4]_.
+我々は、強化学習 (RL) システムをデータフローとして表現します。[4]_。
 
-DataFlow
+データフロー
 ~~~~~~~~~~~~~~~~~~~~
 
-Dataflow is an abstraction of computations. Neural Network training is a typical dataflow. It can be represented by computational graph. 
+データフローは計算の抽象化です。ニューラルネットワークの学習は典型的なデータフローであり、計算グラフとして表現できます。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/dataflow.jpeg?raw=true
-   :alt: The dataflow graph from CS231n 2024 lecture 4
+   :alt: CS231n 2024 講義 4 からのデータフローグラフ
 
-This figure [2]_ represents the computation graph of a polynomial function followed by a sigmoid function. In the data flow of neural network computation, each node represents an operator, and each edge represents the direction of forward/backward propagation. The computation graph determines the architecture of the neural network.
+この図 [2]_ は、多項式関数にシグモイド関数が続いた計算グラフを表しています。ニューラルネットワーク計算のデータフローでは、各ノードは演算子 (operator) を表し、各エッジは順伝播/逆伝播の方向を表します。この計算グラフがニューラルネットワークのアーキテクチャを決定します。
 
-RL as a dataflow problem
+RL をデータフローの問題として捉える
 ++++++++++++++++++++++++++++++++++++++++++++++
 
-Reinforcement learning (RL) training can also be represented as a dataflow. Below is the dataflow graph that represents the PPO algorithm used in RLHF [3]_:
+強化学習 (RL) の学習もデータフローとして表現できます。以下は、RLHF [3]_ で使用される PPO アルゴリズムを表すデータフローグラフです。
 
 .. image:: https://picx.zhimg.com/70/v2-cb8ab5ee946a105aab6a563e92682ffa_1440w.avis?source=172ae18b&biz_tag=Post
-  :alt: PPO dataflow graph, credit to Zhihu 低级炼丹师
+  :alt: PPO データフローグラフ、Zhihu の 低级炼丹师 氏による寄稿
 
-However, the dataflow of RL has fundamental differences compared with dataflow of neural network training as follows:
+しかし、RL のデータフローは、ニューラルネットワーク学習のデータフローと以下の点で根本的に異なります。
 
 +--------------------------+--------------------------------------------------+---------------------+
-| Workload                 | Node                                             | Edge                |
+| ワークロード                 | ノード                                             | エッジ                |
 +--------------------------+--------------------------------------------------+---------------------+
-| Neural Network Training  | Operator (+/-/matmul/softmax)                    | Tensor movement     |
+| ニューラルネットワーク学習  | 演算子 (+/-/matmul/softmax)                    | テンソルの移動      |
 +--------------------------+--------------------------------------------------+---------------------+
-| Reinforcement Learning   | High-level operators (rollout/model forward)     | Data Movement       |
+| 強化学習                  | ハイレベル演算子 (rollout/model forward)     | データの移動        |
 +--------------------------+--------------------------------------------------+---------------------+
 
-In the case of tabular reinforcement learning, each operator is a simple scalar math operation (e.g., bellman update). In deep reinforcement learning(DRL), each operator is a high-level neural network computation such as model inference/update. This makes RL a two-level dataflow problem:
+表形式の強化学習の場合、各演算子は単純なスカラー数学演算（例：ベルマン更新）です。深層強化学習 (DRL) では、各演算子はモデル推論/更新のようなハイレベルなニューラルネットワーク計算になります。これにより、RL は二層のデータフロー問題となります。
 
-- Control flow: defines how the high-level operators are executed (e.g., In PPO, we first perform rollout. Then, we perform advantage computation. Finally, we perform training). It expresses the **core logics of RL algorithms**.
-- Computation flow: defines the dataflow of **neural network computation** (e.g., model forward/backward/optimizer).
+- 制御フロー (Control flow): ハイレベルな演算子がどのように実行されるかを定義します（例：PPO では、まずロールアウトを実行し、次にアドバンテージ計算を実行し、最後に学習を実行します）。これは **RL アルゴリズムのコアロジック** を表現します。
+- 計算フロー (Computation flow): **ニューラルネットワーク計算** のデータフロー（例：モデルの順伝播/逆伝播/オプティマイザ）を定義します。
 
 
-Design Choices
+設計上の選択
 ~~~~~~~~~~~~~~~~~~~~
-The model size used in DRL before the LLM era is typically small. Thus, the high-level neural network computation can be done in a single process. This enables embedding the computation flow inside the control flow as a single process.
+LLM 時代以前の DRL で使用されるモデルサイズは通常小さいものでした。そのため、ハイレベルなニューラルネットワーク計算は単一プロセス内で実行可能でした。これにより、計算フローを制御フロー内に単一プロセスとして埋め込むことが可能でした。
 
-However, in the LLM era, the computation flow (e.g., training neural network) becomes a multi-process program. This naturally leads to two design choices:
+しかし、LLM 時代においては、計算フロー（例：ニューラルネットワークの学習）がマルチプロセスプログラムになります。これは自然に 2 つの設計上の選択肢につながります。
 
-1. Convert the control flow into a multi-process program as well. Then colocate with computation flow (unified multi-controller)
+1. 制御フローもマルチプロセスプログラムに変換し、計算フローと併置（unified multi-controller）する
 
-- Advantages:
+- 利点:
 
-  - Achieves the **optimal performance** under fixed computation flow and control flow as the communication overhead in both training and data transfer is minimized.
+  - 固定された計算フローと制御フローの下で **最適なパフォーマンス** を達成します。トレーニングとデータ転送の両方で通信オーバーヘッドが最小限に抑えられるためです。
 
-- Disadvantages:
+- 欠点:
 
-  - The computation and/or control flow is **hard to reuse** from software perspective as computation code is coupled with specific controller code. For example, the training loop of PPO is generic. Say we have an PPO training flow implemented with a specific computation flow such as FSDP. Neither the control flow or computation flow can be reused if we want to switch the computation flow from FSDP to Megatron, due to the coupling of control and computation flows.
-  - Requires more efforts from the user under flexible and dynamic control flows, due to the multi-process nature of the program.
+  - 計算コードが特定のコントローラコードと結合しているため、ソフトウェアの観点から計算フローや制御フローが **再利用しにくい** です。例えば、PPO のトレーニングループは汎用的なものです。FSDP のような特定の計算フローを用いて PPO トレーニングフローを実装したとします。制御フローと計算フローが結合しているため、計算フローを FSDP から Megatron に切り替えたい場合、制御フローも計算フローも再利用できません。
+  - プログラムが柔軟で動的な制御フローを持つ場合、マルチプロセスの性質上、ユーザー側での作業が増えます。
 
-2. Separate the flows: single process for the control flow and multi-process for computation flow
+2. フローを分離する: 制御フローには単一プロセス、計算フローにはマルチプロセスを使用する
 
-- Advantages:
+- 利点:
 
-  - The computation flow defined elsewhere can be **easily reused** after the decoupling.
-  - The controller runs on a single process. Implementing a new RL algorithm with a **different control flow is simple and easy**.
+  - 外部で定義された計算フローを、デカップリング後に **容易に再利用** できます。
+  - コントローラは単一プロセスで実行されるため、**異なる制御フロー** を持つ新しい RL アルゴリズムを実装するのは簡単です。
 
-- Disadvantages:
+- 欠点:
 
-  - Additional **data communication overhead** each time the controller process and computatation processes interact. The data has to be sent back and forth.
+  - コントローラプロセスと計算プロセスが相互作用するたびに、**追加のデータ通信オーバーヘッド** が発生します。データは双方向に送受信される必要があります。
 
-In verl, the latter strategy with separate control flow and computation flow is adopted. verl is designed to decouple the control flow of RL algorithms, and the implementation of computation engines.
+verl では、後者の戦略である制御フローと計算フローを分離するアプローチを採用しています。verl は、RL アルゴリズムの制御フローと計算エンジンの実装をデカップリングするように設計されています。
 
-Overall Execution Diagram
+全体的な実行図
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Below is a simplified diagram denoting the execution of a reinforcement learning job. In the diagram, the controller runs on a single process, while the generator/actor workers, critic workers run on multiple processes, placed with specific resource groups. For rollout, the controller passes the data to the generator to perform sample generation. When the rollout is done, the data is passed back to controller for the next step of the algorithm. Similar execution is done for other workers. With the hybrid controller design, the data flow and computation is decoupled to provide both efficiency in computation and flexibility in defining algorithm training loops.
+以下は、強化学習ジョブの実行を示す簡略化された図です。この図では、コントローラは単一プロセスで実行され、ジェネレータ/アクターワーカー、クリティックワーカーは複数のプロセスで実行され、特定の रिसースグループに配置されます。ロールアウトのために、コントローラはデータを生成器に渡し、サンプル生成を実行させます。ロールアウトが完了すると、データは次のアルゴリズムステップのためにコントローラに渡されます。他のワーカーに対しても同様の実行が行われます。ハイブリッドコントローラ設計により、データフローと計算がデカップリングされ、計算効率とアルゴリズム学習ループを定義する柔軟性の両方が提供されます。
 
 .. figure:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/driver_worker.png?raw=true
-   :alt: The execution diagram
+   :alt: 実行図
 
-Codebase walkthrough (PPO)
+コードベースのウォークスルー (PPO)
 ------------------------------------------------
 
-Entry function
+エントリー関数
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Code: https://github.com/volcengine/verl/blob/main/verl/trainer/main_ppo.py
+コード: https://github.com/volcengine/verl/blob/main/verl/trainer/main_ppo.py
 
-In this file, we define a remote function `main_task` that serves as the controller (driver) process as shown in the above figure. We also define a ``RewardManager``, where users can customize their reward function based on the data source in the dataset. Note that `RewardManager` should return the final token-level reward that is optimized by RL algorithms. Note that users can combine model-based rewards and rule-based rewards.
-The ``main_task`` constructs a RayPPOTrainer instance and launch the fit. Note that ``main_task`` **runs as a single process**.
+このファイルでは、上記図に示されるコントローラ (ドライバ) プロセスとして機能するリモート関数 `main_task` を定義します。また、ユーザーがデータセットのデータソースに基づいて報酬関数をカスタマイズできる ``RewardManager`` も定義します。``RewardManager`` は、RL アルゴリズムによって最適化される最終的なトークンレベルの報酬を返す必要があります。ユーザーは、モデルベースの報酬とルールベースの報酬を組み合わせることができます。
+``main_task`` は RayPPOTrainer インスタンスを構築し、fit を起動します。``main_task`` は **単一プロセスとして実行される** ことに注意してください。
 
-We highly recommend that the ``main_task`` is NOT scheduled on the head of the ray cluster because ``main_task`` will consume a lot of memory but the head usually contains very few resources.
+``main_task`` は Ray クラスターのヘッドノードにスケジュールされないことを強く推奨します。なぜなら、``main_task`` は多くのメモリを消費しますが、ヘッドノードは通常リソースが非常に少ないためです。
 
-Ray trainer
+Ray トレーナー
 ~~~~~~~~~~~~~~~~~~~~
-Code: https://github.com/volcengine/verl/blob/main/verl/trainer/ppo/ray_trainer.py
+コード: https://github.com/volcengine/verl/blob/main/verl/trainer/ppo/ray_trainer.py
 
-The RayPPOTrainer manages 
+RayPPOTrainer は以下を管理します。
 
-- Worker and WorkerGroup construction
-- Runs the main loop of PPO algorithm
+- ワーカーおよびワーカーグループの構築
+- PPO アルゴリズムのメインループの実行
 
-Note that, the fit function of RayPPOTrainer **runs as a single process**.
+RayPPOTrainer の fit 関数は **単一プロセスとして実行される** ことに注意してください。
 
-Worker and WorkerGroup construction
+ワーカーおよびワーカーグループの構築
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Each workerGroup manages a list of workers that runs remotely. Note that the worker group runs in the process of its constructor.
-Each worker inside the WorkerGroup runs on a GPU. The worker group serves as a proxy for the controller process to interact with a list of workers, in order to perform certain computations. **In order to do so, we have to bind the methods of the worker into the method of the WorkerGroup and define the data dispatch and data collection**. This is done via simple decoration that will be introduced in the Worker definition section.
+各 workerGroup は、リモートで実行されるワーカーのリストを管理します。ワーカーグループは、そのコンストラクタのプロセス内で実行されます。
+WorkerGroup 内の各ワーカーは GPU 上で実行されます。ワーカーグループは、コントローラプロセスが特定の計算を実行するために、ワーカーのリストと対話するためのプロキシとして機能します。**これを行うために、ワーカーのメソッドを作業グループのメソッドにバインドし、データのディスパッチとデータ収集を定義する必要があります**。これは、ワーカーの定義セクションで紹介される単純なデコレーションによって行われます。
 
-For example, in PPO, we define 3 worker groups:
+例えば、PPO では 3 つのワーカーグループを定義します。
 
-- ActorRolloutRef: manages actor, rollout and reference policy. ActorRolloutRefWorker can be instantiated as a single actor, a single rollout, a single reference policy, a combined actor/rollout or a combined actor/rollout/ref. This design is aimed for the maximum code reuse in various scenarios. The reason for colocating actor and rollout is for fast weight transfer using nccl. The reason for coloating actor and reference is to implement an efficient lora PPO as the reference policy is simply the base model of PPO in lora. The colocation is done via ``verl.single_controller.ray.base.create_colocated_worker_cls``, where it creates a single ray remote class exposing all class methods from these roles.
-- Critic: manages the critic model
-- Reward: manages the reward model
+- ActorRolloutRef: アクター、ロールアウト、リファレンスポリシーを管理します。ActorRolloutRefWorker は、単一のアクター、単一のロールアウト、単一のリファレンスポリシー、結合されたアクター/ロールアウト、または結合されたアクター/ロールアウト/リフとしてインスタンス化できます。この設計は、さまざまなシナリオで最大限にコードを再利用できるようにすることを目的としています。アクターとロールアウトを併置する理由は、nccl を使用した高速な重み転送のためです。アクターとリファレンスを併置する理由は、リファレンスポリシーが LoRA における PPO のベースモデルであるため、効率的な LoRA PPO を実装するためです。併置は ``verl.single_controller.ray.base.create_colocated_worker_cls`` によって行われ、これらの役割からすべてのクラスメソッドを公開する単一の Ray リモートクラスを作成します。
+- Critic: クリティックモデルを管理します。
+- Reward: 報酬モデルを管理します。
 
-The worker group will be constructed on the resource pool it designates. The resource pool is a set of GPUs in the ray cluster.
+ワーカーグループは、指定されたリソースプール上で構築されます。リソース पूल は Ray クラスター内の GPU の集合です。
 
-Worker definition
+ワーカーの定義
 ~~~~~~~~~~~~~~~~~~~~
 
 .. _ActorRolloutRefWorker: https://github.com/volcengine/verl/blob/main/verl/workers/fsdp_workers.py
 
-We take `ActorRolloutRefWorker <https://github.com/volcengine/verl/blob/main/verl/workers/fsdp_workers.py>`_ for an example.
-The APIs it should expose to the controller process are:
+例として `ActorRolloutRefWorker <https://github.com/volcengine/verl/blob/main/verl/workers/fsdp_workers.py>`_ を使用します。
+コントローラプロセスに対して公開すべき API は以下の通りです。
 
-- init_model: build the underlying model
-- generate_sequences: given prompts, generate responses
-- compute_log_prob: compute the log-probability of a generated sequence using actor
-- compute_ref_log_prob: compute the log-probability of a generated sequence using reference policy
-- save_checkpoint: save the checkpoint
+- init_model: 基盤となるモデルを構築します
+- generate_sequences: プロンプトが与えられたら、応答を生成します
+- compute_log_prob: アクターを使用して生成されたシーケンスの対数確率を計算します
+- compute_ref_log_prob: リファレンスポリシーを使用して生成されたシーケンスの対数確率を計算します
+- save_checkpoint: チェックポイントを保存します
 
-Note that these methods are defined in the worker that can only be invoked via remote calls. For example, if the controller process wants to initialize the model, it has to call
+これらのメソッドはワーカー内で定義されており、リモート呼び出しを介してのみ呼び出し可能であることに注意してください。例えば、コントローラプロセスがモデルを初期化したい場合、次のように呼び出す必要があります。
 
 .. code-block:: python
 
    for worker in actor_rollout_ref_wg:
        worker.init_model.remote()
 
-If the controller process wants to generate sequences, it has to call
+コントローラプロセスがシーケンスを生成したい場合、次のように呼び出す必要があります。
 
 .. code-block:: python
 
    data = xxx
-   # split the data into dp chunks
+   # データを dp チャックに分割
    data_dp_lst = data.split(dp_size)
    output_dp_lst = []
    for i, worker in enumerate(actor_rollout_ref_wg):
@@ -157,13 +158,13 @@ If the controller process wants to generate sequences, it has to call
        output_dp_lst.append(output_future)
    output = torch.cat(ray.get(output_dp_lst), dim=0)
 
-We observe that controller process calling worker group methods in general can be divided into 3 parts:
+コントローラプロセスがワーカーグループのメソッドを呼び出す場合、一般的に 3 つの部分に分けられます。
 
-- Split the data into data parallel sizes
-- Dispatch the corresponding data into each worker
-- Collect and concatenate the data when the computation finishes
+- データをデータ並列サイズに分割する
+- 対応するデータを各ワーカーにディスパッチする
+- 計算が完了したときにデータを収集し、連結する
 
-In verl, we design a syntax sugar to encapsulate the 3 processes into a single call from the controller process.
+verl では、この 3 つのプロセスをコントローラプロセスからの単一の呼び出しにカプセル化するための構文糖衣を設計しています。
 
 .. code-block:: python
 
@@ -171,15 +172,15 @@ In verl, we design a syntax sugar to encapsulate the 3 processes into a single c
    def generate_sequences(data):
        ...
 
-   # on the driver
+   # ドライバ側
    output = actor_rollout_ref_wg.generate_sequences(data)
 
-We decorate the method of the worker with a ``register`` that explicitly defines how the input data should be split and dispatched to each worker, and how the output data should be collected and concatenated by the controller. For example, ``Dispatch.DP_COMPUTE_PROTO`` splits the input data into dp chunks, dispatch each data to each worker, collect the output and concatenate the results. Note that this function requires the input and output to be a DataProto defined here (https://github.com/volcengine/verl/blob/main/verl/protocol.py).
+ワーカーのメソッドを ``register`` でデコレート (装飾) することで、入力データを各ワーカーにどのように分割およびディスパッチするか、および出力データをコントローラによってどのように収集および連結するかを明示的に定義します。例えば、``Dispatch.DP_COMPUTE_PROTO`` は入力データを dp チャックに分割し、各データを各ワーカーにディスパッチし、出力を収集して結果を連結します。この関数は、ここで定義されている DataProto (https://github.com/volcengine/verl/blob/main/verl/protocol.py) が入力と出力であることを必要とすることに注意してください。
 
 
-PPO main loop
+PPO メインループ
 ~~~~~~~~~~~~~~~~~~~~
-With the aforementioned APIs, we can implement the main loop of PPO as if it is a single process program
+上記 API を使用すると、メインループをあたかも単一プロセスプログラムであるかのように実装できます。
 
 .. code-block:: python
 
@@ -189,78 +190,79 @@ With the aforementioned APIs, we can implement the main loop of PPO as if it is 
        ref_log_prob = actor_rollout_ref_wg.compute_ref_log_prob(output)
        values = critic_wg.compute_values(output)
        rewards = reward_wg.compute_scores(output)
-       # compute_advantages is running directly on the control process
+       # compute_advantages は制御プロセス上で直接実行される
        advantages = compute_advantages(values, rewards)
        output = output.union(old_log_prob)
        output = output.union(ref_log_prob)
        output = output.union(values)
        output = output.union(rewards)
        output = output.union(advantages)
-       # update actor
+       # アクターを更新
        actor_rollout_ref_wg.update_actor(output)
        critic.update_critic(output)
 
-Takeaways
+学び (Takeaways)
 ~~~~~~~~~~~~~~~~~~~~
-- This programming paradigm enables users to use different computation backend without modification of the control process.
-- This programming paradigm enables flexible placement (by changing the mapping of WorkerGroup and ResourcePool) without modification of the control process.
+- このプログラミングパラダイムにより、ユーザーは制御プロセスを変更することなく、異なる計算バックエンドを使用できます。
+- このプログラミングパラダイムにより、(WorkerGroup と ResourcePool のマッピングを変更することで) 制御プロセスを変更することなく、柔軟な配置が可能になります。
 
-Repository organization
+リポジトリの構成
 ------------------------------------------------
 
-Important code files in the repository are organized as below:
+リポジトリ内の重要なコードファイルは以下のように構成されています。
 
 .. code-block:: bash
 
-   verl # the verl package
+   verl # verlパッケージ
      trainer
-       main_ppo.py  # the entrypoint for RL training
+       main_ppo.py  # RL学習のエントリーポイント
        ppo
-         ray_trainer.py  # the training loop for RL algorithms such as PPO
-       fsdp_sft_trainer.py  # the SFT trainer with FSDP backend
+         ray_trainer.py  # PPOなどのRLアルゴリズムの学習ループ
+       fsdp_sft_trainer.py  # FSDPバックエンドを備えたSFTトレーナー
      config
-       generation.yaml  # configuration template for rollout
-       ppo_trainer.yaml  # configuration template for the RL trainer
+       generation.yaml  # ロールアウトの構成テンプレート
+       ppo_trainer.yaml  # RLトレーナーの構成テンプレート
      workers
-       protocol.py  # the interface of DataProto
-       fsdp_workers.py   # the FSDP worker interfaces: ActorRolloutRefWorker, CriticWorker, RewardModelWorker
-       megatron_workers.py  # the Megatron worker interfaces: ActorRolloutRefWorker, CriticWorker, RewardModelWorker
+       protocol.py  # DataProtoのインターフェース
+       fsdp_workers.py   # FSDPワーカーインターフェース: ActorRolloutRefWorker, CriticWorker, RewardModelWorker
+       megatron_workers.py  # Megatronワーカーインターフェース: ActorRolloutRefWorker, CriticWorker, RewardModelWorker
        actor
-         dp_actor.py  #  data parallel actor with FSDP backend
-         megatron_actor.py  # nD parallel actor with Megatron backend
+         dp_actor.py  # FSDPバックエンドを持つデータ並列アクター
+         megatron_actor.py  # Megatronバックエンドを持つnD並列アクター
        critic
-         dp_critic.py  # data parallel critic with FSDP backend
-         megatron_critic.py  # nD parallel critic with FSDP backend
+         dp_critic.py  # FSDPバックエンドを持つデータ並列クリティック
+         megatron_critic.py  # Megatronバックエンドを持つnD並列クリティック
        reward_model
          megatron
-           reward_model.py  # reward model with Megatron backend
+           reward_model.py  # Megatronバックエンドを持つ報酬モデル
        rollout
          vllm
-           vllm_rollout.py  # rollout with vllm backend
-         hf_rollout.py  # rollout with huggingface TGI backend
+           vllm_rollout.py  # vllmバックエンドを持つロールアウト
+         hf_rollout.py  # HuggingFace TGIバックエンドを持つロールアウト
        sharding_manager
-         fsdp_ulysses.py  # data and model resharding when using FSDP + ulysses
-         fsdp_vllm.py  # data and model resharding when using FSDP + ulysses + vllm
-         megatron_vllm.py  # data and model resharding when using Megatron + vllm
+         fsdp_ulysses.py  # FSDP + ulysses使用時のデータおよびモデルの再シャーディング
+         fsdp_vllm.py  # FSDP + ulysses + vllm使用時のデータおよびモデルの再シャーディング
+         megatron_vllm.py  # Megatron + vllm使用時のデータおよびモデルの再シャーディング
      utils
-       dataset  # datasets for SFT/RM/RL
-       reward_score  # function based reward
-         gsm8k.py  # reward function for gsm8k dataset
-         math.py  # reward function for math dataset
-       seqlen_balancing.py  # the sequence balance optimization
+       dataset  # SFT/RM/RL用のデータセット
+       reward_score  # 関数ベースの報酬
+         gsm8k.py  # gsm8kデータセット用の報酬関数
+         math.py  # mathデータセット用の報酬関数
+       seqlen_balancing.py  # シーケンス長バランス最適化
      models
-       llama  # Megatron implementation for llama, deepseek, mistral, etc
-       transformers  # ulysses integration with transformer models such as llama, qwen, etc
-       weight_loader_registery.py  # registry of weight loaders for loading hf ckpt into Megatron
+       llama  # llama, deepseek, mistralなどのMegatron実装
+       transformers  # llama, qwenなどのTransformerモデルに対するulysses統合
+       weight_loader_registery.py  # HFチェックポイントをMegatronにロードするためのウェイトローダー登録
      third_party
-       vllm  # adaptor for vllm's usage in RL
-         vllm_spmd  # vllm >= v0.7 adaptor
-   examples  # example scripts
-   tests  # integration and unit tests
-   .github  # the configuration of continuous integration tests
+       vllm  # RLでのvllm使用のためのアダプタ
+         vllm_spmd  # vllm >= v0.7アダプタ
+   examples  # サンプルスクリプト
+   tests  # 統合テストおよび単体テスト
+   .github  # 継続的インテグレーションテストの構成
 
 
 .. [1] HybridFlow: A Flexible and Efficient RLHF Framework: https://arxiv.org/abs/2409.19256v2
-.. [2] Data flow graph credit to CS231n 2024 lecture 4: https://cs231n.stanford.edu/slides/2024/lecture_4.pdf
-.. [3] PPO dataflow graph credit to 低级炼丹师 from Zhihu​: https://zhuanlan.zhihu.com/p/635757674
+.. [2] データフローグラフの出典は CS231n 2024 講義 4: https://cs231n.stanford.edu/slides/2024/lecture_4.pdf
+.. [3] PPOデータフローグラフの出典は Zhihu​ の 低级炼丹师: https://zhuanlan.zhihu.com/p/635757674
 .. [4] RLFlow
+```

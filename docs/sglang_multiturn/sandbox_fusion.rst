@@ -1,44 +1,45 @@
-===============================
-Sandbox Fusion Tool Integration
-===============================
+```rst
+=======================================
+Sandbox Fusion ツール統合
+=======================================
 
-Last updated: 06/10/2025.
+最終更新日: 06/10/2025.
 
-Motivations
+Motivation (動機)
 ===========
 
-- As users of verl, we want to allow the model to call certain tools during Actor rollout, incorporating the results into the training process.
-- A colleague from ByteDance proposed a paper aimed at enhancing model capability through code execution tools.
-- We aim to support tool-calling capabilities of inference engines using `sandbox-fusion` as the code execution system, providing the community with a reimplementation of `retools`.
+- verl のユーザーとして、Actorロールアウト中に特定のツールをモデルに呼び出させ、その結果をトレーニングプロセスに取り込みたいと考えています。
+- ByteDance の同僚が、コード実行ツールを通じたモデル能力の強化を目的とした論文を提案しました。
+- 私たちの目標は、コード実行システムとして `sandbox-fusion` を使用し、推論エンジン（inference engines）のツール呼び出し機能をサポートし、`retools` の再実装をコミュニティに提供することです。
 
-Reward Compute with Sandbox Fusion + FaaS Integration
+Sandbox Fusion + FaaS 統合による報酬計算 (Reward Compute)
 =====================================================
 
-- In current datasets and tasks, similar work already exists (e.g., Prime), which uses local processes as runners to execute model-generated code for reward computation.
-- On this basis, #1429 has advanced the design by integrating FaaS as the runner for reward computation.
+- 現在のデータセットとタスクでは、モデルが生成したコードを実行して報酬を計算するためにローカルプロセスをランナーとして使用する類似の作業（例: Prime）がすでに存在します。
+- これを基礎として、#1429 では報酬計算のランナーとして FaaS を統合することで設計を発展させています。
 
-Goals
+Goals (目標)
 =====
 
-- Adapt to the `sglang` tool-calling protocol and define tools for sandbox fusion.
-- Integrate with the `async-rollout` process, ensuring sandbox fusion tools follow asyncIO conventions.
-- Design and implement a basic rate limiter to prevent issues such as 429 errors.
+- `sglang` のツール呼び出しプロトコルに適応し、sandbox fusion 用のツールを定義します。
+- `async-rollout` プロセスと統合し、sandbox fusion ツールが asyncIO の規約に従うことを保証します。
+- 429 エラーなどの問題を防止するために、基本的なレートリミッターを設計および実装します。
 
-Non-Goals
+Non-Goals (目標外)
 =========
 
-- Training effectiveness is out of scope.
-- Observability metrics are not considered.
-- Distributed failover and component fault tolerance are not addressed.
+- トレーニングの有効性についてはスコープ外とします。
+- 可観測性（Observability）メトリクスは考慮しません。
+- 分散フェイルオーバーおよびコンポーネントの耐故障性（fault tolerance）については対処しません。
 
-Design Details
+Design Details (設計詳細)
 ==============
 
-Tool Schema Definition
-----------------------
+Tool Schema Definition (ツールスキーマの定義)
+--------------------------------------
 
-- Currently, only code execution is considered, requiring a `code` field in the JSON from the model.
-- Only Python code is supported for now, so no `language` parameter is defined.
+- 現在はコード実行のみが考慮されており、モデルからの JSON には `code` フィールドが必要です。
+- 現時点では Python コードのみがサポートされているため、`language` パラメータは定義されていません。
 
 .. code-block:: python
 
@@ -62,41 +63,38 @@ Tool Schema Definition
        )
    )
 
-Configuration Parameters
+Configuration Parameters (設定パラメータ)
 --------------------------
 
 +----------------------------+--------------------------------------------------------------+
-| Parameter Name             | Description                                                  |
-+============================+==============================================================+
-| `num_workers`              | Number of worker threads/processes per DP to request runner. |
+| パラメータ名             | 説明                                                       |
++============================+--------------------------------------------------------------+
+| `num_workers`              | DP ごとにランナーにリクエストするワーカーのスレッド/プロセス数。 |
 +----------------------------+--------------------------------------------------------------+
-| `rate_limit`               | Global limit of concurrent code executions. Default: 10      |
+| `rate_limit`               | 並行コード実行のグローバル制限。デフォルト: 10                     |
 +----------------------------+--------------------------------------------------------------+
-| `default_timeout`          | Timeout (in seconds) for each code execution. Default: 30    |
+| `default_timeout`          | 各コード実行のタイムアウト時間（秒）。デフォルト: 30                 |
 +----------------------------+--------------------------------------------------------------+
-| `default_language`         | Default programming language. Default: "python"              |
+| `default_language`         | デフォルトのプログラミング言語。デフォルト: "python"              |
 +----------------------------+--------------------------------------------------------------+
-| `enable_global_rate_limit` | Whether to enable global rate limiting. Default: True        |
+| `enable_global_rate_limit` | グローバルなレート制限を有効にするかどうか。デフォルト: True       |
 +----------------------------+--------------------------------------------------------------+
-| `sandbox_fusion_url`       | URL for the veFaas sandbox execution service                 |
+| `sandbox_fusion_url`       | veFaas サンドボックス実行サービスへの URL                       |
 +----------------------------+--------------------------------------------------------------+
 
-Rate Limiting Design
+Rate Limiting Design (レート制限の設計)
 -----------------------
 
-Objective:
+Objective (目的):
 
-- Limit the number of inflight requests using a token bucket model.
+- トークンバケットモデルを使用して、インフライト（未完了）リクエストの数を制限する。
+- バックオフによるスターベーション（処理の飢餓状態）を避けるために、コードランナーへの送信順序を保証する。
 
-- Ensure ordered submission to code runners to avoid starvation due to backoff.
+Design Highlights (設計のハイライト):
 
-Design Highlights:
-
-- Use Ray Global Actor as a singleton distributed counter at cluster level.
-  
-- Semaphore used for counting, with `acquire` and `release` in separate thread pools to preserve order.
-  
-- Use Ray’s cloud-pickle to serialize functions for decoupled `ExecutionWorker`.
+- Ray Global Actor を、クラスタレベルでの単一インスタンス（singleton）の分散カウンターとして使用する。
+- セマフォ（Semaphore）をカウントに使用し、順序を保持するために `acquire` と `release` を別々のスレッドプールで行う。
+- 分離された（decoupled）`ExecutionWorker` のために、Ray の cloud-pickle を使用して関数をシリアル化する。
 
 .. code-block:: python
 
@@ -145,14 +143,12 @@ Design Highlights:
        else:
            raise NotImplementedError("Process mode is not implemented yet")
 
-Tool Implementation
+Tool Implementation (ツール実装)
 -------------------
 
-- Use `instance_id` to identify requests across multiple dialogue rounds.
-  
-- Use `execution_pool` to implement async invocation.
-  
-- Cleanup state after rollout completion.
+- 複数の対話ラウンドにわたるリクエストを識別するために `instance_id` を使用します。
+- `execution_pool` を使用して非同期呼び出しを実装します。
+- ロールアウト完了後に状態をクリーンアップします。
 
 .. code-block:: python
 
@@ -192,27 +188,27 @@ Tool Implementation
        async def release(self, instance_id: str, ...):
            ...
 
-Test Plan
+Test Plan (テスト計画)
 =========
 
-Unit Tests
+Unit Tests (単体テスト)
 ----------
 
-- **test_tools_registration**: Test tool registration and initialization.
-- **test_rollout_req_creation**: Validate that `AsyncRolloutReq` is built correctly.
-- **test_over_size_case**: Ensure rollout terminates early when exceeding `max_seq_len`.
-- **test_tool_call_basic_case**: Mock `sglang` output, validate tool call and result.
-- **test_tool_call_batch_case**: Test batch processing of tool calls.
-- **test_basic_multi_process_init**: Validate Ray global actor behaves as singleton.
-- **TestSingleNodeRateLimiterCase**: Verify rate limiter works in single-node mode.
-- **test_rotten_execution**: Ensure rate limiter recovers from function errors.
-- **TestMultiNodeRateLimiterCase**: Verify behavior in multi-node environments.
+- **test_tools_registration**: ツール登録と初期化のテスト。
+- **test_rollout_req_creation**: `AsyncRolloutReq` が正しく構築されることの検証。
+- **test_over_size_case**: `max_seq_len` を超えた場合にロールアウトが早期に終了することの確認。
+- **test_tool_call_basic_case**: `sglang` の出力をモック化し、ツール呼び出しとその結果を検証。
+- **test_tool_call_batch_case**: ツール呼び出しのバッチ処理をテスト。
+- **test_basic_multi_process_init**: Ray グローバルアクターが単一インスタンスとして動作することを検証。
+- **TestSingleNodeRateLimiterCase**: シングルノードモードでのレートリミッターの動作検証。
+- **test_rotten_execution**: 関数エラーからレートリミッターが回復することを保証。
+- **TestMultiNodeRateLimiterCase**: マルチノード環境での動作を検証。
 
-e2e Tests
+e2e Tests (E2E テスト)
 ----------
-we provide e2e test scripts in `tests/special_e2e` folder, named `tests/special_e2e/run_gsm8k_fsdp_sgl_multiturn_sf_tool.sh`
+e2e テストスクリプトは `tests/special_e2e` フォルダにあり、ファイル名は `tests/special_e2e/run_gsm8k_fsdp_sgl_multiturn_sf_tool.sh` です。
 
-by setting 'trainer.rollout_data_dir' you can dump the rollout data to local disk. here is an sample taken from the rollout data:
+`'trainer.rollout_data_dir'` を設定することで、ロールアウトデータをローカルディスクにダンプできます。以下はそのロールアウトデータから抜粋したサンプルです。
 
 .. code-block:: python
 
@@ -302,3 +298,4 @@ You can also use the `RolloutViewer` TUI tool to view the dumped rollout data:
 
 .. image:: https://github.com/user-attachments/assets/e34e5157-2880-4a21-afb2-73885d0dfb11
    :alt: RolloutViewer screenshot
+```

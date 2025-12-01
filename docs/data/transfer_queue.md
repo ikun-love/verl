@@ -1,169 +1,169 @@
-# TransferQueue Data System
+# TransferQueue データシステム
 
-Last updated: 11/17/2025.
+最終更新日: 2025/11/17
 
-This doc introduce [TransferQueue](https://github.com/TransferQueue/TransferQueue), an asynchronous streaming data management system for efficient post-training.
+本ドキュメントでは、効率的な事後学習（post-training）のための非同期ストリーミングデータ管理システムである [TransferQueue](https://github.com/TransferQueue/TransferQueue) について紹介します。
 
+<h2 id="overview"> 概要</h2>
 
-<h2 id="overview"> Overview</h2>
-
-TransferQueue is a high-performance data storage and transfer module with panoramic data visibility and streaming scheduling capabilities, optimized for efficient dataflow in post-training workflows.
+TransferQueue は、パノラマなデータ可視化機能とストリーミングスケジューリング機能を備えた高性能なデータストレージおよび転送モジュールであり、事後学習ワークフローにおける効率的なデータフローに最適化されています。
 
 <p align="center">
   <img src="https://github.com/TransferQueue/community_doc/blob/main/docs/tq_arch.png?raw=true" width="70%">
 </p>
 
-TransferQueue offers **fine-grained, sample-level** data management and **load-balancing** (on the way) capabilities, serving as a data gateway that decouples explicit data dependencies across computational tasks. This enables a divide-and-conquer approach, significantly simplifies the algorithm controller design.
+TransferQueue は、**きめ細かなサンプルレベル**のデータ管理機能と、**（転送中の）ロードバランシング**機能を提供し、計算タスク間の明示的なデータ依存関係を切り離すデータゲートウェイとして機能します。これにより、Divide-and-Conquer（分割統治）アプローチが可能になり、アルゴリズムコントローラの設計が大幅に簡素化されます。
 
 <p align="center">
   <img src="https://github.com/TransferQueue/community_doc/blob/main/docs/main_func.png?raw=true" width="70%">
 </p>
 
-<h2 id="updates"> Updates</h2>
+<h2 id="updates"> 更新情報</h2>
 
- - **Nov 10, 2025**: We disentangle the data retrieval logic from TransferQueueController [PR#101](https://github.com/TransferQueue/TransferQueue/pull/101). Now you can implement your own `Sampler` to control how to consume the data.
- - **Nov 5, 2025**: We provide a `KVStorageManager` that simplifies the integration with KV-based storage backends [PR#96](https://github.com/TransferQueue/TransferQueue/pull/96). The first available KV-based backend is [Yuanrong](https://gitee.com/openeuler/yuanrong-datasystem).
- - **Nov 4, 2025**: Data partition capability is available in [PR#98](https://github.com/TransferQueue/TransferQueue/pull/98). Now you can define logical data partitions to manage your train/val/test datasets.
- - **Oct 25, 2025**: We make storage backends pluggable in [PR#66](https://github.com/TransferQueue/TransferQueue/pull/66). You can try to integrate your own storage backend with TransferQueue now!
- - **Oct 21, 2025**: Official integration into verl is ready [verl/pulls/3649](https://github.com/volcengine/verl/pull/3649). Following PRs will optimize the single controller architecture by fully decoupling data & control flows.
- - **July 22, 2025**: We present a series of Chinese blogs on <a href="https://zhuanlan.zhihu.com/p/1930244241625449814">Zhihu 1</a>, <a href="https://zhuanlan.zhihu.com/p/1933259599953232589">2</a>.
- - **July 21, 2025**: We started an RFC on verl community [verl/RFC#2662](https://github.com/volcengine/verl/discussions/2662).
- - **July 2, 2025**: We publish the paper [AsyncFlow](https://arxiv.org/abs/2507.01663).
+ - **2025年11月10日**: TransferQueueController からデータ取得ロジックを分離しました [PR#101](https://github.com/TransferQueue/TransferQueue/pull/101)。これにより、独自の `Sampler` を実装してデータの消費方法を制御できるようになりました。
+ - **2025年11月5日**: KVベースのストレージバックエンドとの統合を簡素化する `KVStorageManager` を提供しました [PR#96](https://github.com/TransferQueue/TransferQueue/pull/96)。最初に利用可能になった KV ベースのバックエンドは [Yuanrong](https://gitee.com/openeuler/yuanrong-datasystem) です。
+ - **2025年11月4日**: データパーティション機能が [PR#98](https://github.com/TransferQueue/TransferQueue/pull/98) で利用可能になりました。これにより、学習/検証/テストデータセットを管理するための論理的なデータパーティションを定義できるようになりました。
+ - **2025年10月25日**: ストレージバックエンドがプラグイン方式になりました [PR#66](https://github.com/TransferQueue/TransferQueue/pull/66)。独自のストレージバックエンドを TransferQueue に統合できるようになりました！
+ - **2025年10月21日**: verl への公式統合が完了しました [verl/pulls/3649](https://github.com/volcengine/verl/pull/3649)。今後の PR では、単一コントローラアーキテクチャを最適化し、データフローと制御フローを完全に分離します。
+ - **2025年7月22日**: Zhihu 上で一連の中国語ブログを公開しました: <a href="https://zhuanlan.zhihu.com/p/1930244241625449814">Zhihu 1</a>、<a href="https://zhuanlan.zhihu.com/p/1933259599953232589">2</a>。
+ - **2025年7月21日**: verl コミュニティで RFC（Request for Comments）を開始しました [verl/RFC#2662](https://github.com/volcengine/verl/discussions/2662)。
+ - **2025年7月2日**: 論文 [AsyncFlow](https://arxiv.org/abs/2507.01663) を公開しました。
 
-<h2 id="components"> Components</h2>
+<h2 id="components"> コンポーネント</h2>
 
-### Control Plane: Panoramic Data Management
+### 制御プレーン: パノラマデータ管理
 
-In the control plane, `TransferQueueController` tracks the **production status** and **consumption status** of each training sample as metadata. When all the required data fields are ready (i.e., written to the `TransferQueueStorageManager`), we know that this data sample can be consumed by downstream tasks.
+制御プレーンでは、`TransferQueueController` が、各学習サンプルの**生産ステータス**と**消費ステータス**をメタデータとして追跡します。必要なすべてのデータフィールドが準備完了になったとき（つまり、`TransferQueueStorageManager` に書き込まれたとき）、そのデータサンプルをダウンストリームタスクが消費できると判断されます。
 
-For consumption status, we record the consumption records for each computational task (e.g., `generate_sequences`, `compute_log_prob`, etc.). Therefore, even when different computation tasks require the same data field, they can consume the data independently without interfering with each other.
+消費ステータスについては、各計算タスク（例: `generate_sequences`、`compute_log_prob` など）ごとの消費記録を記録します。これにより、異なる計算タスクが同じデータフィールドを必要とする場合でも、互いに干渉することなく独立してデータを消費できます。
 
 <p align="center">
   <img src="https://github.com/TransferQueue/community_doc/blob/main/docs/control_plane.png?raw=true" width="70%">
 </p>
 
-To make the data retrieval process more customizable, we provide a `Sampler` class that allows users to define their own data retrieval and consumption logic. Refer to the [Customize](#customize) section for details.
+データ取得プロセスをよりカスタマイズ可能にするために、ユーザーが独自のデータ取得および消費ロジックを定義できる `Sampler` クラスが提供されます。詳細は [Customize](#customize) セクションを参照してください。
 
-> In the future, we plan to support **load-balancing** and **dynamic batching** capabilities in the control plane. Additionally, we will support data management for disaggregated frameworks where each rank manages the data retrieval by itself, rather than coordinated by a single controller.
+> 今後、制御プレーンで**ロードバランシング**と**動的バッチング**機能のサポートを予定しています。さらに、各ランクが単一コントローラによって調整されるのではなく、データ取得を自己管理する分離型フレームワーク（disaggregated frameworks）向けのデータ管理サポートも提供予定です。
 
-### Data Plane: Distributed Data Storage
+### データプレーン: 分散データストレージ
 
-In the data plane, we provide a pluggable design that enables TransferQueue to integrate with different storage backends according to user requirements.
+データプレーンでは、ユーザーの要件に応じて TransferQueue がさまざまなストレージバックエンドと統合できるように、プラグイン可能な設計を提供しています。
 
-Specifically, we provide a `TransferQueueStorageManager` abstraction class that defines the core APIs as follows:
+具体的には、コア API を以下のように定義する `TransferQueueStorageManager` 抽象クラスを提供します。
 
 - `async def put_data(self, data: TensorDict, metadata: BatchMeta) -> None`
 - `async def get_data(self, metadata: BatchMeta) -> TensorDict`
 - `async def clear_data(self, metadata: BatchMeta) -> None`
 
-This class encapsulates the core interaction logic within the TransferQueue system. You only need to write a simple subclass to integrate your own storage backend. Refer to the [Customize](#customize) section for details.
+このクラスは、TransferQueue システム内でのコアな相互作用ロジックをカプセル化します。独自のストレージバックエンドを統合するには、単純なサブクラスを作成するだけで済みます。詳細は [Customize](#customize) セクションを参照してください。
 
-Currently, we support the following storage backends:
+現在、以下のストレージバックエンドをサポートしています。
 
-- SimpleStorageUnit: A basic CPU memory storage with minimal data format constraints and easy usability.
-- [Yuanrong](https://gitee.com/openeuler/yuanrong-datasystem): An Ascend native data system that provides hierarchical storage interfaces including HBM/DRAM/SSD.
-- [MoonCakeStore](https://github.com/kvcache-ai/Mooncake) (WIP): A high-performance, KV-based hierarchical storage that supports RDMA transport between GPU and DRAM.
-- [Ray Direct Transport](https://docs.ray.io/en/master/ray-core/direct-transport.html) ([WIP](https://github.com/TransferQueue/TransferQueue/pull/108)): Ray's new feature that allows Ray to store and pass objects directly between Ray actors.
+- SimpleStorageUnit: 最小限のデータ形式の制約と簡単な使いやすさを備えた、基本的な CPU メモリストレージ。
+- [Yuanrong](https://gitee.com/openeuler/yuanrong-datasystem): HBM/DRAM/SSD を含む階層的なストレージインターフェイスを提供する、Ascend ネイティブのデータシステム。
+- [MoonCakeStore](https://github.com/kvcache-ai/Mooncake) (WIP): RDMA 転送を GPU と DRAM 間でサポートする、高性能な KV ベースの階層型ストレージ。
+- [Ray Direct Transport](https://docs.ray.io/en/master/ray-core/direct-transport.html) ([WIP](https://github.com/TransferQueue/TransferQueue/pull/108)): Ray がオブジェクトを Ray アクター間で直接保存および転送できるようにする Ray の新機能。
 
-Among them, `SimpleStorageUnit` serves as our default storage backend, coordinated by the `AsyncSimpleStorageManager` class. Each storage unit can be deployed on a separate node, allowing for distributed data management.
+この中で、`SimpleStorageUnit` がデフォルトのストレージバックエンドとして機能し、`AsyncSimpleStorageManager` クラスによって調整されます。各ストレージユニットは個別のノード上にデプロイでき、分散データ管理を可能にします。
 
-`SimpleStorageUnit` employs a 2D data structure as follows:
+`SimpleStorageUnit` は、以下のような 2D データ構造を採用しています。
 
-- Each row corresponds to a training sample, assigned a unique index within the corresponding global batch.
-- Each column represents the input/output data fields for computational tasks.
+- 各行はトレーニングサンプルに対応し、対応するグローバルバッチ内での一意のインデックスが割り当てられます。
+- 各列は、計算タスクのための入力/出力データフィールドに対応します。
 
-This data structure design is motivated by the computational characteristics of the post-training process, where each training sample is generated in a relayed manner across task pipelines. It provides an accurate addressing capability, which allows fine-grained, concurrent data read/write operations in a streaming manner.
+このデータ構造の設計は、事後学習プロセスの計算特性（各トレーニングサンプルがタスクパイプラインを介してリレー方式で生成される）に基づいており、正確なアドレッシング能力を提供するため、ストリーミング方式でのきめ細かな並行データ読み書き操作を可能にします。
 
 <p align="center">
   <img src="https://github.com/TransferQueue/community_doc/blob/main/docs/data_plane.png?raw=true" width="70%">
 </p>
 
-### User Interface: Asynchronous & Synchronous Client
+### ユーザーインターフェイス: 非同期および同期クライアント
 
-The interaction workflow of TransferQueue system is as follows:
+TransferQueue システムの相互作用ワークフローは次のとおりです。
 
-1. A process sends a read request to the `TransferQueueController`.
-2. `TransferQueueController` scans the production and consumption metadata for each sample (row), and dynamically assembles a micro-batch metadata according to the load-balancing policy. This mechanism enables sample-level data scheduling.
-3. The process retrieves the actual data from distributed storage units using the metadata provided by the controller.
+1. プロセスが `TransferQueueController` に対して読み取り要求を送信します。
+2. `TransferQueueController` は、各サンプル（行）の生産および消費メタデータをスキャンし、ロードバランシングポリシーに従ってマイクロバッチのメタデータを動的に組み立てます。このメカニズムにより、サンプルレベルのデータスケジューリングが可能になります。
+3. プロセスは、コントローラから提供されたメタデータを使用して、分散ストレージユニットから実際のデータを取得します。
 
-To simplify the usage of TransferQueue, we have encapsulated this process into `AsyncTransferQueueClient` and `TransferQueueClient`. These clients provide both asynchronous and synchronous interfaces for data transfer, allowing users to easily integrate TransferQueue into their framework.
+TransferQueue の使用を簡素化するために、このプロセスを `AsyncTransferQueueClient` および `TransferQueueClient` にカプセル化しました。これらのクライアントは、非同期と同期の両方のインターフェイスを提供し、ユーザーがフレームワークに TransferQueue を容易に統合できるようにします。
 
-> In the future, we will provide a `StreamingDataLoader` interface for disaggregated frameworks as discussed in [issue#85](https://github.com/TransferQueue/TransferQueue/issues/85) and [verl/RFC#2662](https://github.com/volcengine/verl/discussions/2662). Leveraging this abstraction, each rank can automatically get its own data like `DataLoader` in PyTorch. The TransferQueue system will handle the underlying data scheduling and transfer logic caused by different parallelism strategies, significantly simplifying the design of disaggregated frameworks.
+> 将来的には、[issue#85](https://github.com/TransferQueue/TransferQueue/issues/85) および [verl/RFC#2662](https://github.com/volcengine/verl/discussions/2662) で議論されているように、分離型フレームワーク向けに `StreamingDataLoader` インターフェイスを提供予定です。この抽象化を活用することで、各ランクは PyTorch の `DataLoader` のように自動的に独自のデータを取得できます。TransferQueue システムが、異なる並列化戦略によって引き起こされる基盤となるデータスケジューリングと転送ロジックを処理し、分離型フレームワークの設計を大幅に簡素化します。
 
-<h2 id="show-cases">🔥 Showcases</h2>
+<h2 id="show-cases">🔥 ユースケース</h2>
 
-### General Usage
+### 一般的な使用法
 
-The primary interaction points are `AsyncTransferQueueClient` and `TransferQueueClient`, serving as the communication interface with the TransferQueue system.
+主な相互作用ポイントは、TransferQueue システムとの通信インターフェイスとして機能する `AsyncTransferQueueClient` および `TransferQueueClient` です。
 
-Core interfaces:
+コアインターフェイス:
 
 - (async_)get_meta(data_fields: list[str], batch_size:int, global_step:int, get_n_samples:bool, task_name:str) -> BatchMeta
 - (async_)get_data(metadata:BatchMeta) -> TensorDict
 - (async_)put(data:TensorDict, metadata:BatchMeta, global_step)
 - (async_)clear(global_step: int)
 
-We will soon release a detailed tutorial and API documentation.
+詳細なチュートリアルと API ドキュメントをまもなく公開予定です。
 
 
-### verl Example
+### verl の例
 
-The primary motivation for integrating TransferQueue to verl now is to **alleviate the data transfer bottleneck of the single controller `RayPPOTrainer`**. Currently, all `DataProto` objects must be routed through `RayPPOTrainer`, resulting in a single point bottleneck of the whole post-training system. 
+TransferQueue を verl に統合する主な動機は、単一コントローラである `RayPPOTrainer` の**データ転送ボトルネックを緩和する**ことです。現在、すべての `DataProto` オブジェクトは `RayPPOTrainer` を通過させる必要があり、システム全体の事後学習に関する単一障害点となっています。
 
 ![verl_dataflow_DataProto](https://github.com/TransferQueue/community_doc/blob/main/docs/verl_workflow.jpeg?raw=true)
 
 
-Leveraging TransferQueue, we separate experience data transfer from metadata dispatch by
+TransferQueue を活用することで、以下の点によってエクスペリエンスデータの転送とメタデータのディスパッチを分離します。
 
-- Replacing `DataProto` with `BatchMeta` (metadata) and `TensorDict` (actual data) structures
-- Preserving verl's original Dispatch/Collect logic via BatchMeta (maintaining single-controller debuggability)
-- Accelerating data transfer by TransferQueue's distributed storage units
+- `DataProto` を `BatchMeta`（メタデータ）および `TensorDict`（実際のデータ）構造体に置き換える
+- BatchMeta を介して verl の元のディスパッチ/収集ロジックを維持する（単一コントローラでのデバッグ容易性を維持）
+- TransferQueue の分散ストレージユニットによってデータ転送を高速化する
 
 ![verl_dataflow_TransferQueue](https://github.com/TransferQueue/community_doc/blob/main/docs/verl_workflow_with_tq.jpeg?raw=true)
 
 
-You may refer to the [recipe](https://github.com/TransferQueue/TransferQueue/tree/dev/recipe/simple_use_case), where we mimic the verl usage in both async & sync scenarios. Official integration to verl is also available now at [verl/pulls/3649](https://github.com/volcengine/verl/pull/3649) (with subsequent PRs to further optimize the integration).
+[recipe](https://github.com/TransferQueue/TransferQueue/tree/dev/recipe/simple_use_case) を参照すると、async および sync の両方のシナリオで verl の使用法を模倣していることがわかります。公式な verl との統合は [verl/pulls/3649](https://github.com/volcengine/verl/pull/3649) で利用可能になっています（さらなる最適化のための PR が続く予定です）。
 
 
-### Use Python package
+### Python パッケージの使用
 ```bash
 pip install TransferQueue==0.1.1.dev2
 ```
 
-### Build wheel package from source code
+### ソースコードからの wheel パッケージのビルド
 
-Follow these steps to build and install:
-1. Clone the source code from the GitHub repository
+ソースコードからビルドおよびインストールするには、次の手順に従います。
+1. GitHub リポジトリからソースコードをクローンします
    ```bash
    git clone https://github.com/TransferQueue/TransferQueue/
    cd TransferQueue
    ```
 
-2. Install dependencies
+2. 依存関係のインストール
    ```bash
    pip install -r requirements.txt
    ```
 
-3. Build and install
+3. ビルドとインストール
    ```bash
    python -m build --wheel
    pip install dist/*.whl
    ```
 
-<h2 id="performance">📊 Performance</h2>
+<h2 id="performance">📊 パフォーマンス</h2>
 
 <p align="center">
   <img src="https://github.com/TransferQueue/community_doc/blob/main/docs/performance_0.1.1.dev2.png?raw=true" width="100%">
 </p>
 
-> Note: The above benchmark for TransferQueue is based on our naive `SimpleStorageUnit` backend. By introducing high-performance storage backends and optimizing serialization/deserialization, we expect to achieve even better performance. Warmly welcome contributions from the community!
+> 注: 上記の TransferQueue のベンチマークは、私たちの素朴な `SimpleStorageUnit` バックエンドに基づいています。高性能なストレージバックエンドを導入し、シリアル化/デシリアル化を最適化することで、さらに優れたパフォーマンスを達成できると予想しています。コミュニティからの貢献を心より歓迎します！
 
-For detailed performance benchmarks, please refer to [this blog](https://www.yuque.com/haomingzi-lfse7/hlx5g0/tml8ke0zkgn6roey?singleDoc#).
+詳細なパフォーマンスベンチマークについては、[こちらのブログ](https://www.yuque.com/haomingzi-lfse7/hlx5g0/tml8ke0zkgn6roey?singleDoc#) を参照してください。
 
-<h2 id="customize"> 🛠️ Customize TransferQueue</h2>
+<h2 id="customize"> 🛠️ TransferQueue のカスタマイズ</h2>
 
-### Define your own data retrieval logic
-We provide a `BaseSampler` abstraction class, which defines the following interface:
+### 独自のデータ取得ロジックの定義
+
+`BaseSampler` 抽象クラスを提供しており、以下のインターフェイスを定義しています。
 
 ```python3
 @abstractmethod
@@ -174,67 +174,66 @@ def sample(
     *args: Any,
     **kwargs: Any,
 ) -> tuple[list[int], list[int]]:
-    """Sample a batch of indices from the ready indices.
+    """準備完了のインデックスからバッチのインデックスをサンプリングします。
 
     Args:
-        ready_indexes: List of global indices for which all required fields of the
-        corresponding samples have been produced, and the samples are not labeled as
-        consumed in the corresponding task.
-        batch_size: Number of samples to select
-        *args: Additional positional arguments for specific sampler implementations
-        **kwargs: Additional keyword arguments for specific sampler implementations
+        ready_indexes: 対応するサンプルのすべての必須フィールドが生成され、
+        対応するタスクで消費済みとしてマークされていないグローバルインデックスのリスト。
+        batch_size: 選択するサンプルの数
+        *args: 特定のサンプラー実装のための追加の位置引数
+        **kwargs: 特定のサンプラー実装のための追加のキーワード引数
 
     Returns:
-        List of sampled global indices of length batch_size
-        List of global indices of length batch_size that should be labeled as consumed
-        (will never be retrieved in the future)
+        batch_size の長さのサンプリングされたグローバルインデックスのリスト
+        消費済みとしてマークされるべきグローバルインデックスの長さ batch_size のリスト
+        （将来的に再度取得されることはない）
 
     Raises:
-        ValueError: If batch_size is invalid or ready_indexes is insufficient
+        ValueError: batch_sizeが無効であるか、ready_indexesが不足している場合
     """
     raise NotImplementedError("Subclasses must implement sample")
 ```
 
-In this design, we separate data retrieval and data consumption through the two return values, which enables us to easily control sample replacement. We have implemented two reference designs: `SequentialSampler` and `GRPOGroupNSampler`.
+この設計では、2つの戻り値によってデータ取得とデータ消費を分離しており、サンプルの置換を容易に制御できます。`SequentialSampler` および `GRPOGroupNSampler` という 2 つのリファレンス設計を実装しています。
 
-The `Sampler` class or instance should be passed to the `TransferQueueController` during initialization. During each `get_meta` call, you can provide dynamic sampling parameters to the `Sampler`.
+`Sampler` クラスまたはインスタンスは、初期化時に `TransferQueueController` に渡される必要があります。各 `get_meta` 呼び出し中に、動的なサンプリングパラメータを `Sampler` に提供できます。
 
 ```python3
 from transfer_queue import TransferQueueController, TransferQueueClient, GRPOGroupNSampler, process_zmq_server_info
 
-# Option 1: Pass the sampler class to the TransferQueueController
+# オプション 1: サンプラークラスを TransferQueueController に渡す
 controller = TransferQueueController.remote(GRPOGroupNSampler)
 
-# Option 2: Pass the sampler instance to the TransferQueueController (if you need custom configuration)
+# オプション 2: サンプラーインスタンスを TransferQueueController に渡す (カスタム設定が必要な場合)
 your_own_sampler = YourOwnSampler(config)
 controller = TransferQueueController.remote(your_own_sampler)
 
-# Use the sampler
+# サンプラーの使用
 batch_meta = client.get_meta(
     data_fields=["input_ids", "attention_mask"],
     batch_size=8,
     partition_id="train_0",
     task_name="generate_sequences",
-    sampling_config={"n_samples_per_prompt": 4}  # Put the required sampling parameters here
+    sampling_config={"n_samples_per_prompt": 4}  # 必要なサンプリングパラメータをここに入力
 )
 ```
 
-### How to integrate a new storage backend
+### 新しいストレージバックエンドの統合方法
 
-The data plane is organized as follows:
+データプレーンは次のように構成されています。
 ```text
   transfer_queue/
   ├── storage/
   │   ├── __init__.py
   │   │── simple_backend.py             # SimpleStorageUnit、StorageUnitData、StorageMetaGroup
-  │   ├── managers/                     # Managers are upper level interfaces that encapsulate the interaction logic with TQ system.
+  │   ├── managers/                     # マネージャーは TQ システムとの相互作用ロジックをカプセル化する上位レベルのインターフェイスです。
   │   │   ├── __init__.py
   │   │   ├──base.py                    # TransferQueueStorageManager, KVStorageManager
   │   │   ├──simple_backend_manager.py  # AsyncSimpleStorageManager
   │   │   ├──yuanrong_manager.py        # YuanrongStorageManager
   │   │   ├──mooncake_manager.py        # MooncakeStorageManager
   │   │   └──factory.py                 # TransferQueueStorageManagerFactory
-  │   └── clients/                      # Clients are lower level interfaces that directly manipulate the target storage backend.
+  │   └── clients/                      # クライアントはターゲットのストレージバックエンドを直接操作する低レベルのインターフェイスです。
   │   │   ├── __init__.py
   │   │   ├── base.py                   # TransferQueueStorageKVClient
   │   │   ├── yuanrong_client.py         # YRStorageClient
@@ -242,16 +241,16 @@ The data plane is organized as follows:
   │   │   └── factory.py                # TransferQueueStorageClientFactory
 ```
 
-To integrate TransferQueue with a custom storage backend, start by implementing a subclass that inherits from `TransferQueueStorageManager`. This subclass acts as an adapter between the TransferQueue system and the target storage backend. For KV-based storage backends, you can simply inherit from `KVStorageManager`, which can serve as the general manager for all KV-based backends.
+カスタムストレージバックエンドと TransferQueue を統合するには、まず `TransferQueueStorageManager` から継承するサブクラスを実装することから始めます。このサブクラスは、TransferQueue システムとターゲットストレージバックエンド間のアダプターとして機能します。KV ベースのストレージバックエンドの場合、すべての KV ベースのバックエンドで一般的なマネージャーとして機能できる `KVStorageManager` から継承するだけで済みます。
 
-Distributed storage backends often come with their own native clients serving as the interface of the storage system. In such cases, a low-level adapter for this client can be written, following the examples provided in the `storage/clients` directory.
+分散ストレージバックエンドには、ストレージシステムのインターフェイスとして機能する独自のネイティブクライアントが付属していることがよくあります。このような場合、`storage/clients` ディレクトリに提供されている例に従って、このクライアントの低レベルアダプターを作成できます。
 
-Factory classes are provided for both `StorageManager` and `StorageClient` to facilitate easy integration. Adding necessary descriptions of required parameters in the factory class helps enhance the overall user experience.
+`StorageManager` と `StorageClient` の両方でファクトリクラスが提供されており、容易な統合が促進されます。ファクトリクラスに必要なパラメータの説明を追加することは、全体的なユーザーエクスペリエンスを向上させるのに役立ちます。
 
 
 
-<h2 id="citation"> Citation</h2>
-Please kindly cite our paper if you find this repo is useful:
+<h2 id="citation"> 引用</h2>
+このリポジトリが役立つと思われる場合は、論文を引用していただけると幸いです。
 
 ```bibtex
 @article{han2025asyncflow,

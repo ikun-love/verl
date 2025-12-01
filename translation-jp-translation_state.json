@@ -1,0 +1,382 @@
+{
+  "docs/README.md": {
+    "source_hash": "8c5db04874138435ef986342a7b8be668b81d0b0",
+    "last_translated_at": "2025-12-01T17:15:04.203Z",
+    "translator_version": "1.0"
+  },
+  "docs/advance/agent_loop.rst": {
+    "source_hash": "cb07c62f5736e0ccf95c901cf95cbd2106f0c74a",
+    "last_translated_at": "2025-12-01T17:18:56.102Z",
+    "translator_version": "1.0"
+  },
+  "docs/advance/attention_implementation.rst": {
+    "source_hash": "c068bd92115d38a86b4ba9414ae4c5e5a18a2218",
+    "last_translated_at": "2025-12-01T17:18:56.102Z",
+    "translator_version": "1.0"
+  },
+  "docs/advance/checkpoint.rst": {
+    "source_hash": "56bec4a75c3192802e553faca8cb2246ad14f35d",
+    "last_translated_at": "2025-12-01T17:18:56.102Z",
+    "translator_version": "1.0"
+  },
+  "docs/advance/dpo_extension.rst": {
+    "source_hash": "ee9ac619dde1ebfe3390d0b409b92252cb4e4104",
+    "last_translated_at": "2025-12-01T17:18:56.102Z",
+    "translator_version": "1.0"
+  },
+  "docs/advance/fp8.md": {
+    "source_hash": "62183a04a8441b953c8d29ac0677a5f1b69d33d8",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/advance/fsdp_extension.rst": {
+    "source_hash": "181e109082262f26334034337c5915d522049759",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/advance/fully_async.md": {
+    "source_hash": "f3187331c3b7331a414184f783ac8b3fe6d17c8a",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/advance/grafana_prometheus.md": {
+    "source_hash": "3c6843d5b2f8ef1da0b6d155aa8ef94cd0d437cb",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/advance/megatron_extension.rst": {
+    "source_hash": "9a52e6017b7adc77b404398501587aff0e045129",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/advance/one_step_off.md": {
+    "source_hash": "f278b79dd6311c841014f6b52daed5e6bbdb9494",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/advance/placement.rst": {
+    "source_hash": "43ba761f76d86591d31b447c0ac5140149dd1082",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/advance/ppo_lora.rst": {
+    "source_hash": "5ae71cac8cc8fd1f77be0eee99c687d90a92998e",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/advance/reward_loop.rst": {
+    "source_hash": "7ee9cf7ca3b9667e4ce2c44b0c0ba6a5206fb8e3",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/advance/rollout_skip.rst": {
+    "source_hash": "1839beed3e46805293cc7cdf9836571b4525c7fe",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/advance/rollout_trace.rst": {
+    "source_hash": "5801353cb8c64ed741e0f2ecc54c4d5c0300f260",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/advance/rope.rst": {
+    "source_hash": "9463549e47d055552a273e83a851fc76f93f9d1a",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/algo/baseline.md": {
+    "source_hash": "f4b761c5979cd3806a6dd1011324cbc092c7cf7b",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/algo/collabllm.md": {
+    "source_hash": "3279e0ff3a43b4154c9ee54ed80452ea997408e0",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/algo/dapo.md": {
+    "source_hash": "6a08538cd33162b53cb778344f7f483ec7894dc2",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/algo/entropy.md": {
+    "source_hash": "46153b7e8558583c9d4a0201a1317f09c6c1ecb1",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/algo/gpg.md": {
+    "source_hash": "36bede8c319040ae713ef335372f2caa40ce44a3",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/algo/grpo.md": {
+    "source_hash": "c25f401f9045026d20c8446694702d1f9cbfbc3b",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/algo/opo.md": {
+    "source_hash": "338f3a762d9585c608af28cdf4e75837dbfe11e4",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/algo/ppo.md": {
+    "source_hash": "4740667218579bacf8ab7d1fa5723962c720304c",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/algo/rollout_corr_math.md": {
+    "source_hash": "2243875c5e1d484faa661a3917077b41186619c6",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/algo/rollout_corr.md": {
+    "source_hash": "28a5c0af7c0d63a06c07e58c7613a52e6c496038",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/algo/spin.md": {
+    "source_hash": "22f538812d1700ed706e8871c710f23b3128f572",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/algo/sppo.md": {
+    "source_hash": "bf7c4e9e669329f7e8022da6b5b7f0901f578460",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/amd_tutorial/amd_vllm_page.rst": {
+    "source_hash": "7c230acab8792406e0ecb82d1a4fb417ba027a2e",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/api/data.rst": {
+    "source_hash": "1f6018bc9d809d4df026030c39dfdf6ae52d6e02",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/api/single_controller.rst": {
+    "source_hash": "44ea366ffe4b12ce5293821877ce70a0073f2152",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/api/trainer.rst": {
+    "source_hash": "abfa51f01a31606f436a95fde13770577b9ab540",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/api/utils.rst": {
+    "source_hash": "e15e3a5a32bdbb129a25d93b12e751385caa30b5",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/ascend_tutorial/ascend_consistency.rst": {
+    "source_hash": "20aab3c7057fb70e6b2326f72dce4aeee4002703",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/ascend_tutorial/ascend_profiling_en.rst": {
+    "source_hash": "04a77e0cca4f79ddee15098232fac8c5544e0a4c",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/ascend_tutorial/ascend_profiling_zh.rst": {
+    "source_hash": "b4b4896f8b09083cec2ef1b45290c0935cecdf06",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/ascend_tutorial/ascend_quick_start.rst": {
+    "source_hash": "d52d6840d3f93a6165c1f2641d199329727d97e7",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/ascend_tutorial/ascend_sglang_quick_start.rst": {
+    "source_hash": "8d6e187a05f6db952578297e359c50a3884c3488",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/ascend_tutorial/dockerfile_build_guidance.rst": {
+    "source_hash": "a0ec57e701e80bb8d82355d93c4afed27c08d786",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/data/transfer_queue.md": {
+    "source_hash": "e30e14cd739b25185c2cfc5b8cf89860f4301227",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/examples/config.rst": {
+    "source_hash": "906270aa04e58bd5c84e118409bab6237d34e449",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/examples/gsm8k_example.rst": {
+    "source_hash": "a30ac47aad4720b3ab779646ac27fd4a298feafb",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/examples/multi_modal_example.rst": {
+    "source_hash": "844005b66eac5a8b0543d3e67a722c0c11293c95",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/examples/ppo_code_architecture.rst": {
+    "source_hash": "94d62413a2a684385eae801281995d6a02f05b3a",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/examples/sandbox_fusion_example.rst": {
+    "source_hash": "f3359efda2e14fa6d869b9af21060d6053ac112e",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/examples/skypilot_examples.rst": {
+    "source_hash": "de91781be63290be6da5bf4b62624addb6446a2d",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/faq/faq.rst": {
+    "source_hash": "aa150d65b1da895da0ae4b6780513be501cc0b52",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/perf/best_practices.rst": {
+    "source_hash": "d7ff382c2506b735ef8f1d795684911d8eb99fb4",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/perf/device_tuning.rst": {
+    "source_hash": "567683b3b449f0c6a675a58fb168657b2a5e3734",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/perf/dpsk.md": {
+    "source_hash": "7ea5bd196c3a63cc8d5e06189eb8dc92400136ce",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/perf/nsight_profiling.md": {
+    "source_hash": "490de5e7e4f7b6ba6c0e372eb7c0c3bfce2a77b9",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/perf/perf_tuning.rst": {
+    "source_hash": "b5edd50c4dfc88afdf18f2525c44fb882dc96eaf",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/perf/verl_profiler_system.md": {
+    "source_hash": "fc7ecc38eed92ca5e05274e23f40b6f1ce7033b0",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/preparation/prepare_data.rst": {
+    "source_hash": "c429e4b167967652a0c3fb52d9e0029f1b9899d4",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/preparation/reward_function.rst": {
+    "source_hash": "286e2aff49fea71e34ac706d509725cc94aece13",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/sglang_multiturn/interaction_system.rst": {
+    "source_hash": "812a9484eb264d79500bd0aba9607d43146bd01c",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/sglang_multiturn/multiturn.rst": {
+    "source_hash": "fb3c29693cc5aab7a7a50a0b274a2ea653daaa4b",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/sglang_multiturn/sandbox_fusion.rst": {
+    "source_hash": "94adb8a356cbe98309b9287b7b255767c2bcd860",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/sglang_multiturn/search_tool_example.rst": {
+    "source_hash": "cbbdeb0d08e6102a00a85bd5544c345bb086969f",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/start/agentic_rl.rst": {
+    "source_hash": "73c0a7ce1e1d8a43f9811b571b634fa94f162a10",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/start/install.rst": {
+    "source_hash": "2686713fbbef85c58da547fca27c42550748a684",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/start/more_resources.rst": {
+    "source_hash": "aa8cb2a62b46579ee4bef2880d7f62485175495e",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/start/multinode.rst": {
+    "source_hash": "4dd7d174aa465b966dfa41fff9c5d1fc1de0edff",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/start/quickstart.rst": {
+    "source_hash": "2e62e829546170938eac42f7fa19a0269c4efef5",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/start/ray_debug_tutorial.rst": {
+    "source_hash": "9e7c87dfaee0c04f24bdb6921717b8068d1ee6a2",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/workers/fsdp_workers.rst": {
+    "source_hash": "03bde11376c21be4bd8d83218278dc479700b543",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/workers/megatron_workers.rst": {
+    "source_hash": "91452c7dc51f1d654ca3dc5039ef6d373e23b176",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/workers/model_engine.rst": {
+    "source_hash": "6642242bc3cde037ace437927fcf5da1dadb7b3e",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/workers/ray_trainer.rst": {
+    "source_hash": "9c482d39a4223ca292029325db3d064a417c9ba1",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/workers/sglang_worker.rst": {
+    "source_hash": "08cc48a075d3f3a2abc131e881f186c0f0df8fed",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/hybrid_flow.rst": {
+    "source_hash": "3aa5a4a97cb88e564babc11392899149338a5b49",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/index.rst": {
+    "source_hash": "7ddb244ac02a81185c3caea9a3f416a6930499f2",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/README_vllm0.7.md": {
+    "source_hash": "e84feddd7537b0cadb1157993a3819bfc5e52042",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/README_vllm0.8.md": {
+    "source_hash": "d4f509f19f780a4e8b3edec6bb256d2aa964639a",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  },
+  "docs/single_controller.rst": {
+    "source_hash": "d12177854e0ad2f2060a4255a4cde9cd93fe8263",
+    "last_translated_at": "2025-12-01T17:18:56.103Z",
+    "translator_version": "1.0"
+  }
+}

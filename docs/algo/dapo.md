@@ -1,53 +1,53 @@
-# Recipe: Decoupled Clip and Dynamic Sampling Policy Optimization (DAPO)
+# レシピ: Decoupled Clip and Dynamic Sampling Policy Optimization (DAPO)
 
-Last updated: 06/19/2025.
+最終更新日: 2025/06/19.
 
-> Open-Source Algorithm Implementation & Expriement Running: [Yuxuan Tong](https://tongyx361.github.io/), [Guangming Sheng](https://hk.linkedin.com/in/guangming-sheng-b50640211)
+> オープンソースのアルゴリズム実装と実験実行: [Yuxuan Tong](https://tongyx361.github.io/)、[Guangming Sheng](https://hk.linkedin.com/in/guangming-sheng-b50640211)
 
-🏠 [Homepage](https://dapo-sia.github.io/) | 📝 [Paper@arXiv](https://arxiv.org/abs/2503.14476) | 🤗 [Datasets&Models@HF](https://huggingface.co/collections/BytedTsinghua-SIA/dapo-67d7f1517ee33c8aed059da0) | 🐱 [Code@GitHub](https://github.com/volcengine/verl/tree/recipe/dapo/recipe/dapo) | 🐱 [Repo@GitHub](https://github.com/BytedTsinghua-SIA/DAPO)
+🏠 [ホームページ](https://dapo-sia.github.io/) | 📝 [論文@arXiv](https://arxiv.org/abs/2503.14476) | 🤗 [データセットとモデル@HF](https://huggingface.co/collections/BytedTsinghua-SIA/dapo-67d7f1517ee33c8aed059da0) | 🐱 [コード@GitHub](https://github.com/volcengine/verl/tree/recipe/dapo/recipe/dapo) | 🐱 [リポジトリ@GitHub](https://github.com/BytedTsinghua-SIA/DAPO)
 
-> We propose the **D**ecoupled Clip and Dynamic s**A**mpling **P**olicy **O**ptimization (DAPO) algorithm. By making our work publicly available, we provide the broader research community and society with practical access to scalable reinforcement learning, enabling all to benefit from these advancements. Our system is based on the awesome [verl](https://github.com/volcengine/verl) framework. Thanks for their great work! Applying DAPO training to Qwen2.5-32B base model proves to outperform the previous state-of-the-art DeepSeek-R1-Zero-Qwen-32B on AIME 2024, achieving **50%** accuracy with **50%** less training steps.
+> 我々は **D**ecoupled Clip and Dynamic s**A**mpling **P**olicy **O**ptimization (DAPO) アルゴリズムを提案します。本研究を公開することにより、より広範な研究コミュニティと社会に対し、スケーラブルな強化学習への実践的なアクセスを提供し、これらの進歩から誰もが利益を得られるようにします。本システムは、素晴らしい [verl](https://github.com/volcengine/verl) フレームワークに基づいています。彼らの素晴らしい仕事に感謝します！DAPO トレーニングを Qwen2.5-32B ベースモデルに適用したところ、AIME 2024 において、これまでの最先端 (State-of-the-Art) であった DeepSeek-R1-Zero-Qwen-32B よりも優れた性能を示し、学習ステップ数を **50%** 削減しながら **50%** の精度を達成しました。
 >
 > ![dapo-main-result](https://dapo-sia.github.io/static/images/score.png)
 
-## Quickstart
+## クイックスタート
 
-1. Prepare the datasets **on the Ray cluster**:
-
-```bash
-bash prepare_dapo_data.sh # This downloads the datasets to ${HOME}/verl/data by default
-```
-
-2. Submit the job to the Ray cluster **from any machine**:
+1. **Ray クラスター上**でデータセットを準備します。
 
 ```bash
-cd verl # Repo root
-export RAY_ADDRESS="http://${RAY_IP:-localhost}:8265" # The Ray cluster address to connect to
-export WORKING_DIR="${PWD}" # The local directory to package to the Ray cluster
-# Set the runtime environment like env vars and pip packages for the Ray cluster in yaml
-export RUNTIME_ENV="./recipe/dapo/runtime_env.yaml" # This sets environment variables for the Ray cluster
-bash recipe/dapo/run_dapo_qwen2.5_32b.sh # or other scripts
+bash prepare_dapo_data.sh # デフォルトでは、データセットを ${HOME}/verl/data にダウンロードします
 ```
 
-## Reproduction Runs
+2. **任意のマシンから** Ray クラスターにジョブを投入します。
 
-| Setup                                        | AIME 2024 Acc. | Hardware  | Image                                                                | Commit                                                                                       | Environment Variables                                                                                                             | Training Script                                                                                                                                             | Training Record                                                                           |
-| -------------------------------------------- | -------------- | --------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| DAPO                                         | 52%            | 16x8xH800 | `hiyouga/verl:ngc-th2.6.0-cu126-vllm0.8.3-flashinfer0.2.2-cxx11abi0` | [`4f80e4`](https://github.com/volcengine/verl/tree/4f80e465c2ec79ab9c3c30ec74b9745de61d0490) | [runtime_env.yaml](https://github.com/volcengine/verl/blob/4f80e465c2ec79ab9c3c30ec74b9745de61d0490/recipe/dapo/runtime_env.yaml) | [run_dapo_qwen2.5_32b.sh](https://github.com/volcengine/verl/blob/4f80e465c2ec79ab9c3c30ec74b9745de61d0490/recipe/dapo/run_dapo_qwen2.5_32b.sh)             | [W&B](https://wandb.ai/verl-org/DAPO%20Reproduction%20on%20verl/workspace?nw=wmb4qxfht0n) |
-| DAPO w/o Dynamic Sampling                    | 50%            | 16x8xH800 | `hiyouga/verl:ngc-th2.6.0-cu126-vllm0.8.3-flashinfer0.2.2-cxx11abi0` | [`4f80e4`](https://github.com/volcengine/verl/tree/4f80e465c2ec79ab9c3c30ec74b9745de61d0490) | [runtime_env.yaml](https://github.com/volcengine/verl/blob/4f80e465c2ec79ab9c3c30ec74b9745de61d0490/recipe/dapo/runtime_env.yaml) | [run_dapo_wo_ds_qwen2.5_32b.sh](https://github.com/volcengine/verl/blob/4f80e465c2ec79ab9c3c30ec74b9745de61d0490/recipe/dapo/run_dapo_wo_ds_qwen2.5_32b.sh) | [W&B](https://wandb.ai/verl-org/DAPO%20Reproduction%20on%20verl/workspace?nw=wmb4qxfht0n) |
-| DAPO w/o Token-level Loss & Dynamic Sampling | 44%            | 16x8xH20  | `hiyouga/verl:ngc-th2.5.1-cu120-vllm0.7.4-hotfix`                    | [`4f80e4`](https://github.com/volcengine/verl/tree/4f80e465c2ec79ab9c3c30ec74b9745de61d0490) | [runtime_env.yaml](https://github.com/volcengine/verl/blob/4f80e465c2ec79ab9c3c30ec74b9745de61d0490/recipe/dapo/runtime_env.yaml) | [run_dapo_early_qwen2.5_32b.sh](https://github.com/volcengine/verl/blob/4f80e465c2ec79ab9c3c30ec74b9745de61d0490/recipe/dapo/run_dapo_early_qwen2.5_32b.sh) | [W&B](https://wandb.ai/verl-org/DAPO%20Reproduction%20on%20verl/workspace?nw=wmb4qxfht0n) |
+```bash
+cd verl # リポジトリのルート
+export RAY_ADDRESS="http://${RAY_IP:-localhost}:8265" # 接続する Ray クラスターのアドレス
+export WORKING_DIR="${PWD}" # Ray クラスターにパッケージ化するローカルディレクトリ
+# yaml ファイルで Ray クラスターの環境変数や pip パッケージなどのランタイム環境を設定します
+export RUNTIME_ENV="./recipe/dapo/runtime_env.yaml" # Ray クラスターの環境変数を設定します
+bash recipe/dapo/run_dapo_qwen2.5_32b.sh # または他のスクリプト
+```
+
+## 再現実行 (Reproduction Runs)
+
+| セットアップ | AIME 2024 正答率 | ハードウェア | イメージ | コミット | 環境変数 | トレーニングスクリプト | トレーニング記録 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| DAPO | 52% | 16x8xH800 | `hiyouga/verl:ngc-th2.6.0-cu126-vllm0.8.3-flashinfer0.2.2-cxx11abi0` | [`4f80e4`](https://github.com/volcengine/verl/tree/4f80e465c2ec79ab9c3c30ec74b9745de61d0490) | [runtime_env.yaml](https://github.com/volcengine/verl/blob/4f80e465c2ec79ab9c3c30ec74b9745de61d0490/recipe/dapo/runtime_env.yaml) | [run_dapo_qwen2.5_32b.sh](https://github.com/volcengine/verl/blob/4f80e465c2ec79ab9c3c30ec74b9745de61d0490/recipe/dapo/run_dapo_qwen2.5_32b.sh) | [W&B](https://wandb.ai/verl-org/DAPO%20Reproduction%20on%20verl/workspace?nw=wmb4qxfht0n) |
+| DAPO w/o Dynamic Sampling | 50% | 16x8xH800 | `hiyouga/verl:ngc-th2.6.0-cu126-vllm0.8.3-flashinfer0.2.2-cxx11abi0` | [`4f80e4`](https://github.com/volcengine/verl/tree/4f80e465c2ec79ab9c3c30ec74b9745de61d0490) | [runtime_env.yaml](https://github.com/volcengine/verl/blob/4f80e465c2ec79ab9c3c30ec74b9745de61d0490/recipe/dapo/runtime_env.yaml) | [run_dapo_wo_ds_qwen2.5_32b.sh](https://github.com/volcengine/verl/blob/4f80e465c2ec79ab9c3c30ec74b9745de61d0490/recipe/dapo/run_dapo_wo_ds_qwen2.5_32b.sh) | [W&B](https://wandb.ai/verl-org/DAPO%20Reproduction%20on%20verl/workspace?nw=wmb4qxfht0n) |
+| DAPO w/o Token-level Loss & Dynamic Sampling | 44% | 16x8xH20 | `hiyouga/verl:ngc-th2.5.1-cu120-vllm0.7.4-hotfix` | [`4f80e4`](https://github.com/volcengine/verl/tree/4f80e465c2ec79ab9c3c30ec74b9745de61d0490) | [runtime_env.yaml](https://github.com/volcengine/verl/blob/4f80e465c2ec79ab9c3c30ec74b9745de61d0490/recipe/dapo/runtime_env.yaml) | [run_dapo_early_qwen2.5_32b.sh](https://github.com/volcengine/verl/blob/4f80e465c2ec79ab9c3c30ec74b9745de61d0490/recipe/dapo/run_dapo_early_qwen2.5_32b.sh) | [W&B](https://wandb.ai/verl-org/DAPO%20Reproduction%20on%20verl/workspace?nw=wmb4qxfht0n) |
 
 > [!IMPORTANT]
 >
-> **📢 Call for Contribution!**
+> **📢 貢献のお願い！**
 >
-> Welcome to submit your reproduction runs and setups!
+> 再現実行の結果やセットアップの提出を歓迎します！
 
-## Configuration
+## 設定 (Configuration)
 
-### Separated Clip Epsilons (-> Clip-Higher)
+### 分離されたクリッピングイプシロン (-> Clip-Higher)
 
-An example configuration:
+設定例:
 
 ```yaml
 actor_rollout_ref:
@@ -56,9 +56,9 @@ actor_rollout_ref:
     clip_ratio_high: 0.28
 ```
 
-`clip_ratio_low` and `clip_ratio_high` specify the $\varepsilon_{\text {low }}$ and $\varepsilon_{\text {high }}$ in the DAPO objective.
+`clip_ratio_low` および `clip_ratio_high` は、DAPO 目的関数における $\varepsilon_{\text {low }}$ および $\varepsilon_{\text {high }}$ を指定します。
 
-Core relevant code:
+関連するコアコード:
 
 ```python
 pg_losses1 = -advantages * ratio
@@ -66,9 +66,9 @@ pg_losses2 = -advantages * torch.clamp(ratio, 1 - cliprange_low, 1 + cliprange_h
 pg_losses = torch.maximum(pg_losses1, pg_losses2)
 ```
 
-### Dynamic Sampling (with Group Filtering)
+### ダイナミックサンプリング (グループフィルタリング付き)
 
-An example configuration:
+設定例:
 
 ```yaml
 data:
@@ -78,14 +78,14 @@ algorithm:
   filter_groups:
     enable: True
     metric: acc # score / seq_reward / seq_final_reward / ...
-    max_num_gen_batches: 10 # Non-positive values mean no upper limit
+    max_num_gen_batches: 10 # 負の値を設定すると上限なしを意味します
 ```
 
-Setting `filter_groups.enable` to `True` will filter out groups whose outputs' `metric` are all the same, e.g., for `acc`, groups whose outputs' accuracies are all 1 or 0.
+`filter_groups.enable` を `True` に設定すると、出力の `metric` がすべて同じグループ（例: `acc` の場合、すべての出力の精度が 1 または 0 のグループ）がフィルタリングされます。
 
-The trainer will repeat sampling with `gen_batch_size` until there are enough qualified groups for `train_batch_size` or reaching the upper limit specified by `max_num_gen_batches`.
+トレーナーは、`train_batch_size` に十分な適格なグループが得られるか、`max_num_gen_batches` で指定された上限に達するまで、`gen_batch_size` を使用してサンプリングを繰り返します。
 
-Core relevant code:
+関連するコアコード:
 
 ```python
 prompt_bsz = self.config.data.train_batch_size
@@ -106,20 +106,20 @@ else:
     batch = batch[:traj_bsz]
 ```
 
-### Flexible Loss Aggregation Mode (-> Token-level Loss)
+### 柔軟な損失集約モード (-> トークンレベル損失)
 
-An example configuration:
+設定例:
 
 ```yaml
 actor_rollout_ref:
   actor:
     loss_agg_mode: "token-mean" # / "seq-mean-token-sum" / "seq-mean-token-mean"
-    # NOTE: "token-mean" is the default behavior
+    # 注意: "token-mean" がデフォルトの動作です
 ```
 
-Setting `loss_agg_mode` to `token-mean` will mean the (policy gradient) loss across all the tokens in all the sequences in a mini-batch.
+`loss_agg_mode` を `token-mean` に設定すると、ミニバッチ内の全シーケンスの全トークンにわたる（方策勾配）損失を意味します。
 
-Core relevant code:
+関連するコアコード:
 
 ```python
 if loss_agg_mode == "token-mean":
@@ -134,9 +134,9 @@ else:
     raise ValueError(f"Invalid loss_agg_mode: {loss_agg_mode}")
 ```
 
-### Overlong Reward Shaping
+### 長すぎる応答に対する報酬整形 (Overlong Reward Shaping)
 
-An example configuration:
+設定例:
 
 ```yaml
 data:
@@ -148,11 +148,11 @@ reward_model:
     penalty_factor: 1.0
 ```
 
-Setting `overlong_buffer.enable` to `True` will penalize the outputs whose lengths are overlong but still within the hard context limit.
+`overlong_buffer.enable` を `True` に設定すると、ハードなコンテキスト制限内であっても長すぎる出力に対してペナルティが課せられます。
 
-Specifically, the penalty increases linearly from `0` to `overlong_buffer.penalty_factor` when the length of the output exceeds the `max_response_length - overlong_buffer.len` by `0` to `overlong_buffer.len` tokens.
+具体的には、出力長が `max_response_length - overlong_buffer.len` を超えた分が `0` から `overlong_buffer.len` トークンの範囲にあるとき、ペナルティは線形に `0` から `overlong_buffer.penalty_factor` まで増加します。
 
-Core relevant code:
+関連するコアコード:
 
 ```python
 if self.overlong_buffer_cfg.enable:
@@ -166,22 +166,22 @@ if self.overlong_buffer_cfg.enable:
 
 ## FAQ
 
-### Where is the "Overlong Filtering" in the paper?
+### 論文の「長すぎるフィルタリング (Overlong Filtering)」はどこにありますか？
 
-Most experiments in the paper, including the best-performant one, are run without Overlong Filtering because it's somehow overlapping with Overlong Reward Shaping in terms of properly learning from the longest outputs. So we don't implement it here.
+論文内のほとんどの実験、特に最も性能が高かった実験は、長すぎる出力から適切に学習するという点において「長すぎる報酬整形 (Overlong Reward Shaping)」と重複する部分があるため、Overlong Filtering を適用せずに実行されました。したがって、ここでは実装していません。
 
-### What's the difference between [the `recipe/dapo` directory in the `main` branch](https://github.com/volcengine/verl/tree/main/recipe/dapo) and the [`recipe/dapo` branch](https://github.com/volcengine/verl/tree/recipe/dapo/recipe/dapo)?
+### `main` ブランチの [`recipe/dapo` ディレクトリ](https://github.com/volcengine/verl/tree/main/recipe/dapo) と [`recipe/dapo` ブランチ](https://github.com/volcengine/verl/tree/recipe/dapo/recipe/dapo) の違いは何ですか？
 
-[The `recipe/dapo` branch](https://github.com/volcengine/verl/tree/recipe/dapo/recipe/dapo) is for **as-is reproduction** and thus won't be updated with new features.
+[`recipe/dapo` ブランチ](https://github.com/volcengine/verl/tree/recipe/dapo/recipe/dapo) は**そのままの再現**を目的としており、新機能が追加されても更新されません。
 
-[The `recipe/dapo` directory in the `main` branch](https://github.com/volcengine/verl/tree/main/recipe/dapo) works as an example of how to extend the latest `verl` to implement an algorithm recipe, which will be maintained with new features.
+`main` ブランチの [`recipe/dapo` ディレクトリ](https://github.com/volcengine/verl/tree/main/recipe/dapo) は、最新の `verl` を拡張してアルゴリズムレシピを実装する方法の例として機能し、新機能とともにメンテナンスされます。
 
-### Why can't I produce similar results after modifications?
+### なぜ変更を加えた後に類似の結果が得られないのですか？
 
-RL infrastructures nowadays still have inherent unrobustness, on which we are still working hard to improve.
+現在の RL インフラストラクチャには依然として本質的な不安定性が残っており、我々もその改善に懸命に取り組んでいます。
 
-We strongly recommend to only modify one thing at a time.
+一度に**一つのこと**だけを変更することを強く推奨します。
 
-We also list some known problems here:
+既知の問題をいくつかここに記載します。
 
-1. Enabling CUDA graph (`enforce_eager=False`) might cause model performance degradation, whose cause is still under investigation.
+1. CUDA グラフの有効化 (`enforce_eager=False`) はモデル性能の低下を引き起こす可能性があり、その原因は現在調査中です。

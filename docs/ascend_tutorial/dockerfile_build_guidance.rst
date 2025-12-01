@@ -1,12 +1,11 @@
-Ascend Dockerfile Build Guidance
+Ascend Dockerfile ビルド手順
 ===================================
 
-Last updated: 11/14/2025.
+最終更新日: 11/14/2025.
 
-我们在verl上增加对华为昇腾镜像构建的支持。
+Verl で Huawei Ascend イメージビルドサポートを追加しました。
 
-
-硬件支持
+ハードウェアサポート
 -----------------------------------
 
 Atlas 200T A2 Box16
@@ -15,14 +14,13 @@ Atlas 900 A2 PODc
 
 Atlas 800T A3
 
-
-组件版本信息
-----------------
+コンポーネントバージョン情報
+--------------------------------
 
 ================= ============
-组件        版本
+コンポーネント        バージョン
 ================= ============
-基础镜像            Ubuntu 22.04
+ベースイメージ            Ubuntu 22.04
 Python             3.11
 CANN               8.3.RC1
 torch              2.7.1
@@ -34,11 +32,11 @@ MindSpeed          (f2b0977e)
 triton-ascend      3.2.0rc4
 ================= ============
 
-Dockerfile构建镜像脚本
+Dockerfileビルドスクリプト
 ---------------------------
 
 ============== ============== ==============
-设备类型         基础镜像版本     参考文件
+デバイスタイプ         ベースイメージバージョン     参照ファイル
 ============== ============== ==============
 A2              8.2.RC1       `Dockerfile.ascend_8.2.rc1_a2 <https://github.com/volcengine/verl/blob/main/docker/ascend/Dockerfile.ascend_8.2.rc1_a2>`_
 A2              8.3.RC1       `Dockerfile.ascend_8.3.rc1_a2 <https://github.com/volcengine/verl/blob/main/docker/ascend/Dockerfile.ascend_8.3.rc1_a2>`_
@@ -46,18 +44,17 @@ A3              8.2.RC1       `Dockerfile.ascend_8.2.rc1_a3 <https://github.com/
 A3              8.3.RC1       `Dockerfile.ascend_8.3.rc1_a3 <https://github.com/volcengine/verl/blob/main/docker/ascend/Dockerfile.ascend_8.3.rc1_a3>`_
 ============== ============== ==============
 
-
-镜像构建命令示例
+イメージビルドコマンド例
 --------------------
 
 .. code:: bash
 
-   # Navigate to the directory containing the Dockerfile 
+   # Dockerfile が存在するディレクトリに移動します
    cd {verl-root-path}/docker/ascend
-   # Build the image
+   # イメージをビルドします
    docker build -f Dockerfile.ascend_8.2.rc1_a2 -t verl-ascend:8.2.rc1-a2 .
 
 
-声明
+免責事項
 --------------------
-verl中提供的ascend相关Dockerfile、镜像皆为参考样例，可用于尝鲜体验，如在生产环境中使用请通过官方正式途径沟通，谢谢。
+Verl で提供される Ascend 関連の Dockerfile およびイメージは、参考サンプルであり、試用目的で利用できます。本番環境での利用を希望される場合は、公式ルートを通じて別途お問い合わせをお願いいたします。よろしくお願いいたします。

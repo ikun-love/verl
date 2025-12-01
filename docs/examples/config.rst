@@ -1,14 +1,15 @@
+```rst
 .. _config-explain-page:
 
-Config Explanation
+設定の説明
 ===================
 
-Last updated: 06/18/2025.
+最終更新: 06/18/2025.
 
-ppo_trainer.yaml for RL FSDP Backend
+ppo_trainer.yaml (RL FSDP バックエンド用)
 -------------------------------------
 
-Data
+Data (データ)
 ~~~~
 
 .. code:: yaml
@@ -17,13 +18,13 @@ Data
      tokenizer: null
      train_files: ~/data/rlhf/gsm8k/train.parquet
      val_files: ~/data/rlhf/gsm8k/test.parquet
-     train_max_samples: -1  # set to -1 to use full dataset
-     val_max_samples: -1  # set to -1 to use full dataset
+     train_max_samples: -1  # フルデータセットを使用する場合は -1 に設定
+     val_max_samples: -1  # フルデータセットを使用する場合は -1 に設定
      prompt_key: prompt
      max_prompt_length: 512
      max_response_length: 512
      train_batch_size: 1024
-     return_raw_input_ids: False  # This should be set to true when the tokenizer between policy and rm differs
+     return_raw_input_ids: False  # ポリシーとRMでtokenizerが異なる場合に True に設定する必要がある
      return_raw_chat: False
      return_full_prompt: False
      shuffle: True
@@ -37,57 +38,29 @@ Data
         path: null
         name: null
 
-- ``data.train_files``: Training set parquet. Can be a list or a single
-  file. The program will read all files into memory, so it can't be too
-  large (< 100GB). The path can be either local path or HDFS path. For
-  HDFS path, we provide utils to download it to DRAM and convert the
-  HDFS path to local path.
-- ``data.val_files``: Validation parquet. Can be a list or a single
-  file.
-- ``data.train_max_samples``: Maximum number of samples to use from the
-  training dataset. Set to -1 to use the full dataset.
-- ``data.val_max_samples``: Maximum number of samples to use from the
-  validation dataset. Set to -1 to use the full dataset.
-- ``data.prompt_key``: The field in the dataset where the prompt is
-  located. Default is 'prompt'.
-- ``data.max_prompt_length``: Maximum prompt length. All prompts will be
-  left-padded to this length. An error will be reported if the length is
-  too long
-- ``data.max_response_length``: Maximum response length. Rollout in RL
-  algorithms (e.g. PPO) generates up to this length
-- ``data.train_batch_size``: Batch size sampled for one training
-  iteration of different RL algorithms.
-- ``data.return_raw_input_ids``: Whether to return the original
-  input_ids without adding chat template. This is mainly used to
-  accommodate situations where the reward model's chat template differs
-  from the policy. It needs to be decoded first, then apply the RM's
-  chat template. If using a model-based RM, and the policy and RM
-  chat_templates are different, this flag needs to be set
-- ``data.return_raw_chat``: Whether to return the original chat (prompt)
-  without applying chat template.
-- ``data.return_full_prompt``: Whether to return the full prompt with chat template
-- ``data.shuffle``: Whether to shuffle the data in the dataloader.
-- ``data.seed``: An integer seed to use when shuffling the data. If not set or set to
-  `null`, the data shuffling will not be seeded, resulting in a different data order on each run.
-- ``data.filter_overlong_prompts``: Default don't filter.
-- ``data.filter_overlong_prompts_workers``: For large-scale dataset, filtering
-  overlong prompts could be timeconsuming. You cat set the ``filter_overlong_prompts_workers``
-  to use multiprocessing for speed up. Default to 1.
-- ``data.truncation``: Truncate the input_ids or prompt length if they
-  exceed max_prompt_length. Default is 'error', not allow exceed the
-  max_prompt_length. The users should increase the max_prompt_length if
-  throwing the error. You can also set ``left``, ``right`` and ``middle``. 
-  When ``middle`` is selected, the logic splits the allowed max length roughly in half 
-  and keeps the head and tail of the sequence, effectively discarding the middle section.
-- ``data.image_key``: The field in the multi-modal dataset where the image is
-  located. Default is 'images'.
-- ``data.trust_remote_code``: If the remote tokenizer has python file, we can use this field to allow 
-  using remote tokenizer. For example: moonshotai/Moonlight-16B-A3B-Instruct
+- ``data.train_files``: トレーニングセットの parquet ファイル。リストまたは単一のファイルを指定できます。プログラムはすべてのファイルをメモリに読み込むため、大きすぎないこと（< 100GB）が必要です。パスはローカルパスまたは HDFS パスのいずれかです。HDFS パスの場合、DRAM にダウンロードして HDFS パスをローカルパスに変換するユーティリティが提供されます。
+- ``data.val_files``: 検証用 parquet ファイル。リストまたは単一のファイルを指定できます。
+- ``data.train_max_samples``: トレーニングデータセットから使用するサンプル数の最大値。フルデータセットを使用する場合は -1 に設定します。
+- ``data.val_max_samples``: 検証データセットから使用するサンプル数の最大値。フルデータセットを使用する場合は -1 に設定します。
+- ``data.prompt_key``: データセット内でプロンプトが含まれるフィールド。デフォルトは 'prompt' です。
+- ``data.max_prompt_length``: 最大プロンプト長。すべてのプロンプトはこの長さに左パディング（left-padded）されます。長さが長すぎる場合はエラーが報告されます。
+- ``data.max_response_length``: 最大レスポンス長。RL アルゴリズム（例: PPO）でのロールアウト生成の最大長です。
+- ``data.train_batch_size``: 異なる RL アルゴリズムの 1 回のトレーニングイテレーションでサンプリングされるバッチサイズ。
+- ``data.return_raw_input_ids``: チャットテンプレートを追加せずに元の ``input_ids`` を返すかどうか。これは主に、報酬モデル (RM) のチャットテンプレートがポリシーのものと異なる状況に対応するために使用されます。まずデコードし、次に RM のチャットテンプレートを適用する必要があります。モデルベースの RM を使用しており、ポリシーと RM の ``chat_templates`` が異なる場合は、このフラグを True に設定する必要があります。
+- ``data.return_raw_chat``: チャットテンプレートを適用せずに、元のチャット（プロンプト）を返すかどうか。
+- ``data.return_full_prompt``: チャットテンプレート付きの完全なプロンプトを返すかどうか。
+- ``data.shuffle``: データローダーでデータをシャッフルするかどうか。
+- ``data.seed``: データをシャッフルする際に使用する整数シード。設定しない、または `null` に設定すると、データシャッフルはシード設定されず、実行ごとに異なるデータ順序になります。
+- ``data.filter_overlong_prompts``: デフォルトではフィルタリングしません。
+- ``data.filter_overlong_prompts_workers``: 大規模データセットの場合、長すぎるプロンプトのフィルタリングには時間がかかることがあります。``filter_overlong_prompts_workers`` を設定してマルチプロセッシングを利用し、高速化できます。デフォルトは 1 です。
+- ``data.truncation``: ``max_prompt_length`` を超えた場合に ``input_ids`` またはプロンプト長を切り詰めます（Truncate）。デフォルトは 'error' であり、``max_prompt_length`` を超えることは許可されません。エラーが発生した場合は、``max_prompt_length`` を増やす必要があります。``left``、``right``、``middle`` も設定できます。``middle`` が選択された場合、ロジックは許可される最大長をほぼ半分に分割し、シーケンスの先頭と末尾を保持し、中間セクションを破棄します。
+- ``data.image_key``: マルチモーダルデータセット内で画像が含まれるフィールド。デフォルトは 'images' です。
+- ``data.trust_remote_code``: リモートの tokenizer に Python ファイルがある場合、このフィールドを使用してリモート tokenizer の使用を許可できます。例: moonshotai/Moonlight-16B-A3B-Instruct
 
-Customized Dataset
+Customized Dataset (カスタマイズされたデータセット)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Customized dataset extension is implemented for the SFT trainer and can be extended to other trainers with similar changes.
+カスタマイズされたデータセットの拡張機能は SFT トレーナーで実装されており、同様の変更を他のトレーナーにも適用できます。
 
 .. code:: yaml
 
@@ -95,10 +68,10 @@ Customized dataset extension is implemented for the SFT trainer and can be exten
      path: null
      name: null
 
-- ``data.custom_cls.path``: The path to the file containing your customized dataset class. If not specified, pre-implemented dataset will be used.
-- ``data.custom_cls.name``: The name of the dataset class within the specified file.
+- ``data.custom_cls.path``: カスタマイズされたデータセットクラスを含むファイルへのパス。指定しない場合は、事前に実装されたデータセットが使用されます。
+- ``data.custom_cls.name``: 指定されたファイル内のデータセットクラスの名前。
 
-Actor/Rollout/Reference Policy
+Actor/Rollout/Reference Policy (アクター/ロールアウト/参照ポリシー)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code:: yaml
@@ -109,48 +82,48 @@ Actor/Rollout/Reference Policy
       path: ~/models/deepseek-llm-7b-chat
       external_lib: null
       override_config:
-        attn_implementation: flash_attention_2  # or eager, sdpa - attention implementation override
+        attn_implementation: flash_attention_2  # または eager, sdpa - attention 実装の上書き
         model_config: {}
-        moe_config:  # Megatron only, can adjust moe configuration
-          freeze_moe_router: False  # Megatron only, can freeze moe router (no grad)
+        moe_config:  # Megatron のみ。moe 設定の調整が可能
+          freeze_moe_router: False  # Megatron のみ。moe ルーターのフリーズ（勾配なし）が可能
       enable_gradient_checkpointing: False
       enable_activation_offload: False
       trust_remote_code: False
       use_remove_padding: False
     actor:
-      strategy: fsdp  # This is for backward-compatibility
+      strategy: fsdp  # 後方互換性のための設定
       ppo_mini_batch_size: 256
-      ppo_micro_batch_size: null # will be deprecated, use ppo_micro_batch_size_per_gpu
+      ppo_micro_batch_size: null # 非推奨、ppo_micro_batch_size_per_gpu を使用
       ppo_micro_batch_size_per_gpu: 8
       use_dynamic_bsz: False
       ppo_max_token_len_per_gpu: 16384 # n * ${data.max_prompt_length} + ${data.max_response_length}
       grad_clip: 1.0
       clip_ratio: 0.2
       entropy_coeff: 0.0
-      use_kl_loss: False # True for GRPO
-      # Rollout Correction (corrects distribution mismatch between rollout and training)
+      use_kl_loss: False # GRPO の場合は True
+      # Rollout Correction (ロールアウトとトレーニング間の分布の不一致を修正)
       rollout_correction:
-        rollout_is: token # IS weights: token/sequence/null
-        rollout_is_threshold: 2.0 # Upper threshold for IS weights
-        rollout_rs: null # Rejection sampling: token/sequence/geometric/null
-        rollout_rs_threshold: null # RS upper threshold
-        rollout_rs_threshold_lower: null # RS lower threshold
-        rollout_token_veto_threshold: null # Per-token veto (null to disable)
-      use_torch_compile: True # False to disable torch compile
-      kl_loss_coef: 0.001 # for grpo
-      kl_loss_type: low_var_kl # for grpo
+        rollout_is: token # IS ウェイト: token/sequence/null
+        rollout_is_threshold: 2.0 # IS ウェイトの上限しきい値
+        rollout_rs: null # 拒否サンプリング: token/sequence/geometric/null
+        rollout_rs_threshold: null # RS 上限しきい値
+        rollout_rs_threshold_lower: null # RS 下限しきい値
+        rollout_token_veto_threshold: null # トークンごとの拒否 (無効にする場合は null)
+      use_torch_compile: True # torch compile を無効にする場合は False
+      kl_loss_coef: 0.001 # grpo用
+      kl_loss_type: low_var_kl # grpo用
       ppo_epochs: 1
       data_loader_seed: null
       shuffle: False
       ulysses_sequence_parallel_size: 1 # sp size
       optim:
         lr: 1e-6
-        lr_warmup_steps: -1 # Prioritized. Negative values mean delegating to lr_warmup_steps_ratio.
-        lr_warmup_steps_ratio: 0.  # the total steps will be injected during runtime
-        min_lr_ratio: 0.0   # only used with cosine lr scheduler, default to 0.0
-        num_cycles: 0.5     # only used with cosine lr scheduler, default to 0.5
-        lr_scheduler_type: constant  # select from constant/cosine
-        total_training_steps: -1  # must be override by program
+        lr_warmup_steps: -1 # 優先度高。負の値は lr_warmup_steps_ratio への委任を意味する
+        lr_warmup_steps_ratio: 0.  # 総ステップ数は実行時に注入される
+        min_lr_ratio: 0.0   # cosine lr スケジューラでのみ使用、デフォルトは 0.0
+        num_cycles: 0.5     # cosine lr スケジューラでのみ使用、デフォルトは 0.5
+        lr_scheduler_type: constant  # constant/cosine から選択
+        total_training_steps: -1  # プログラムによって上書きされる必要がある
       fsdp_config:
         wrap_policy:
           # transformer_layer_cls_to_wrap: None
@@ -159,10 +132,10 @@ Actor/Rollout/Reference Policy
         optimizer_offload: False
         fsdp_size: -1
       checkpoint:
-        # What to include in saved checkpoints
-        # with 'hf_model' you can save whole model as hf format, now only use sharded model checkpoint to save space
+        # 保存されるチェックポイントに含まれるもの
+        # 'hf_model' を使用すると、モデル全体を HF 形式で保存できます。現在は、スペースを節約するために、シャーディングされたモデルチェックポイントのみを使用します
         save_contents: ['model', 'optimizer', 'extra']
-        # For more flexibility, you can specify the contents to load from the checkpoint.
+        # チェックポイントからのロード内容を柔軟に指定できます。デフォルトでは save_contents と同じです。
         load_contents: ${actor_rollout_ref.actor.checkpoint.save_contents}
     ref:
       fsdp_config:
@@ -170,7 +143,7 @@ Actor/Rollout/Reference Policy
         wrap_policy:
           # transformer_layer_cls_to_wrap: None
           min_num_params: 0
-      log_prob_micro_batch_size: null # will be deprecated, use log_prob_micro_batch_size_per_gpu
+      log_prob_micro_batch_size: null # 非推奨、log_prob_micro_batch_size_per_gpu を使用
       log_prob_micro_batch_size_per_gpu: 16
       log_prob_use_dynamic_bsz: ${actor_rollout_ref.actor.use_dynamic_bsz}
       log_prob_max_token_len_per_gpu: ${actor_rollout_ref.actor.ppo_max_token_len_per_gpu}
@@ -178,12 +151,12 @@ Actor/Rollout/Reference Policy
     rollout:
       name: vllm
       temperature: 1.0
-      top_k: -1 # 0 for hf rollout, -1 for vllm rollout
+      top_k: -1 # hf ロールアウトの場合は 0、vllm ロールアウトの場合は -1
       top_p: 1
-      prompt_length: ${data.max_prompt_length}  # not use for opensource
+      prompt_length: ${data.max_prompt_length}  # opensource では使用しない
       response_length: ${data.max_response_length}
-      # for vllm rollout
-      dtype: bfloat16 # should align with FSDP
+      # vllm ロールアウト用
+      dtype: bfloat16 # FSDP とアライメントする必要がある
       gpu_memory_utilization: 0.5
       ignore_eos: False
       enforce_eager: True
@@ -192,229 +165,167 @@ Actor/Rollout/Reference Policy
       tensor_model_parallel_size: 2
       max_num_batched_tokens: 8192
       max_num_seqs: 1024
-      log_prob_micro_batch_size: null # will be deprecated, use log_prob_micro_batch_size_per_gpu
+      log_prob_micro_batch_size: null # 非推奨、log_prob_micro_batch_size_per_gpu を使用
       log_prob_micro_batch_size_per_gpu: 16
       log_prob_use_dynamic_bsz: ${actor_rollout_ref.actor.use_dynamic_bsz}
       log_prob_max_token_len_per_gpu: ${actor_rollout_ref.actor.ppo_max_token_len_per_gpu}
-      # for hf rollout
+      # hf ロールアウト用
       do_sample: True
-      engine_kwargs: # inference engine parameters, please refer vllm/sglang official doc for detail
+      engine_kwargs: # 推論エンジンパラメータ。詳細は vllm/sglang 公式ドキュメントを参照してください
         vllm: {}
         sglang: {}
 
-      n: 1 # for each prompt, sample n responses (i.e. num sample times). set it to values > 1 for grpo, rloo
-      calculate_log_probs: False # set to True for computing log probs via rollouts
+      n: 1 # 各プロンプトに対し、n 個のレスポンスをサンプリングする（つまり、サンプリング回数）。grpo, rloo の場合は > 1 に設定
+      calculate_log_probs: False # ロールアウト経由で log probs を計算する場合は True に設定
       val_kwargs:
-        # sampling parameters for validation
-        top_k: -1 # 0 for hf rollout, -1 for vllm rollout
+        # 検証のためのサンプリングパラメータ
+        top_k: -1 # hf ロールアウトの場合は -1、vllm ロールアウトの場合は 0
         top_p: 1.0
         temperature: 0
         n: 1
-        do_sample: False # default eager for validation
+        do_sample: False # 検証のデフォルトは eager (決定論的)
 
       agent:
-        custom_async_server: # Use custom async server implementation for rollout
+        custom_async_server: # ロールアウト用のカスタム非同期サーバー実装を使用
           path: null
           name: null
 
-**Common config for actor, rollout and reference model**
+**アクター、ロールアウト、参照モデルの共通設定**
 
-- ``actor_rollout_ref.hybrid_engine``: Whether it's a hybrid engine,
-  currently only supports hybrid engine
-- ``actor_rollout_ref.model.path``: Huggingface model path. This can be
-  either local path or HDFS path. For HDFS path, we provide utils to
-  download it to DRAM and convert the HDFS path to local path.
-- ``actor_rollout_ref.model.external_libs``: Additional Python packages
-  that need to be imported. Used to register models or tokenizers into
-  the Huggingface system.
-- ``actor_rollout_ref.model.override_config``: Used to override some of
-  the model's original configurations. Common overrides include:
+- ``actor_rollout_ref.hybrid_engine``: ハイブリッドエンジンかどうか。現在サポートされているのはハイブリッドエンジンのみです。
+- ``actor_rollout_ref.model.path``: Huggingface モデルパス。ローカルパスまたは HDFS パスのいずれかです。HDFS パスの場合は、DRAM にダウンロードして HDFS パスをローカルパスに変換するユーティリティが提供されます。
+- ``actor_rollout_ref.model.external_lib``: インポートする必要のある追加の Python パッケージ。モデルや tokenizer を Huggingface システムに登録するために使用されます。
+- ``actor_rollout_ref.model.override_config``: モデルの元の構成の一部を上書きするために使用されます。一般的な上書きには以下が含まれます。
   
-  - ``attn_implementation``: Override the attention implementation. Default is ``flash_attention_2``.
-    Supported values: ``flash_attention_2``, ``eager``, ``sdpa``. Use ``eager`` for debugging or
-    compatibility issues. See :ref:`attention-implementation-override` for detailed usage.
+  - ``attn_implementation``: アテンションの実装を上書きします。デフォルトは ``flash_attention_2`` です。
+    サポートされる値: ``flash_attention_2``、``eager``、``sdpa``。デバッグや互換性問題には ``eager`` を使用してください。詳細な使用方法については、:ref:`attention-implementation-override` を参照してください。
 
-- ``actor_rollout_ref.model.enable_gradient_checkpointing``: FSDP only, decide
-  Whether to enable gradient checkpointing for the actor,
-  Megatron uses recompute options in ``override_transformer_config`` to set this
-- ``actor_rollout_ref.model.enable_activation_offload``: Whether to enable
-  activation offloading for the actor
-- ``actor_rollout_ref.model.trust_remote_code``: Whether to enable loading
-  a remote code model
-- ``actor_rollout_ref.model.use_fused_kernels``: Whether to use fused
-  kernels in the model. If set to True, the following parameters will be
-  used.
+- ``actor_rollout_ref.model.enable_gradient_checkpointing``: FSDP のみ。アクターの勾配チェックポイントを有効にするかどうかを決定します。Megatron では、``override_transformer_config`` の recompute オプションを使用してこれを設定します。
+- ``actor_rollout_ref.model.enable_activation_offload``: アクターのアクティベーションオフロードを有効にするかどうか。
+- ``actor_rollout_ref.model.trust_remote_code``: リモートコードモデルのロードを有効にするかどうか。
+- ``actor_rollout_ref.model.use_fused_kernels``: モデルで融合カーネルを使用するかどうか。True に設定すると、以下のパラメータが使用されます。
 
-  - ``actor_rollout_ref.model.fused_kernel_options.impl_backend``: The
-    implementation backend for fused kernels. Options: "triton" or
-    "torch". Default is "torch".
-    While in megatron, we only support "triton" as the
-    implementation backend, so there is no need for this option.
+  - ``actor_rollout_ref.model.fused_kernel_options.impl_backend``: 融合カーネルの実装バックエンド。オプション: "triton" または "torch"。デフォルトは "torch" です。
+    Megatron では "triton" のみを実装バックエンドとしてサポートしているため、このオプションを設定する必要はありません。
 
-- ``actor_rollout_ref.model.use_remove_padding``: Whether to use remove
-  padding in the model. If set to True, the model will remove padding
-  tokens in the input_ids and response_ids. This helps a lot in improving model running efficiency.
+- ``actor_rollout_ref.model.use_remove_padding``: モデルでパディングの削除を使用するかどうか。True に設定すると、モデルは ``input_ids`` と ``response_ids`` のパディングトークンを削除します。これはモデルの実行効率を大幅に向上させるのに役立ちます。
 
-**Actor model**
+**Actor model (アクターモデル)**
 
-- ``actor_rollout_ref.actor.strategy``: fsdp or megatron. In this
-  example, we use fsdp backend.
+- ``actor_rollout_ref.actor.strategy``: fsdp または megatron。この例では fsdp バックエンドを使用します。
 
-- ``actor_rollout_ref.actor.ppo_mini_batch_size``: One sample is split
-  into multiple sub-batches with batch_size=ppo_mini_batch_size for PPO
-  updates. The ppo_mini_batch_size is a global num across all workers/gpus
+- ``actor_rollout_ref.actor.ppo_mini_batch_size``: 1 つのサンプルは PPO アップデートのためにバッチサイズが ppo_mini_batch_size の複数のサブバッチに分割されます。ppo_mini_batch_size はすべてのワーカー/GPU を横断するグローバルな数です。
 
-- ``actor_rollout_ref.actor.ppo_micro_batch_size``: [Will be deprecated, use ppo_micro_batch_size_per_gpu] 
-  Similar to gradient accumulation, the micro_batch_size_per_gpu for one forward pass,
-  trading speed for GPU memory. The value represent the global view.
+- ``actor_rollout_ref.actor.ppo_micro_batch_size``: [非推奨、ppo_micro_batch_size_per_gpu を使用]
+  勾配蓄積と似ており、1回のフォワードパスにおける GPU ごとのマイクロバッチサイズであり、速度と GPU メモリのトレードオフになります。この値はグローバルなビューを表します。
 
-- ``actor_rollout_ref.actor.ppo_micro_batch_size_per_gpu``: Similar to gradient
-  accumulation, the micro_batch_size_per_gpu for one forward pass, trading speed
-  for GPU memory. The value represent the local num per gpu.
+- ``actor_rollout_ref.actor.ppo_micro_batch_size_per_gpu``: 勾配蓄積と似ており、1回のフォワードパスにおける GPU ごとのマイクロバッチサイズであり、速度と GPU メモリのトレードオフになります。この値は GPU ごとのローカルな数を表します。
 
-- ``actor_rollout_ref.actor.grad_clip``: Gradient clipping for actor
-  updates
-- ``actor_rollout_ref.actor.use_kl_loss``: to use kl loss in actor. When used, we are not applying KL in the reward function.
+- ``actor_rollout_ref.actor.grad_clip``: アクターアップデートに対する勾配クリッピング。
+- ``actor_rollout_ref.actor.use_kl_loss``: アクターで KL 損失を使用するかどうか。使用する場合、報酬関数では KL は適用されません。
 
-- ``actor_rollout_ref.actor.clip_ratio``: PPO clip ratio
+- ``actor_rollout_ref.actor.clip_ratio``: PPO クリップ比率。
 
-- ``actor_rollout_ref.actor.use_torch_compile``: Whether to use torch compile in actor
+- ``actor_rollout_ref.actor.use_torch_compile``: アクターで torch compile を使用するかどうか。
 
-- ``actor_rollout_ref.actor.entropy_coeff``: The weight of entropy when
-  calculating PPO loss. The default value is changed to 0.0 since v0.3.x
+- ``actor_rollout_ref.actor.entropy_coeff``: PPO 損失を計算する際の熵の重み。v0.3.x 以降、デフォルト値は 0.0 に変更されています。
 
-- ``actor_rollout_ref.actor.ppo_epochs``: Number of epochs for PPO
-  updates on one set of sampled data
+- ``actor_rollout_ref.actor.ppo_epochs``: サンプリングされたデータセットに対する PPO アップデートのエポック数。
 
-- ``actor_rollout_ref.actor.data_loader_seed``: From torch 2.6.0 Megatron backend can get wrong seed generated by pytorch 
-  between cp ranks and cause misalignment between data on these ranks, so we shall manually set the seed to avoid hanging
-  issue. if ``actor_rollout_ref.actor.shuffle`` is not null, this must be set.
+- ``actor_rollout_ref.actor.data_loader_seed``: torch 2.6.0 以降、Megatron バックエンドでは PyTorch によって生成されるシード値が誤って（cp ranks 間で）生成され、これらのランク間のデータが不揃いになる可能性があるため、ハングアップの問題を避けるためにシードを手動で設定する必要があります。``actor_rollout_ref.actor.shuffle`` が null でない場合、これは設定する必要があります。
 
-- ``actor_rollout_ref.actor.shuffle``: Whether to shuffle data when
-  there are multiple epochs
+- ``actor_rollout_ref.actor.shuffle``: 複数のエポックがある場合にデータをシャッフルするかどうか。
 
-- ``actor_rollout_ref.actor.optim``: Actor's optimizer parameters
+- ``actor_rollout_ref.actor.optim``: アクターのオプティマイザパラメータ。
 
-- ``actor_rollout_ref.actor.fsdp_config``: FSDP config for actor
-  training
+- ``actor_rollout_ref.actor.fsdp_config``: アクターの FSDP 設定。
 
-  - ``wrap_policy``: FSDP wrap policy. By default, it uses Huggingface's
-    wrap policy, i.e., wrapping by DecoderLayer
+  - ``wrap_policy``: FSDP のラップポリシー。デフォルトでは Huggingface のラップポリシー、つまり DecoderLayer ごとのラッピングを使用します。
 
-    - No need to set transformer_layer_cls_to_wrap, so we comment it.
+    - ``transformer_layer_cls_to_wrap`` を設定する必要がないため、コメントアウトしています。
 
-  - ``*_offload``: Whether to enable parameter, gradient and optimizer
-    offload
+  - ``*_offload``: パラメータ、勾配、およびオプティマイザのオフロードを有効にするかどうか。
 
-    - Trading speed for GPU memory.
+    - 速度と GPU メモリのトレードオフ。
 
-- ``actor_rollout_ref.actor.use_kl_loss``: Whether to enable kl loss. Default is False.
+- ``actor_rollout_ref.actor.use_kl_loss``: KL 損失を有効にするかどうか。デフォルトは False です。
 
-- ``actor_rollout_ref.actor.kl_loss_coef``: The coefficient of kl loss. Default is 0.001. 
+- ``actor_rollout_ref.actor.kl_loss_coef``: KL 損失の係数。デフォルトは 0.001 です。 
 
-- ``actor_rollout_ref.actor.kl_loss_type``: Support ``kl`` (``k1``), ``abs``, ``mse`` (``k2``), ``low_var_kl`` (``k3``) and ``full``. Appending ``+`` in the end (e.g., ``k1+`` and ``k3+``) would use straight-through to employ ``k2`` for unbiased gradient estimation, regardless of the kl value estimation (see https://github.com/volcengine/verl/pull/2953#issuecomment-3162113848 for more details). How to calculate the kl divergence between actor and reference policy. For specific options, refer to `kl_penalty()` in `core_algos.py <https://github.com/volcengine/verl/blob/main/verl/trainer/ppo/core_algos.py>`_ . See this blog post for detailed analysis: http://joschu.net/blog/kl-approx.html
+- ``actor_rollout_ref.actor.kl_loss_type``: ``kl`` (``k1``)、``abs``、``mse`` (``k2``)、``low_var_kl`` (``k3``)、``full`` をサポートします。末尾に ``+`` を付加する (例: ``k1+``、``k3+``) と、勾配推定のバイアスを避けるためにストレートスルーを使用して ``k2`` を適用します（詳細については https://github.com/volcengine/verl/pull/2953#issuecomment-3162113848 を参照）。KL 発散をアクターと参照ポリシーの間で計算する方法。具体的なオプションについては、`core_algos.py <https://github.com/volcengine/verl/blob/main/verl/trainer/ppo/core_algos.py>`_ の `kl_penalty()` を参照してください。詳細な分析については、このブログ投稿を参照してください: http://joschu.net/blog/kl-approx.html
 
-- ``actor_rollout_ref.actor.checkpoint``: The configurations of checkpoint function in actor
+- ``actor_rollout_ref.actor.checkpoint``: アクターのチェックポイント機能の構成。
 
-  - ``save_contents``: The contents to save in the checkpoint. By default, we save model, optimizer and extra information in the checkpoint.
-    The extra information includes Rng states currently, FSDP supported lr_scheduler, and Megatron opt_param_scheduler will coming soon.
-    We do not store hf_model in checkpoint by default, but we provide a tool in ``scripts/model_merge.py`` to convert checkpoint format to hf format.
+  - ``save_contents``: チェックポイントに保存する内容。デフォルトでは、モデル、オプティマイザ、および追加情報（現在、Rng 状態、FSDP 対応の lr_scheduler。Megatron の opt_param_scheduler は近日対応予定）を保存します。
+    デフォルトではチェックポイントに ``hf_model`` は保存されませんが、``scripts/model_merge.py`` のツールを使用してチェックポイント形式を HF 形式に変換できます。
 
-  - ``load_contents``: The contents to load in the checkpoint, you can specify different checkpoint loading contents. By default, it is the same with ``save_checkpoint``.
+  - ``load_contents``: チェックポイントからロードする内容。異なるチェックポイントロード内容を指定できます。デフォルトでは ``save_checkpoint`` と同じです。
 
-**Reference Model**
+**Reference Model (参照モデル)**
 
-Reference model will be enabled when ``actor.use_kl_loss`` or/and ``algorithm.use_kl_in_reward`` is/are True.
+参照モデルは、``actor.use_kl_loss`` または/および ``algorithm.use_kl_in_reward`` が True の場合に有効になります。
 
-- ``actor_rollout_ref.ref``: FSDP config same as actor. **For models
-  larger than 7B, it's recommended to turn on offload for ref by
-  default**
+- ``actor_rollout_ref.ref``: アクターと同様の FSDP 設定。**7B より大きなモデルの場合、デフォルトで ref のオフロードをオンにすることが推奨されます**。
 
-- ``actor_rollout_ref.ref.log_prob_micro_batch_size``: [Will be deprecate, use log_prob_micro_batch_size_per_gpu]
-  The batch size for one forward pass in the computation of ``ref_log_prob``. The value represent the global num.
+- ``actor_rollout_ref.ref.log_prob_micro_batch_size``: [非推奨、log_prob_micro_batch_size_per_gpu を使用]
+  ``ref_log_prob`` の計算における 1 回のフォワードパスのバッチサイズ。値はグローバルな数を表します。
 
-- ``actor_rollout_ref.ref.log_prob_micro_batch_size_per_gpu``: The batch size
-  for one forward pass in the computation of ``ref_log_prob``. The value represent the local num per gpu.
+- ``actor_rollout_ref.ref.log_prob_micro_batch_size_per_gpu``: ``ref_log_prob`` の計算における 1 回のフォワードパスのバッチサイズ（GPU ごとのバッチサイズ）。値は GPU ごとのローカルな数を表します。
 
-**Rollout Model**
+**Rollout Model (ロールアウトモデル)**
 
-- ``actor_rollout_ref.rollout.name``: hf/vllm/sglang.
+- ``actor_rollout_ref.rollout.name``: hf/vllm/sglang。
 
-- Rollout (Auto-regressive) parameters. The key should be equal to the
-  property name in vLLM's ``SamplingParams``.
+- ロールアウト（自己回帰）パラメータ。キーは vLLM の ``SamplingParams`` のプロパティ名と一致する必要があります。
 
-  - ``temperature``, ``top_k``, ``top_p`` and others: Sampling
-    parameters in ``SamplingParams``.
+  - ``temperature``、``top_k``、``top_p`` など: ``SamplingParams`` 内のサンプリングパラメータ。
 
-- ``actor_rollout_ref.rollout.dtype``: Rollout model parameters type. This should be align with
-  the actor model parameter type in FSDP/Megatron backend.
+- ``actor_rollout_ref.rollout.dtype``: ロールアウトモデルのパラメータ型。これは FSDP/Megatron バックエンドにおけるアクターモデルのパラメータ型とアライメントする必要があります。
 
 - ``actor_rollout_ref.rollout.gpu_memory_utilization``:
 
-  - For vLLM v0.7.0 and later: The fraction of **total** GPU memory to be used for the vLLM instance.
-  - For SGLang: Corresponding to ``mem_fraction_static``, the fraction of the free GPU memory used for **static** memory like model weights and KV cache. 
+  - vLLM v0.7.0 以降: vLLM インスタンスに使用される **総** GPU メモリの割合。
+  - SGLang の場合: ``mem_fraction_static`` に対応し、モデルの重みや KV キャッシュなどの **静的** メモリに使用される空き GPU メモリの割合。
 
-- ``actor_rollout_ref.rollout.tensor_model_parallel_size``: TP size for rollout. Only effective
-  for vllm.
+- ``actor_rollout_ref.rollout.tensor_model_parallel_size``: ロールアウトの TP サイズ。vllm の場合にのみ有効です。
 
-- ``actor_rollout_ref.rollout.log_prob_micro_batch_size``: [Will be deprecate, use log_prob_micro_batch_size_per_gpu]
-  The batch size for one forward pass in the computation of ``log_prob``. The value represent the global num.
+- ``actor_rollout_ref.rollout.log_prob_micro_batch_size``: [非推奨、log_prob_micro_batch_size_per_gpu を使用]
+  ``log_prob`` の再計算のために、1 回のフォワードパスで ``log_prob`` を計算する際のバッチサイズ。値はグローバルな数を表します。
 
-- ``actor_rollout_ref.rollout.log_prob_micro_batch_size_per_gpu``: Micro batch size per gpu (The batch size for
-  one forward pass) for recalculating ``log_prob``. The value represent the local num per gpu.
+- ``actor_rollout_ref.rollout.log_prob_micro_batch_size_per_gpu``: ``log_prob`` を再計算するためのマイクロバッチサイズ（1 回のフォワードパスのバッチサイズ）。値は GPU ごとのローカルな数を表します。
 
-- ``actor_rollout_ref.rollout.do_sample``: Whether to sample during training rollout. If set to False, the rollout model
-  will perform greedy sampling.
+- ``actor_rollout_ref.rollout.do_sample``: トレーニングロールアウト中にサンプリングを行うかどうか。False に設定すると、ロールアウトモデルは貪欲なサンプリングを実行します。
 
-- ``actor_rollout_ref.rollout.val_kwargs```: Sampling parameters used specifically during validation.
+- ``actor_rollout_ref.rollout.val_kwargs``: 検証時に特に使用されるサンプリングパラメータ。
 
-  - ``top_k``: Top-k sampling parameter. Default to -1 for vLLM rollout or 0 for HF rollout.
-  - ``top_p``: Top-p sampling parameter. Default is 1.0 (disabled).
-  - ``temperature``: Sampling temperature. Default is 0 (deterministic greedy).
-  - ``n``: Number of responses to generate during validation. Default is 1.
-  - ``do_sample``: Whether to use sampling during validation. Default is False for
-    deterministic outputs. When set to True, the rollout will use the ``actor_rollout_ref.rollout.val_kwargs`` parameters
-    (top_k, top_p, temperature) to control the sampling behavior.
+  - ``top_k``: Top-k サンプリングパラメータ。vLLM ロールアウトの場合はデフォルト -1、HF ロールアウトの場合は 0。
+  - ``top_p``: Top-p サンプリングパラメータ。デフォルトは 1.0（無効化）。
+  - ``temperature``: サンプリング温度。デフォルトは 0（決定論的な貪欲）。
+  - ``n``: 検証中に生成するレスポンスの数。デフォルトは 1。
+  - ``do_sample``: 検証中にサンプリングを使用するかどうか。決定論的な出力を得るためにデフォルトは False です。True に設定すると、ロールアウトは ``actor_rollout_ref.rollout.val_kwargs`` パラメータ（top_k、top_p、temperature）を使用してサンプリング動作を制御します。
 
-- ``actor_rollout_ref.rollout.engine_kwargs.vllm``: extra vllm engine args, please refer vllm official doc for detail
+- ``actor_rollout_ref.rollout.engine_kwargs.vllm``: 追加の vllm エンジン引数。詳細は vllm 公式ドキュメントを参照してください。
 
-- ``actor_rollout_ref.rollout.engine_kwargs.sglang``: extra sglang engine args, please refer sglang official doc for detail
+- ``actor_rollout_ref.rollout.engine_kwargs.sglang``: 追加の sglang エンジン引数。詳細は sglang 公式ドキュメントを参照してください。
 
-- ``actor_rollout_ref.rollout.ignore_eos``: Whether to ignore the EOS
-  token and continue generating tokens after the EOS token is generated.
+- ``actor_rollout_ref.rollout.ignore_eos``: EOS トークンを無視して、EOS トークンが生成された後もトークン生成を続行するかどうか。
 
-- ``actor_rollout_ref.rollout.free_cache_engine``: Offload the KVCache
-  after rollout generation stage. Default is True. When set to True,
-  for vllm v0.5.4 and v0.6.3, we need to disable the usage of CUDAGraph
-  (set ``enforce_eager`` to True.)
+- ``actor_rollout_ref.rollout.free_cache_engine``: ロールアウト生成ステージ後に KV キャッシュをオフロードします。デフォルトは True です。True に設定した場合、vllm v0.5.4 および v0.6.3 では CUDAGraph の使用を無効にする必要があります（``enforce_eager`` を True に設定）。
 
-- ``actor_rollout_ref.rollout.enforce_eager``: Whether to use CUDAGraph
-  in vLLM generation. Default set to True to disable CUDAGraph.
+- ``actor_rollout_ref.rollout.enforce_eager``: vLLM 生成で CUDAGraph を使用するかどうか。デフォルトは True に設定され、CUDAGraph を無効にします。
 
-- ``actor_rollout_ref.rollout.load_format``: Which weight loader to use
-  to load the actor model weights to the rollout model.
+- ``actor_rollout_ref.rollout.load_format``: アクターモデルの重みをロールアウトモデルにロードするために使用する重みローダー。
 
-  - ``auto``: Use Megatron weight loader.
-  - ``megatron``: Use Megatron weight loader. Deployed with Megatron
-    backend. The input model ``state_dict()`` is already partitioned
-    along TP dimension and already gathered along PP dimension. This
-    weight loader requires that the Rollout model and Actor model's
-    parameters shape and name should be identical.
-  - ``dtensor``: Default solution when using Huggingface weight loader.
-    Deployed with FSDP backend and the state_dict_type is
-    ``StateDictType.SHARDED_STATE_DICT``. Recommend to use this weight
-    loader
-  - ``hf``: Use Huggingface weight loader. Deployed with FSDP backend
-    and the state_dict_type is ``StateDictType.FULL_STATE_DICT``. This
-    solution doesn't need to rewrite the weight loader for each model
-    implemented in vLLM but it results in larger peak memory usage.
-  - ``dummy_hf``, ``dummy_megatron``, ``dummy_dtensor``: Random
-    initialization.
+  - ``auto``: Megatron の重みローダーを使用します。
+  - ``megatron``: Megatron の重みローダーを使用します。Megatron バックエンドと共にデプロイされます。入力モデルの ``state_dict()`` はすでに TP 次元でパーティション化され、PP 次元で収集されています。この重みローダーでは、ロールアウトモデルとアクターモデルのパラメータの形状と名前が同一である必要があります。
+  - ``dtensor``: Huggingface の重みローダーを使用する場合のデフォルトのソリューション。FSDP バックエンドと共にデプロイされ、``state_dict_type`` が ``StateDictType.SHARDED_STATE_DICT`` です。この重みローダーの使用を推奨します。
+  - ``hf``: Huggingface の重みローダーを使用します。FSDP バックエンドと共にデプロイされ、``state_dict_type`` が ``StateDictType.FULL_STATE_DICT`` です。このソリューションは、vLLM で実装された各モデルに対して重みローダーを書き直す必要はありませんが、ピークメモリ使用量が大きくなります。
+  - ``dummy_hf``、``dummy_megatron``、``dummy_dtensor``: 乱数初期化。
 
-.. note:: **NOTED**: In this config field, users only need to select from ``dummy_megatron``, ``dummy_dtensor``, ``dummy_hf`` for rollout initialization and our hybrid engine will select the corresponding weight loader (i.e., ``megatron``, ``dtensor``, ``hf``) during actor/rollout weight synchronization.
+.. note:: **注意**: この設定フィールドでは、ロールアウトの初期化のために ``dummy_megatron``、``dummy_dtensor``、``dummy_hf`` のいずれかを選択するだけでよく、ハイブリッドエンジンがアクター/ロールアウトの重み同期中に対応する重みローダー（すなわち ``megatron``、``dtensor``、``hf``）を選択します。
 
 
-Megatron Optimizer and Optimizer Parameter Scheduler
+Megatron Optimizer and Optimizer Parameter Scheduler (Megatron オプティマイザとオプティマイザ パラメータ スケジューラ)
 ____________________________________________________
 
 .. code:: yaml
@@ -423,38 +334,34 @@ ____________________________________________________
       optimizer: adam
       lr: 1e-6
       clip_grad: 1.0
-      total_training_steps: -1  # must be override by program
-      lr_warmup_init: 0.0  # initial learning rate for warmup, default to 0.0
-      lr_warmup_steps: -1 # Prioritized. Negative values mean delegating to lr_warmup_steps_ratio.
-      lr_warmup_steps_ratio: 0.  # the total steps will be injected during runtime
+      total_training_steps: -1  # プログラムによって上書きされる必要がある
+      lr_warmup_init: 0.0  # ウォームアップの初期学習率、デフォルトは 0.0
+      lr_warmup_steps: -1 # 優先度高。負の値は lr_warmup_steps_ratio への委任を意味する
+      lr_warmup_steps_ratio: 0.  # 総ステップ数は実行時に注入される
       lr_decay_steps: null
-      lr_decay_style: constant # select from constant/linear/cosine/inverse_square_root
-      min_lr: 0.0 # minimum learning rate, default to 0.0
+      lr_decay_style: constant # constant/linear/cosine/inverse_square_root から選択
+      min_lr: 0.0 # 最小学習率、デフォルトは 0.0
       weight_decay: 0.01
-      weight_decay_incr_style: constant # select from constant/linear/cosine
-      lr_wsd_decay_style: exponential # select from constant/exponential/cosine
+      weight_decay_incr_style: constant # constant/linear/cosine から選択
+      lr_wsd_decay_style: exponential # constant/exponential/cosine から選択
       lr_wsd_decay_steps: null
-      use_checkpoint_opt_param_scheduler: False # use checkpoint optimizer parameter scheduler
+      use_checkpoint_opt_param_scheduler: False # チェックポイントのオプティマイザ パラメータ スケジューラを使用するかどうか
+
+注意すべき点として、Megatron オプティマイザと FSDP オプティマイザの間には API にいくつかの違いがあります。
+
+- Megatron オプティマイザのスケジューラでは、lr_warmup 後の期間を lr_decay_steps と命名するため、``lr_scheduler_type`` はウォームアップ後の学習率減衰のスタイルを意味します。
+- Megatron オプティマイザは、weight decay の減衰メカニズムもサポートしています。
+- ``use_checkpoint_opt_param_scheduler`` は、チェックポイントのオプティマイザ パラメータ スケジューラを使用するかどうかを決定します。True に設定すると、オプティマイザ パラメータ スケジューラはチェックポイントに保存され、トレーニング再開時にチェックポイントからロードされます。
+
+学習率減衰に関して、元の Megatron Pretrain のデフォルトオプション ``lr_decay_style`` は ``linear`` であり、学習率は初期学習率から ``min_lr`` まで ``lr_decay_steps`` 内で線形に減衰することを意味します。しかし、vERL では、FSDP のデフォルト動作に合わせるため、デフォルトの ``lr_decay_style`` は ``constant`` に設定されており、ウォームアップ段階後に学習率が一定に保たれることを意味します。
 
 
-Notice that there are some differences in APIs between Megatron optimizer and FSDP optimizer.
-
-- Megatron optimizer scheduler names the period after lr_warmup as lr_decay_steps, so the ``lr_scheduler_type`` actually means the style of lr decay after warmup.
-- Megatron optimizer also support weight decay decay mechanism
-- ``use_checkpoint_opt_param_scheduler`` determines whether to use the checkpoint optimizer parameter scheduler. If set to True, the optimizer parameter scheduler will be saved in the checkpoint and loaded from the checkpoint during resuming training.
-
-For learning rate decay, original Megatron pretrain default option of ``lr_decay_style`` is ``linear``,
-meaning that the learning rate will be linearly decayed from the initial learning rate to ``min_lr`` within the
-``lr_decay_steps``. However, in verl, to align with FSDP's default behavior, we set the default
-``lr_decay_style`` to ``constant``, meaning that the learning rate will be kept constant after the warmup stage.
-
-
-Critic Model
+Critic Model (クリティックモデル)
 ~~~~~~~~~~~~
 
-Most parameters for Critic are similar to Actor Model.
+クリティックのほとんどのパラメータはアクターモデルと似ています。
 
-Reward Model
+Reward Model (報酬モデル)
 ~~~~~~~~~~~~
 
 .. code:: yaml
@@ -462,7 +369,7 @@ Reward Model
    reward_model:
      enable: False
      model:
-       input_tokenizer: ${actor_rollout_ref.model.path}  # set this to null if the chat template is identical
+       input_tokenizer: ${actor_rollout_ref.model.path}  # チャットテンプレートが同一の場合は null に設定
        path: ~/models/Anomy-RM-v0.1
        external_lib: ${actor_rollout_ref.model.external_lib}
        trust_remote_code: False
@@ -473,28 +380,14 @@ Reward Model
      max_length: null
      reward_manager: naive
 
-- ``reward_model.enable``: Whether to enable reward model. If False, we
-  compute the reward only with the user-defined reward functions. In
-  GSM8K and Math examples, we disable reward model. For RLHF alignment
-  example using full_hh_rlhf, we utilize reward model to assess the
-  responses. If False, the following parameters are not effective.
+- ``reward_model.enable``: 報酬モデルを有効にするかどうか。False の場合、報酬はユーザー定義の報酬関数のみで計算されます。GSM8K および Math の例では、報酬モデルを無効にしています。RLHF アライメントの例（full_hh_rlhf を使用）では、報酬モデルを使用してレスポンスを評価します。False の場合、以下のパラメータは有効ではありません。
 - ``reward_model.model``
 
-  - ``input_tokenizer``: Input tokenizer. If the reward model's chat
-    template is inconsistent with the policy, we need to first decode to
-    plaintext, then apply the rm's chat_template. Then score with RM. If
-    chat_templates are consistent, it can be set to null.
-  - ``path``: RM's HDFS path or local path. Note that RM only supports
-    AutoModelForSequenceClassification. Other model types need to define
-    their own RewardModelWorker and pass it from the code.
-  - ``trust_remote_code``: Whether to enable loading a remote code model,
-    default to False.
-- ``reward_model.reward_manager``:  Reward Manager. This defines the mechanism
-  of computing rule-based reward and handling different reward sources. Default
-  is ``naive``. If all verification functions are multiprocessing-safe, the reward
-  manager can be set to ``prime`` for parallel verification.
+  - ``input_tokenizer``: 入力 tokenizer。報酬モデルのチャットテンプレートがポリシーのものと矛盾する場合、まず平文にデコードし、次に RM の chat_template を適用する必要があります。その後、RM でスコアリングします。チャットテンプレートが一致する場合は、null に設定できます。
+  - ``path``: RM の HDFS パスまたはローカルパス。RM は AutoModelForSequenceClassification のみをサポートすることに注意してください。他のモデルタイプは、独自の RewardModelWorker を定義し、コードから渡す必要があります。
+- ``reward_model.reward_manager``: 報酬マネージャー。ルールベースの報酬の計算方法と、さまざまな報酬ソースの処理方法を定義します。デフォルトは ``naive`` です。すべての検証関数がマルチプロセッシングセーフである場合、報酬マネージャーを ``prime`` に設定して並列検証を行うことができます。
 
-Customized Reward Function
+Customized Reward Function (カスタマイズされた報酬関数)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code:: yaml
@@ -503,10 +396,10 @@ Customized Reward Function
      path: null
      name: compute_score
 
-- ``custom_reward_function.path``: The path to the file containing your customized reward function. If not specified, pre-implemented reward functions will be used.
-- ``custom_reward_function.name`` (Optional) : The name of the reward function within the specified file. Default is 'compute_score'.
+- ``custom_reward_function.path``: カスタマイズされた報酬関数を含むファイルへのパス。指定しない場合は、事前に実装された報酬関数が使用されます。
+- ``custom_reward_function.name`` (オプション) : 指定されたファイル内の報酬関数の名前。デフォルトは 'compute_score' です。
 
-Algorithm
+Algorithm (アルゴリズム)
 ~~~~~~~~~
 
 .. code:: yaml
@@ -516,7 +409,7 @@ Algorithm
      lam: 1.0
      adv_estimator: gae
      use_kl_in_reward: False
-     kl_penalty: kl  # how to estimate kl divergence
+     kl_penalty: kl  # kl 発散の推定方法
      kl_ctrl:
        type: fixed
        kl_coef: 0.005
@@ -524,39 +417,37 @@ Algorithm
        target_kl: 0.1
      # Rollout Correction
      rollout_correction:
-       rollout_is: null  # IS weights: token/sequence/null
-       rollout_is_threshold: 2.0  # Upper threshold for IS weights
-       rollout_rs: null  # Rejection sampling: token/sequence/geometric/null
-       rollout_rs_threshold: null  # RS upper threshold
-       rollout_rs_threshold_lower: null  # RS lower threshold
-       rollout_token_veto_threshold: null  # Per-token veto (null to disable)
+       rollout_is: null  # IS ウェイト: token/sequence/null
+       rollout_is_threshold: 2.0  # IS ウェイトの上限しきい値
+       rollout_rs: null  # 拒否サンプリング: token/sequence/geometric/null
+       rollout_rs_threshold: null  # RS 上限しきい値
+       rollout_rs_threshold_lower: null  # RS 下限しきい値
+       rollout_token_veto_threshold: null  # トークンごとの拒否 (無効にする場合は null)
 
-- ``gamma``: discount factor
-- ``lam``: Trade-off between bias and variance in the GAE estimator
-- ``adv_estimator``: Support ``gae``, ``grpo``, ``reinforce_plus_plus``, ``reinforce_plus_plus_baseline``, ``rloo``, ``rloo_vectorized``, ``grpo_vectorized``
-- ``use_kl_in_reward``: Whether to enable in-reward kl penalty. Default is False.
-- ``kl_penalty``: Support ``kl``, ``abs``, ``mse``, ``low_var_kl`` and ``full``. How to
-  calculate the kl divergence between actor and reference policy. For
-  specific options, refer to `kl_penalty()` in `core_algos.py <https://github.com/volcengine/verl/blob/main/verl/trainer/ppo/core_algos.py>`_ .
-- ``kl_ctrl``: Config for in-reward kl_penalty controller
+- ``gamma``: 割引率 (discount factor)。
+- ``lam``: GAE エスティメータにおけるバイアスとバリアンスのトレードオフ。
+- ``adv_estimator``: ``gae``、``grpo``、``reinforce_plus_plus``、``reinforce_plus_plus_baseline``、``rloo``、``rloo_vectorized``、``grpo_vectorized`` をサポートします。
+- ``use_kl_in_reward``: インリワード KL ペナルティを有効にするかどうか。デフォルトは False です。
+- ``kl_penalty``: ``kl``、``abs``、``mse``、``low_var_kl``、``full`` をサポートします。アクターと参照ポリシー間の KL 発散の計算方法。具体的なオプションについては、`core_algos.py <https://github.com/volcengine/verl/blob/main/verl/trainer/ppo/core_algos.py>`_ の `kl_penalty()` を参照してください。
+- ``kl_ctrl``: インリワード kl_penalty コントローラーの設定。
 
-  - ``kl_coef``: The (initial) coefficient of in-reward kl_penalty. Default is 0.001.
-  - ``type``: 'fixed' for FixedKLController and 'adaptive' for AdaptiveKLController.
-  - ``horizon`` and ``target_kl``: See source code of AdaptiveKLController for details.
+  - ``kl_coef``: インリワード kl_penalty の（初期）係数。デフォルトは 0.001 です。
+  - ``type``: FixedKLController の場合は 'fixed'、AdaptiveKLController の場合は 'adaptive'。
+  - ``horizon`` および ``target_kl``: AdaptiveKLController のソースコードを参照してください。
 
-- ``rollout_correction``: Rollout Correction configuration (nested dict). Set to ``null`` to disable.
-  When enabled, contains:
+- ``rollout_correction``: ロールアウト補正の設定（ネストされた辞書）。``null`` に設定すると無効になります。
+  有効な場合、以下が含まれます。
 
-  - ``rollout_is``: IS weights aggregation level: ``token``, ``sequence``, or ``null`` to disable IS weights.
-  - ``rollout_is_threshold``: Upper threshold for IS weights (e.g., 2.0).
-  - ``rollout_rs``: Rejection sampling mode: ``token``, ``sequence``, ``geometric``, or ``null`` to disable RS.
-  - ``rollout_rs_threshold``: RS upper threshold.
-  - ``rollout_rs_threshold_lower``: RS lower threshold (null = auto-reciprocal).
-  - ``rollout_token_veto_threshold``: Per-token veto threshold for catastrophic outliers (null = disabled).
+  - ``rollout_is``: IS ウェイトの集約レベル: ``token``、``sequence``、または無効にする場合は ``null``。
+  - ``rollout_is_threshold``: IS ウェイトの上限しきい値（例: 2.0）。
+  - ``rollout_rs``: 拒否サンプリング (RS) モード: ``token``、``sequence``、``geometric``、または無効にする場合は ``null``。
+  - ``rollout_rs_threshold``: RS 上限しきい値。
+  - ``rollout_rs_threshold_lower``: RS 下限しきい値（null = 自動逆数）。
+  - ``rollout_token_veto_threshold``: 壊滅的な外れ値に対するトークンごとの拒否しきい値（null = 無効）。
 
-  Note: Rollout Correction requires setting ``actor_rollout_ref.rollout.calculate_log_probs=True``.
+  注: ロールアウト補正を有効にするには、``actor_rollout_ref.rollout.calculate_log_probs=True`` を設定する必要があります。
 
-Trainer
+Trainer (トレーナー)
 ~~~~~~~
 
 .. code:: yaml
@@ -573,43 +464,33 @@ Trainer
      val_before_train: True
      test_freq: 2
      critic_warmup: 0
-     default_hdfs_dir: null # hdfs checkpoint path
-     default_local_dir: checkpoints/${trainer.project_name}/${trainer.experiment_name} # local checkpoint path
-     resume_mode: auto # or disable or resume_path if resume_from_path is set
+     default_hdfs_dir: null # hdfs チェックポイント パス
+     default_local_dir: checkpoints/${trainer.project_name}/${trainer.experiment_name} # ローカルチェックポイント パス
+     resume_mode: auto # または disable、または resume_from_path が設定されている場合は resume_path
      resume_from_path: null
      remove_previous_ckpt_in_save: False
      del_local_ckpt_after_load: False
      ray_wait_register_center_timeout: 300
 
-- ``trainer.total_epochs``: Number of epochs in training.
-- ``trainer.project_name``: For wandb, swanlab, mlflow
-- ``trainer.experiment_name``: For wandb, swanlab, mlflow
-- ``trainer.logger``: Support console and wandb, swanlab, mlflow, tensorboard, trackio
-- ``trainer.log_val_generations``: The number of logged generation during validation (default ``0``)
-- ``trainer.nnodes``: Number of nodes used in the training.
-- ``trainer.n_gpus_per_node``: Number of GPUs per node.
-- ``trainer.save_freq``: The frequency (by iteration) to save checkpoint
-  of the actor and critic model.
-- ``trainer.val_before_train``: Whether to run validation before training.
-- ``trainer.test_freq``: The validation frequency (by iteration).
-- ``trainer.critic_warmup``: The number of iteration to train the critic
-  model before actual policy learning.
-- ``trainer.resume_mode``: The mode of resuming training. Support
-  ``disable``, ``auto`` and ``resume_path``. If set to ``auto`` as default, the
-  program will automatically resume from the latest checkpoint in the
-  ``default_local_dir``. If set to ``resume_path``, the program will resume
-  from the path specified in ``resume_from_path``.
-- ``trainer.resume_from_path``: The path to resume training from. Only
-  effective when ``resume_mode`` is set to ``resume_path``.
-- ``trainer.remove_previous_ckpt_in_save``: Whether to remove previous
-  checkpoints in the save directory. Default is False.
-- ``trainer.del_local_ckpt_after_load``: Whether to delete local
-  checkpoints after loading them. Default is False.
-- ``trainer.ray_wait_register_center_timeout``: The timeout for waiting
-  for the ray register center to be ready. Default is 300 seconds.
+- ``trainer.total_epochs``: トレーニングのエポック数。
+- ``trainer.project_name``: wandb、swanlab、mlflow 用。
+- ``trainer.experiment_name``: wandb、swanlab、mlflow 用。
+- ``trainer.logger``: console、wandb、swanlab、mlflow、tensorboard、trackio をサポート。
+- ``trainer.log_val_generations``: 検証中に記録される生成の数（デフォルト ``0``）。
+- ``trainer.nnodes``: トレーニングに使用されるノード数。
+- ``trainer.n_gpus_per_node``: ノードあたりの GPU 数。
+- ``trainer.save_freq``: アクターモデルとクリティックモデルのチェックポイントを保存する頻度（イテレーションごと）。
+- ``trainer.val_before_train``: トレーニング前に検証を実行するかどうか。
+- ``trainer.test_freq``: 検証の頻度（イテレーションごと）。
+- ``trainer.critic_warmup``: 実際のポリシー学習の前にクリティックモデルをトレーニングするイテレーション数。
+- ``trainer.resume_mode``: トレーニングを再開するモード。``disable``、``auto``、``resume_path`` をサポートします。デフォルトの ``auto`` に設定されている場合、プログラムは ``default_local_dir`` 内の最新のチェックポイントから自動的に再開します。``resume_path`` に設定されている場合、プログラムは ``resume_from_path`` で指定されたパスから再開します。
+- ``trainer.resume_from_path``: トレーニングを再開するパス。``resume_mode`` が ``resume_path`` に設定されている場合にのみ有効です。
+- ``trainer.remove_previous_ckpt_in_save``: 保存ディレクトリ内の以前のチェックポイントを削除するかどうか。デフォルトは False です。
+- ``trainer.del_local_ckpt_after_load``: チェックポイントをロードした後にローカルチェックポイントを削除するかどうか。デフォルトは False です。
+- ``trainer.ray_wait_register_center_timeout``: ray register center が準備できるのを待つタイムアウト時間。デフォルトは 300 秒です。
 
 
-This figure illustrates how the configurations affect the training.
+この図は、設定がトレーニングにどのように影響するかを示しています。
 
 https://excalidraw.com/#json=pfhkRmiLm1jnnRli9VFhb,Ut4E8peALlgAUpr7E5pPCA
 
@@ -619,7 +500,7 @@ https://excalidraw.com/#json=pfhkRmiLm1jnnRli9VFhb,Ut4E8peALlgAUpr7E5pPCA
 evaluation.yaml
 ---------------
 
-Data
+Data (データ)
 ~~~~
 
 .. code:: yaml
@@ -631,13 +512,13 @@ Data
      data_source_key: data_source
      reward_model_key: reward_model
 
-- ``data.path``: Path to the dataset file (Parquet format).
-- ``data.prompt_key``: The field in the dataset where the prompt is located. Default is 'prompt'.
-- ``data.response_key``: The key holds the generated responses. This should be a list of strings representing the responses. Default is 'responses'.
-- ``data.data_source_key``: This is used to separate metric calculations for different data sources, ensuring that metrics are calculated independently for each source.
-- ``data.reward_model_key``: The key holds the reference answers. These reference answers typically serve as the ground truth or test cases for the task.
+- ``data.path``: データセットファイル（Parquet 形式）へのパス。
+- ``data.prompt_key``: データセット内でプロンプトが含まれるフィールド。デフォルトは 'prompt' です。
+- ``data.response_key``: 生成されたレスポンスを保持するキー。これはレスポンスを表す文字列のリストである必要があります。デフォルトは 'responses' です。
+- ``data.data_source_key``: これは、異なるデータソースのメトリック計算を分離するために使用され、各ソースに対してメトリックが独立して計算されることを保証します。
+- ``data.reward_model_key``: 参照回答を保持するキー。これらの参照回答は通常、タスクのグラウンドトゥルースまたはテストケースとして機能します。
 
-Customized Reward Function
+Customized Reward Function (カスタマイズされた報酬関数)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code:: yaml
@@ -646,14 +527,14 @@ Customized Reward Function
      path: null
      name: compute_score
 
-- ``custom_reward_function.path``: The path to the file containing your customized reward function. If not specified, pre-implemented reward functions will be used.
-- ``custom_reward_function.name`` (Optional) : The name of the reward function within the specified file. Default is 'compute_score'.
+- ``custom_reward_function.path``: カスタマイズされた報酬関数を含むファイルへのパス。指定しない場合は、事前に実装された報酬関数が使用されます。
+- ``custom_reward_function.name`` (オプション) : 指定されたファイル内の報酬関数の名前。デフォルトは 'compute_score' です。
 
-sft_trainer.yaml for SFT FSDP Backend
+sft_trainer.yaml (SFT FSDP バックエンド用)
 --------------------------------------
 
 
-Optim
+Optim (最適化)
 ~~~~~~~
 
 .. code:: yaml
@@ -668,23 +549,23 @@ Optim
      lr_scheduler: cosine
      override_optimizer_config: null
 
-- ``optimizer``: Optimizer class name (e.g., ``"AdamW"``, ``"AdamW8bit"``, ``"_AdamW"``). The class name as it appears in the module.
-- ``optimizer_impl``: Module path to import optimizer from (e.g., ``"torch.optim"``, ``"torchao.optim"``, ``"bitsandbytes.optim"``).
-- ``optim.lr``: Learning rate for the optimizer.
-- ``optim.weight_decay``: Weight decay for the optimizer.
-- ``optim.lr_warmup_steps_ratio``: Ratio of warmup steps to total training steps.
-- ``optim.clip_grad``: Gradient clipping value.
-- ``optim.lr_scheduler``: Learning rate scheduler type. Options:
+- ``optimizer``: オプティマイザークラス名（例: ``"AdamW"``、``"AdamW8bit"``、``"_AdamW"``）。モジュール内に表示されるクラス名。
+- ``optimizer_impl``: オプティマイザをインポートするためのモジュールパス（例: ``"torch.optim"``、``"torchao.optim"``、``"bitsandbytes.optim"``）。
+- ``optim.lr``: オプティマイザの学習率。
+- ``optim.weight_decay``: オプティマイザの Weight decay（重み減衰）。
+- ``optim.lr_warmup_steps_ratio``: 総トレーニングステップに対するウォームアップステップの比率。
+- ``optim.clip_grad``: 勾配クリッピングの値。
+- ``optim.lr_scheduler``: 学習率スケジューラの種類。オプション:
 
-  - ``cosine``: Cosine learning rate scheduler with warmup (default).
-  - ``wsd``: Warmup-Stable-Decay scheduler that provides a stable learning rate phase between warmup and decay phases.
+  - ``cosine``: ウォームアップ付きのコサイン学習率スケジューラ（デフォルト）。
+  - ``wsd``: ウォームアップ-安定-減衰スケジューラ。ウォームアップと減衰フェーズの間に安定した学習率フェーズを提供します。
 
-- ``override_optimizer_config``: Dictionary of additional optimizer-specific keyword arguments. For example, to use ``torchao.optim``'s ``_AdamW`` with BF16 stochastic rounding: ``{"bf16_stochastic_round": true}``
+- ``override_optimizer_config``: 追加のオプティマイザ固有のキーワード引数の辞書。例として、BF16 確率的丸めを使用して ``torchao.optim`` の ``_AdamW`` を使用する場合: ``{"bf16_stochastic_round": true}``
 
-Model
+Model (モデル)
 ~~~~~~~~~~~~
 
-Most parameters for Model are similar to Reward Model.
+モデルのほとんどのパラメータは、報酬モデルと似ています。
 
 .. code:: yaml
 
@@ -704,22 +585,21 @@ Most parameters for Model are similar to Reward Model.
      target_modules: all-linear
      use_liger: False
 
-- ``partial_pretrain``: HDFS path or local path for the pretrained model.
+- ``partial_pretrain``: 事前学習済みモデルの HDFS パスまたはローカルパス。
 - ``fsdp_config``
 
-  - ``model_dtype``: Model parameters type, default to ``fp32``.
-    Support: ``bf16``, ``fp16``, ``fp32``.
-  - ``cpu_offload``: Whether to enable CPU offloading for FSDP. If True,
-    the offload_params will be used as argument.
-  - ``offload_params``: Whether to offload parameters to CPU
-    when not involved in computation. If True, then this offloads gradients
-    to CPU as well, meaning that the optimizer step runs on CPU.
+  - ``model_dtype``: モデルパラメータの型、デフォルトは ``fp32``。
+    サポート: ``bf16``、``fp16``、``fp32``。
+  - ``cpu_offload``: FSDP のための CPU オフロードを有効にするかどうか。True の場合、``offload_params`` が引数として使用されます。
+  - ``offload_params``: 計算に関与していない場合にパラメータを CPU にオフロードするかどうか。True の場合、勾配も CPU にオフロードされるため、オプティマイザステップは CPU で実行されます。
 
-- ``lora_rank``: The rank of the LoRA model, default to 0. If ``lora_rank``>0,
-  we will train LoRA modules instead of tuning the full model.
-- ``lora_alpha``: The alpha parameter for LoRA scaling, default to 16.
-- ``target_modules``: The names of the modules to apply the adapter to,
-  default to ``all-linear``. See `peft docs <https://huggingface.co/docs/peft/v0.15.0/en/package_reference/lora#peft.LoraConfig.target_modules>`_ for detail.
+- ``lora_rank``: LoRA モデルのランク、デフォルトは 0 です。``lora_rank`` > 0 の場合、モデル全体をチューニングする代わりに LoRA モジュールをトレーニングします。
+- ``lora_alpha``: LoRA スケーリングのアルファパラメータ。デフォルトは 16 です。
+- ``target_modules``: アダプターを適用するモジュールの名前。デフォルトは ``all-linear`` です。詳細については `peft docs <https://huggingface.co/docs/peft/v0.15.0/en/package_reference/lora#peft.LoraConfig.target_modules>`_ を参照してください。
 
-- ``use_liger``: Whether to enable Liger kernel, default to False. If True,
-  we apply Liger kernel to the model (depends on `liger-kernel`).
+- ``use_liger``: Liger カーネルを有効にするかどうか。デフォルトは False です。True の場合、モデルに Liger カーネルを適用します（``liger-kernel`` に依存します）。
+
+https://excalidraw.com/#json=pfhkRmiLm1jnnRli9VFhb,Ut4E8peALlgAUpr7E5pPCA
+
+.. image:: https://github.com/user-attachments/assets/16aebad1-0da6-4eb3-806d-54a74e712c2d
+```

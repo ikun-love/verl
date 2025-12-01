@@ -1,87 +1,74 @@
-Data collection based on FSDP backend on Ascend devices(en)
+Ascend デバイスにおける FSDP バックエンドに基づいたデータ収集
 ==========================================================================================
 
-Last updated: 08/14/2025.
+最終更新日: 2025/08/14。
 
-This is a tutorial for data collection using the GRPO or DAPO algorithm
-based on FSDP on Ascend devices.
+これは、Ascend デバイス上の FSDP に基づく GRPO アルゴリズムまたは DAPO アルゴリズムを使用してデータ収集を行うためのチュートリアルです。
 
-Configuration
+設定
 -------------
 
-Leverage two levels of configuration to control data collection:
+データ収集を制御するために、2つのレベルの設定を利用します。
 
-1. **Global profiler control**: Use parameters in ``ppo_trainer.yaml`` to control the collection mode and steps.
-2. **Role profile control**: Use parameters in each role's ``profile`` field to control the collection mode for each role.
+1. **グローバルプロファイラ制御**: ``ppo_trainer.yaml`` 内のパラメータを使用して、収集モードとステップを制御します。
+2. **ロールプロファイル制御**: 各ロールの ``profile`` フィールド内のパラメータを使用して、ロールごとの収集モードを制御します。
 
-Global collection control
+グローバルなデータ収集制御
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Use parameters in ppo_trainer.yaml to control the collection mode
-and steps.
+ppo\_trainer.yaml 内のパラメータを使用して、収集モードとステップを制御します。
 
--  global_profiler: Control the ranks and mode of profiling
+-  global\_profiler: プロファイリングの対象となるランクとモードを制御します。
 
-   -  tool: The profiling tool to use, options are nsys, npu, torch,
-      torch_memory.
-   -  steps: This parameter can be set as a list that has
-      collection steps, such as [2, 4], which means it will collect steps 2
-      and 4. If set to null, no collection occurs.
-   -  save_path: The path to save the collected data. Default is
-      "outputs/profile".
+   -  tool: 使用するプロファイリングツール。オプションは nsys、npu、torch、torch\_memory です。
+   -  steps: このパラメータは、[2, 4] のように収集ステップを含むリストとして設定できます。これはステップ 2 と 4 を収集することを意味します。null に設定された場合、収集は実行されません。
+   -  save\_path: 収集したデータを保存するパス。デフォルトは "outputs/profile" です。
 
 
-Role collection control
+ロールごとのデータ収集制御
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-In each role's ``profiler`` field, you can control the collection mode for that role.
+各ロールの ``profiler`` フィールドで、そのロールの収集モードを制御できます。
 
--  enable: Whether to enable profiling for this role.
--  all_ranks: Whether to collect data from all ranks.
--  ranks: A list of ranks to collect data from. If empty, no data is collected.
--  tool_config: Configuration for the profiling tool used by this role.
+-  enable: このロールでプロファイリングを有効にするかどうか。
+-  all\_ranks: すべてのランクからデータを収集するかどうか。
+-  ranks: データを収集するランクのリスト。空の場合、データは収集されません。
+-  tool\_config: このロールで使用されるプロファイリングツールの設定。
 
-Use parameters in each role's ``profiler.tool_config.npu`` to control npu profiler behavior:
+各ロールの ``profiler.tool_config.npu`` 内のパラメータを使用して、npu プロファイラの動作を制御します。
 
--  level: Collection level—options are level_none, level0, level1, and
-   level2
+-  level: 収集レベル。オプションは level\_none、level0、level1、および level2 です。
 
-   -  level_none: Disables all level-based data collection (turns off
-      profiler_level).
-   -  level0: Collect high-level application data, underlying NPU data,
-      and operator execution details on NPU.
-   -  level1: Extends level0 by adding CANN-layer AscendCL data and AI
-      Core performance metrics on NPU.
-   -  level2: Extends level1 by adding CANN-layer Runtime data and AI
-      CPU metrics.
+   -  level\_none: レベルベースのデータ収集をすべて無効にします (profiler\_level をオフにします)。
+   -  level0: NPU 上の高レベルアプリケーションデータ、基盤となる NPU データ、およびオペレーター実行の詳細を収集します。
+   -  level1: level0 に加えて、NPU 上の CANN レイヤー AscendCL データと AI Core パフォーマンスメトリクスを追加します。
+   -  level2: level1 に加えて、CANN レイヤーランタイムデータと AI CPU メトリクスを追加します。
 
--  contents: A list of options to control the collection content, such as
-   npu, cpu, memory, shapes, module, stack.
+-  contents: 収集内容を制御するためのオプションのリスト。例: npu、cpu、memory、shapes、module、stack。
    
-   -  npu: Whether to collect device-side performance data.
-   -  cpu: Whether to collect host-side performance data.
-   -  memory: Whether to enable memory analysis.
-   -  shapes: Whether to record tensor shapes.
-   -  module: Whether to record framework-layer Python call stack
-      information.
-   -  stack: Whether to record operator call stack information.
+   -  npu: デバイス側のパフォーマンスデータを収集するかどうか。
+   -  cpu: ホスト側のパフォーマンスデータを収集するかどうか。
+   -  memory: メモリ分析を有効にするかどうか。
+   -  shapes: テンソルの形状を記録するかどうか。
+   -  module: フレームワークレベルの Python コールスタック情報を記録するかどうか。
+   -  stack: オペレーターのコールスタック情報を記録するかどうか。
 
--  analysis: Enables automatic data parsing.
--  discrete: Whether to enable discrete mode.
+-  analysis: 自動データ解析を有効にします。
+-  discrete: 離散モードを有効にするかどうか。
 
 
-Examples
+例
 --------
 
-Disabling collection
+収集の無効化
 ~~~~~~~~~~~~~~~~~~~~
 
 .. code:: yaml
 
       global_profiler:
-         steps: null # disable profile
+         steps: null # プロファイルを無効化
 
-End-to-End collection
+エンドツーエンドの収集
 ~~~~~~~~~~~~~~~~~~~~~
 
 .. code:: yaml
@@ -96,10 +83,10 @@ End-to-End collection
                tool_config:
                   npu:
                      discrete: False
-        # rollout & ref follow actor settings
+        # rollout および ref は actor の設定に従います
 
 
-Discrete Mode Collection
+離散モードの収集
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code:: yaml
@@ -114,19 +101,18 @@ Discrete Mode Collection
                tool_config:
                   npu:
                      discrete: True
-        # rollout & ref follow actor settings
+        # rollout および ref は actor の設定に従います
 
 
-Visualization
+可視化
 -------------
 
-Collected data is stored in the user-defined save_path and can be
-visualized by using the `MindStudio Insight <https://www.hiascend.com/document/detail/zh/mindstudio/80RC1/GUI_baseddevelopmenttool/msascendinsightug/Insight_userguide_0002.html>`_ tool.
+収集されたデータはユーザー定義の save\_path に保存され、`MindStudio Insight <https://www.hiascend.com/document/detail/zh/mindstudio/80RC1/GUI_baseddevelopmenttool/msascendinsightug/Insight_userguide_0002.html>`_ ツールを使用して可視化できます。
 
-If the analysis parameter is set to False, offline parsing is required after data collection:
+analysis パラメータが False に設定されている場合、データ収集後にオフライン解析が必要になります。
 
 .. code:: python
 
     import torch_npu
-    # Set profiler_path to the parent directory of the "localhost.localdomain_<PID>_<timestamp>_ascend_pt" folder
+    # profiler_path を "localhost.localdomain_<PID>_<timestamp>_ascend_pt" フォルダーの親ディレクトリに設定します
     torch_npu.profiler.profiler.analyse(profiler_path=profiler_path)

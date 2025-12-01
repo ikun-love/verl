@@ -1,4 +1,4 @@
-Align the Inference results of the verl and vLLM frameworks on Ascend devices(zh)
+Align the Inference results of the verl and vLLM frameworks on Ascend devices (zh)
 ====================================
 
 在昇腾设备上对齐verl和vLLM两个框架下的推理结果。
@@ -38,7 +38,7 @@ Last updated: 11/17/2025.
 vLLM初始化参数
 ~~~~~~~~~~~~
 
-需要对 SamplingParams 参数里单独设置seed, 保持vLLM和verl推理结果一致, 举例修改如下：
+需要对 `SamplingParams` パラメータ内で `seed` を個別に設定し、vLLMとverlの推論結果を一致させる必要があります。設定例を以下に示します。
 
 .. code:: yaml
 
@@ -47,4 +47,3 @@ vLLM初始化参数
                                        max_tokens=config.response_length,
                                        repetition_penalty=config.get("repetition_penalty", 1.0),
                                        seed=1234)
-

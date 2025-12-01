@@ -1,49 +1,35 @@
+FSDP バックエンドを使用したモデルの追加
+======================================
 
-Add models with the FSDP backend
-==================================
+最終更新日: 2025/02/09。
 
-Last updated: 02/09/2025.
-
-Model
+モデル
 --------------------------
 
-In principle, our FSDP backend can support any HF model and we can
-sychronoize the actor model weight with vLLM using `hf_weight_loader.py` under `third_party/vllm`.
-However, ``hf_weight_loader`` is will gather the full state_dict of a
-model during synchronization, which may cause OOM. We suggest using
-``dtensor_weight_loader`` which gather the full model parameter layer by
-layer to reduce the peak memory usage. We already support dtensor weight
-loader for the models below in `dtensor_weight_loader.py` under `third_party/vllm`:
+原則として、当社の FSDP バックエンドは任意の HF モデルをサポート可能であり、`third_party/vllm` 内の `hf_weight_loader.py` を使用してアクターモデルの重みを vLLM と同期できます。しかし、`hf_weight_loader` は同期中にモデルの完全な `state_dict` を収集するため、OOM (Out of Memory) を引き起こす可能性があります。ピークメモリ使用量を削減するために、モデルのパラメータをレイヤーごと（層ごと）に収集する `dtensor_weight_loader` の使用を推奨します。`dtensor_weight_loader.py` (場所: `third_party/vllm` 内) では、以下のモデルに対するサポートが既に追加されています。
 
-- ``GPT2LMHeadModel``
-- ``LlamaForCausalLM``
-- ``LLaMAForCausalLM``
-- ``MistralForCausalLM``
-- ``InternLMForCausalLM``
-- ``AquilaModel``
-- ``AquilaForCausalLM``
-- ``Phi3ForCausalLM``
-- ``GemmaForCausalLM``
-- ``Gemma2ForCausalLM``
-- ``GPTBigCodeForCausalLM``
-- ``Starcoder2ForCausalLM``
-- ``Qwen2ForCausalLM``
-- ``DeepseekV2ForCausalLM``
+-   ``GPT2LMHeadModel``
+-   ``LlamaForCausalLM``
+-   ``LLaMAForCausalLM``
+-   ``MistralForCausalLM``
+-   ``InternLMForCausalLM``
+-   ``AquilaModel``
+-   ``AquilaForCausalLM``
+-   ``Phi3ForCausalLM``
+-   ``GemmaForCausalLM``
+-   ``Gemma2ForCausalLM``
+-   ``GPTBigCodeForCausalLM``
+-   ``Starcoder2ForCausalLM``
+-   ``Qwen2ForCausalLM``
+-   ``DeepseekV2ForCausalLM``
 
-To implement ``dtensor_weight_loader`` of a model that's supported in
-vLLM, follow the guide of gemma model below:
+vLLM でサポートされているモデルの `dtensor_weight_loader` を実装するには、以下の Gemma モデルのガイドラインに従ってください。
 
-1. Copy the
-   ``load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]])`` from the vllm model class
-   to ``dtensor_weight_loaders.py``
-2. Modify the arguments to
-   ``(actor_weights: Dict, vllm_model: nn.Module)``
-3. Replace the ``self`` to ``vllm_model``
-4. Add the
-   ``local_loaded_weight = redistribute_dtensor(param_name=name, loaded_weights=loaded_weight)``
-   before each ``param = params_dict[name]`` and modify the following
-   weight loading using ``local_loaded_weight``.
-5. Register the implemented dtensor weight loader to ``__MODEL_DTENSOR_WEIGHT_LOADER_REGISTRY__``.
+1.  vLLM モデルクラスから ``load_weights(self, weights: Iterable[Tuple[str, torch.Tensor]])`` をコピーし、`dtensor_weight_loaders.py` に貼り付けます。
+2.  引数を ``(actor_weights: Dict, vllm_model: nn.Module)`` に変更します。
+3.  `self` を `vllm_model` に置き換えます。
+4.  各 ``param = params_dict[name]`` の前に ``local_loaded_weight = redistribute_dtensor(param_name=name, loaded_weights=loaded_weight)`` を追加し、以下の重みロード処理を `local_loaded_weight` を使用するように変更します。
+5.  実装した dtensor ウェイトローダーを ``__MODEL_DTENSOR_WEIGHT_LOADER_REGISTRY__`` に登録します。
 
 .. code-block:: diff
 

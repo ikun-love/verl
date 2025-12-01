@@ -1,39 +1,40 @@
-Ray Debug Tutorial
-==================
+Ray デバッグチュートリアル
+==========================
 
-Last updated: 04/23/2025
+最終更新日: 04/23/2025
 
 
 .. _wuxibin89: https://github.com/wuxibin89
+:orphan:
 
-Author: `Ao Shen <https://aoshen524.github.io/>`_.
+著者: `Ao Shen <https://aoshen524.github.io/>`_.
 
-How to debug?
+デバッグ方法
 ---------------------
 
 
-Ray Distributed Debugger VSCode Extension (Recommended)
+Ray Distributed Debugger VSCode 拡張機能 (推奨)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-1. Starting with Ray 2.39, Anyscale has introduced the `Ray Distributed Debugger <https://docs.ray.io/en/latest/ray-observability/ray-distributed-debugger.html>`_ VSCode extension. Follow the extension’s installation instructions, then add your cluster using the dashboard URL you obtained earlier.
+1. Ray バージョン 2.39 以降では、Anyscale が `Ray Distributed Debugger <https://docs.ray.io/en/latest/ray-observability/ray-distributed-debugger.html>`_ VSCode 拡張機能を導入しました。拡張機能のインストール手順に従い、先に取得したダッシュボード URL を使用してクラスタを追加します。
 
    .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/debugger.png?raw=true
-      :alt: Ray Distributed Debugger VSCode extension screenshot
+      :alt: Ray Distributed Debugger VSCode 拡張機能のスクリーンショット
 
-2. Prerequisites.
+2. 前提条件。
 
-   Ensure the following are installed (see the extension README for more detail):
+   以下がインストールされていることを確認してください（詳細は拡張機能の README を参照）。
 
-   - Visual Studio Code  
-   - `ray[default]` >= 2.9.1  
-   - `debugpy` >= 1.8.0  
+   - Visual Studio Code
+   - `ray[default]` >= 2.9.1
+   - `debugpy` >= 1.8.0
 
    .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/readme.png?raw=true
-      :alt: VSCode with Ray prerequisites
+      :alt: Ray の前提条件が設定された VSCode
 
-3. Environment Variables.
+3. 環境変数。
 
-   To enable post‑mortem debugging, set:
+   ポストモーテムデバッグを有効にするには、以下を設定します。
 
    .. code-block:: bash
 
@@ -42,55 +43,54 @@ Ray Distributed Debugger VSCode Extension (Recommended)
    .. admonition:: Note
       :class: important
 
-      Be sure to remove any legacy flags before starting Ray:
+      Ray を起動する前に、古いフラグをすべて削除してください。
 
-      - `RAY_DEBUG=legacy`  
+      - `RAY_DEBUG=legacy`
       - `--ray-debugger-external`
 
-4. Configuring BreakpointsSet up breakpoint() in your code, and submit job to cluster. Then the extension will show the breakpoint information.
+4. ブレークポイントの設定コード内に `breakpoint()` を設定し、ジョブをクラスタに送信します。その後、拡張機能によってブレークポイント情報が表示されます。
 
 
-   1. Insert `breakpoint()` calls into your remote functions.  
-   2. Submit your job to the cluster.  
+   1. リモート関数内に `breakpoint()` コールを挿入します。
+   2. ジョブをクラスタに送信します。
 
-   The extension will detect active breakpoints and display them in VSCode.
+   拡張機能がアクティブなブレークポイントを検出し、VSCode 上に表示します。
 
-   **Note:** Breakpoints are only supported inside functions decorated with `@ray.remote`.
+   **注意:** ブレークポイントは `@ray.remote` でデコレートされた関数内部でのみサポートされています。
 
-5. Launching the Debugger.
+5. デバッガの起動。
 
-   Run your job directly from the command line (do not use a `launch.json`):
+   `launch.json` を使用せず、コマンドラインから直接ジョブを実行します。
 
    .. code-block:: bash
 
       python job.py
 
-6. Attaching to a Breakpoint.
+6. ブレークポイントへのアタッチ。
 
- Once the process hits the first `breakpoint()`, click the Ray Distributed Debugger icon in the VSCode sidebar to attach the debugger.
+   プロセスが最初の `breakpoint()` に到達したら、VSCode サイドバーにある Ray Distributed Debugger アイコンをクリックして、デバッガにアタッチします。
 
    .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/launch.png?raw=true
-      :alt: Attaching VSCode debugger to Ray process
+      :alt: Ray プロセスへの VSCode デバッガのアタッチ
 
-7. Debugging With Multiple breakpoint().
+7. 複数の `breakpoint()` でのデバッグ。
 
-   For each subsequent task, first disconnect the current debugger session, then click the extension icon again to attach to the next breakpoint.
+   後続のタスクごとに、まず現在のデバッグセッションを切断し、次に拡張機能アイコンを再度クリックして、次のブレークポイントにアタッチします。
 
    .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/disconnect.png?raw=true
-      :alt: Disconnecting and reconnecting the debugger
+      :alt: デバッガの切断と再接続
 
-Legacy Ray Debugger
+レガシー Ray デバッガ
 ~~~~~~~~~~~~~~~~~~~
-1. Ray has a builtin legacy `debugger <https://docs.ray.io/en/latest/ray-observability/user-guides/debug-apps/ray-debugging.html>`_ that allows you to debug your distributed applications. To enable debugger, start ray cluster with ``RAY_DEBUG=legacy`` and ``--ray-debugger-external``.
+1. Ray には、分散アプリケーションのデバッグを可能にするビルトインのレガシー `debugger <https://docs.ray.io/en/latest/ray-observability/user-guides/debug-apps/ray-debugging.html>`_ が存在します。デバッガを有効にするには、 ``RAY_DEBUG=legacy`` と ``--ray-debugger-external`` を指定して Ray クラスタを起動します。
 
 .. code-block:: bash
 
-    # start head node
+    # head ノードの起動
     RAY_DEBUG=legacy ray start --head --dashboard-host=0.0.0.0 --ray-debugger-external
-    # start worker node
+    # worker ノードの起動
     RAY_DEBUG=legacy ray start --address='10.124.46.192:6379' --ray-debugger-external
 
-2. Set up breakpoint in your code, and submit job to cluster. Then run ``ray debug`` to wait breakpoint:
+2. コード内にブレークポイントを設定し、ジョブをクラスタに送信します。その後、``ray debug`` を実行してブレークポイントを待ち受けます。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray/legacy.png?raw=true
-

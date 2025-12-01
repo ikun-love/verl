@@ -1,43 +1,41 @@
-Agent Loop
-==========
+エージェントループ
+====================
 
-Last updated: 07/17/2025.
+最終更新日: 07/17/2025.
 
 .. versionadded:: 0.4.2
-   [status: alpha]
+   [ステータス: アルファ]
 
 .. warning::
-   Agent Loop is ready for use, but the API may change in future releaes.
+   Agent Loop はすぐに使用可能ですが、今後のリリースで API が変更される可能性があります。
 
-Agent Loop is designed as general interface for multi-turn rollout and agentic reinforcement learning.
+Agent Loop は、マルチターンロールアウトとエージェント強化学習のための汎用インターフェースとして設計されています。
 
-**Design goal**:
+**設計目標**:
 
-- Plugable user defined agent loop
-- Provide standard request generate api with different inference frameworks
-- Provide request level load balance between multiple inference servers
+- プラグイン可能なユーザー定義のエージェントループ
+- さまざまな推論フレームワークに対応する標準的なリクエスト生成 API の提供
+- 複数の推論サーバー間でのリクエストレベルのロードバランシングの提供
 
-**Non-goal**:
+**非目標**:
 
-- How tool is defined and how to call tool
+- ツールの定義方法やツールの呼び出し方法
 
-In high level overview, agent loop is given a prompt, run user defined loop: call LLM generate api, call tools, ...
-and return the final output. The final output is then calculated reward and used as trajectory for RL training.
+大まかな概要として、エージェントループにはプロンプトが与えられ、ユーザー定義のループ（LLM 生成 API の呼び出し、ツールの呼び出しなど）が実行され、最終的な出力が返されます。この最終出力は報酬として計算され、RL トレーニングのための軌跡（trajectory）として使用されます。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/agent_loop_overview.svg?raw=true
 
 
-API Design
+API 設計
 ----------
 
-``AgentLoopBase`` class is the abstraction of agent loop, and ``run`` method is the only interface that user need to implement.
-The run method, given prompt messages in format: [{"role": "user"}, {"content": "..."}], and additional sampling params,
-could do whatever user wants, such as
+``AgentLoopBase`` クラスはエージェントループの抽象化であり、ユーザーが実装する必要がある唯一のインターフェースは ``run`` メソッドです。
+``run`` メソッドは、フォーマットが `[{"role": "user"}, {"content": "..."}]` のプロンプトメッセージと追加のサンプリングパラメータを受け取り、以下のようなユーザーが望むあらゆる処理を実行できます。
 
-- call LLM generate api
-- call tools: web search, database query, code sandbox, ...
-- environment interaction
-- reflection
+- LLM 生成 API の呼び出し
+- ツールの呼び出し（ウェブ検索、データベースクエリ、コードサンドボックスなど）
+- 環境との対話
+- 反省（Reflection）
 - ...
 
 .. code:: python
@@ -45,168 +43,164 @@ could do whatever user wants, such as
    class AgentLoopBase(ABC):
        @abstractmethod
        async def run(self, sampling_params: dict[str, Any], **kwargs) -> AgentLoopOutput:
-           """Run agent loop to interact with LLM server and environment.
+           """LLM サーバーおよび環境と対話するためにエージェントループを実行します。
 
            Args:
-               sampling_params (Dict[str, Any]): LLM sampling params.
-               **kwargs: dataset fields from `verl.utils.dataset.RLHFDataset`.
+               sampling_params (Dict[str, Any]): LLM のサンプリングパラメータ。
+               **kwargs: `verl.utils.dataset.RLHFDataset` からのデータセットフィールド。
 
            Returns:
-               AgentLoopOutput: Agent loop output.
+               AgentLoopOutput: エージェントループの出力。
            """
            raise NotImplementedError
 
-After running user defined loop, run method should return ``AgentLoopOutput``, including prompt token ids,
-response token ids, and response mask.
+ユーザー定義のループを実行した後、``run`` メソッドは、プロンプトトークン ID、応答トークン ID、応答マスクを含む ``AgentLoopOutput`` を返す必要があります。
 
 .. code:: python
 
    class AgentLoopOutput(BaseModel):
-       """Agent loop output."""
+       """エージェントループの出力です。"""
 
        prompt_ids: list[int]
-       """Prompt token ids."""
+       """プロンプトトークン ID。"""
        response_ids: list[int]
-       """Response token ids including LLM generated token, tool response token."""
+       """LLM 生成トークン、ツール応答トークンを含む応答トークン ID。"""
        response_mask: list[int]
-       """Response mask, 1 for LLM generated token, 0 for tool response token."""
+       """応答マスク。LLM 生成トークンの場合は 1、ツール応答トークンの場合は 0。"""
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/agent_loop_output.svg?raw=true
 
-.. note:: AgentLoopOutput only output one trajectory for a given prompt, multiple trajectories output is still under discussion.
+.. note::
+   AgentLoopOutput は、与えられたプロンプトに対して 1 つの軌跡のみを出力します。複数の軌跡の出力については、現在議論中です。
 
-Architecture Design
+アーキテクチャ設計
 -------------------
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/agent_loop_architecture.png?raw=true
 
-A single PPO step contain two phase: rollout and train. In rollout phase:
+単一の PPO ステップは、ロールアウトとトレーニングの 2 つのフェーズで構成されます。ロールアウトフェーズでは、次のようになります。
 
-1. PPOTrainer sample a batch from dataset and call ``AgentLoopManager.generate_sequences``.
-2. AgentLoopManager ``wake_up`` all async LLM server instances, which will sync weights between inference engine(vLLM/SGLang) and training engine(FSDP/Megatron-LM).
-3. AgentLoopManager split batch into chunks and send each chunk to ``AgentLoopWorker``.
-4. AgentLoopWorker receive chunk and for each prompt, spawn a user defined ``AgentLoopBase`` instance, run ``run`` coroutine until end and get ``AgentLoopOutput``.
+1. PPOTrainer はデータセットからバッチをサンプリングし、``AgentLoopManager.generate_sequences`` を呼び出します。
+2. AgentLoopManager は、すべての非同期 LLM サーバーインスタンスを ``wake_up`` させます。これにより、推論エンジン（vLLM/SGLang）とトレーニングエンジン（FSDP/Megatron-LM）間でウェイトの同期が行われます。
+3. AgentLoopManager はバッチをチャンクに分割し、各チャンクを ``AgentLoopWorker`` に送信します。
+4. AgentLoopWorker はチャンクを受け取り、プロンプトごとにユーザー定義の ``AgentLoopBase`` インスタンスを生成し、``run`` コルーチンを最後まで実行して ``AgentLoopOutput`` を取得します。
 
 .. tip::
-   AgentLoopWorker schedules multiple coroutines concurrently. If number of AgentLoopWorker equals batch_size, then each worker is response for one prompt.
+   AgentLoopWorker は複数のコルーチンを並行してスケジュールします。AgentLoopWorker の数が batch\_size と等しい場合、各ワーカーが 1 つのプロンプトを担当します。
 
-In agent loop, when user need LLM generate response:
+エージェントループ内で、ユーザーが LLM の応答生成を必要とする場合：
 
-5. Call ``AsyncLLMServerManager.generate`` with prompt_ids.
-6. AsyncLLMServerManager select a server instance with least request in first turn and send request to it. (In following turns, the request will be sent to the same server instance).
-7. AsyncLLMServer receive a request, issue ipc/rpc with model_runner, and generate response. (There's slight differences between vLLM and SGLang, see below).
+5. ``AsyncLLMServerManager.generate`` を prompt\_ids とともに呼び出します。
+6. AsyncLLMServerManager は、最初のターンではリクエストが最も少ないサーバーインスタンスを選択し、リクエストをそのサーバーに送信します。（その後のターンでは、リクエストは同じサーバーインスタンスに送信されます。）
+7. AsyncLLMServer はリクエストを受け取り、model\_runner と IPC/RPC を発行し、応答を生成します。（vLLM と SGLang の間には若干の違いがあります。以下を参照してください。）
 
-When all prompts in all AgentLoopWorker finish, AgentLoopManager gather results and return to PPOTrainer.
+すべての AgentLoopWorker 内のすべてのプロンプトの処理が完了すると、AgentLoopManager は結果を収集し、PPOTrainer に返します。
 
-8. AgentLoopManager ``sleep`` all server instances, which will free kv cache and offload weights to CPU memory.
+8. AgentLoopManager はすべてのサーバーインスタンスを ``sleep`` させます。これにより、KV キャッシュが解放され、ウェイトが CPU メモリにオフロードされます。
 
 AsyncLLMServer
 ~~~~~~~~~~~~~~
 
-AsyncLLMServer is the abstraction of LLM server with two types of generation api:
+AsyncLLMServer は、次の 2 種類の生成 API を持つ LLM サーバーの抽象化です。
 
-- `OpenAI chat completion <https://platform.openai.com/docs/api-reference/chat>`_: generate response for the given chat conversation.
-- Token in token out: generate response ids for the given token ids.
+- `OpenAI チャット補完 <https://platform.openai.com/docs/api-reference/chat>`_: 与えられたチャット会話の応答を生成します。
+- トークンイン・トークンアウト（Token in token out）: 与えられたトークン ID の応答 ID を生成します。
 
-We have officially supported vLLM and SGLang AsyncLLMServer, both of them implement the two api and are well tested.
-Other inference engine should be easy to plug-in by implement the ``AsyncServerBase`` class.
+当社では vLLM および SGLang AsyncLLMServer を公式にサポートしており、これらは両方の API を実装し、十分にテストされています。
+他の推論エンジンも、``AsyncServerBase`` クラスを実装することで容易にプラグイン可能です。
 
 .. code:: python
 
    class AsyncServerBase(ABC):
        @abstractmethod
        async def chat_completion(self, raw_request: Request) -> JSONResponse:
-           """OpenAI chat completion API.
+           """OpenAI チャット補完 API。
 
            Args:
-               raw_request (Request): raw json request
+               raw_request (Request): 生の JSON リクエスト
            
            Returns:
-               JSONResponse: json response
+               JSONResponse: JSON 応答
 
-           API reference: https://platform.openai.com/docs/api-reference/chat/create
+           API リファレンス: https://platform.openai.com/docs/api-reference/chat/create
            """
            raise NotImplementedError
 
        @abstractmethod
        async def generate(self, prompt_ids: list[int], sampling_params: dict[str, Any], request_id: str) -> list[int]:
-           """Generate response ids given prompt ids.
+           """プロンプト ID が与えられた場合の応答 ID を生成します。
 
            Args:
-               prompt_ids (List[int]): prompt ids
-               sampling_params (Dict[str, Any]): sampling params
-               request_id (str): request id
+               prompt_ids (List[int]): プロンプト ID。
+               sampling_params (Dict[str, Any]): サンプリングパラメータ。
+               request_id (str): リクエスト ID。
 
            Returns:
-               List[int]: response ids
+               List[int]: 応答 ID のリスト。
            """
            raise NotImplementedError
 
 
-Chat completion vs Token in token out
+チャット補完対トークンイン・トークンアウト
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. warning::
-   The following conclusion is based on our recent experience and is still open to investigation and discussion.
+   以下の結論は、我々の最近の経験に基づいたものであり、調査および議論の対象となっています。
 
-Almost all agent frameworks (LangGraph, CrewAI, LlamaIndex, etc) call LLM with OpenAI chat completion api, and 
-keep chat history as messages. So user may expect that we should use the chat completion api in multi-turn rollout.
+LangGraph、CrewAI、LlamaIndex などのほぼすべてのエージェントフレームワークは、OpenAI チャット補完 API を使用して LLM を呼び出し、チャット履歴をメッセージとして保持します。そのため、ユーザーはマルチターンロールアウトでチャット補完 API を使用することを期待するかもしれません。
 
-But based on our recent experience on single-turn training on DAPO and multi-turn training on `retool <https://github.com/volcengine/verl/tree/main/recipe/retool>`_,
-we found the token_ids from apply the final messages may not equal to the token_ids by concat prompt_ids and response_ids in each turn.
+しかし、DAPO におけるシングルターン学習や、`retool <https://github.com/volcengine/verl/tree/main/recipe/retool>`_ におけるマルチターン学習に関する最近の経験に基づくと、最終メッセージに適用されたトークン ID が、各ターンでプロンプト ID と応答 ID を連結して得られたトークン ID と一致しないことが判明しました。
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/multi_turn.png?raw=true
 
-**Where does this inconsistency happened?**
+**この不整合はどこで発生するか？**
 
-First, the tool parser may alter the content. For example
+第一に、ツールパーサーがコンテンツを変更する可能性があります。例えば、
 
 .. code:: json
 
    {"role": "assistant", "content": "Let me call a <tool_call>...</tool_call> and get the result"}
 
-After tool_calls extraction, the messages is like this:
+ツール呼び出しが抽出された後、メッセージは次のようになります。
 
 .. code:: json
 
    {"role": "assistant", "content": "Let me call a and get the result", "tool_calls": [{"name": "foo", "arguments": "{}"}]}
 
-Encode the extracted message back is not equal to the original LLM generated response_ids.
+抽出されたメッセージを再度エンコードしても、元の LLM によって生成された応答 ID とは一致しません。
 
-Second,  the `decode-encode` may also lead to inconsistency: `Agent-R1 issue#30 <https://github.com/0russwest0/Agent-R1/issues/30#issuecomment-2826155367>`_.
+第二に、`デコード・エンコード` も不整合を引き起こす可能性があります: `Agent-R1 issue#30 <https://github.com/0russwest0/Agent-R1/issues/30#issuecomment-2826155367>`_。
 
-**What is the impact of this inconsistency?**
+**この不整合がもたらす影響は？**
 
-This inconsistency is not a big problem for serving/agent system, but is critical to RL training.
-It causes the trajectory deviate from the policy model distribution. We have observed that apply_chat_template
-to the final chat history messages make PPO training not even converged in single-turn.
+この不整合は、サービング/エージェントシステムにとっては大きな問題ではありませんが、RL トレーニングにとっては極めて重要です。
+これは、軌跡がポリシーモデルの分布から逸脱する原因となります。最終的なチャット履歴メッセージに apply\_chat\_template を適用すると、シングルターンで PPO トレーニングが収束しないことさえ観察されています。
 
 vLLM
 ^^^^
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/async_vllm.png?raw=true
 
-For vLLM, the Async LLM Engine is running in same process as the server, and ModelRunner is running in same process as FSDP/Megatron-LM workers.
-Async LLM Engine communicate with ModelRunner through ZeroMQ. When server receive a request, it directly call engine to generate response_ids.
+vLLM の場合、Async LLM Engine はサーバーと同じプロセスで実行され、ModelRunner は FSDP/Megatron-LM ワーカーと同じプロセスで実行されます。
+Async LLM Engine は ZeroMQ を介して ModelRunner と通信します。サーバーがリクエストを受信すると、エンジンを直接呼び出して応答 ID を生成します。
 
 SGLang
 ^^^^^^
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/async_sglang.png?raw=true
 
-For SGLang, the Async LLM Engine is running in same process as FSDP/Megatron-LM worker-0, and it spawn multiple subprocesses as ModelRunner.
-Also, Async LLM Engine communicate with ModelRunner through ZeroMQ. When server receive a request, it remote call the worker-0 and get response_ids.
+SGLang の場合、Async LLM Engine は FSDP/Megatron-LM worker-0 と同じプロセスで実行され、ModelRunner として複数のサブプロセスを生成します。
+また、Async LLM Engine は ZeroMQ を介して ModelRunner と通信します。サーバーがリクエストを受信すると、worker-0 をリモートで呼び出し、応答 ID を取得します。
 
 AsyncLLMServerManager
 ~~~~~~~~~~~~~~~~~~~~~
 
-AsyncLLMServerManager serve as proxy to multiple AsyncLLMServer instances, provides:
+AsyncLLMServerManager は複数の AsyncLLMServer インスタンスへのプロキシとして機能し、以下を提供します。
 
-- load balance: select a server instance with least request in first turn and send request to it.
-- sticky session: bind request_id to server instance, so that the same request_id will be sent to the same server instance in following turns.
+- ロードバランス: 最初のターンではリクエストが最も少ないサーバーインスタンスを選択し、リクエストを送信します。
+- スティッキーセッション: request\_id をサーバーインスタンスにバインドし、その後のターンで同じ request\_id が同じサーバーインスタンスに送信されるようにします。
 
-AsyncLLMServerManager is passed to ``AgentLoopBase.__init__``, whenever user want to interact with LLM in agent loop,
-they can call ``AsyncLLMServerManager.generate`` to generate response_ids.
+AsyncLLMServerManager は ``AgentLoopBase.__init__`` に渡されます。ユーザーがエージェントループ内で LLM と対話したい場合はいつでも、``AsyncLLMServerManager.generate`` を呼び出して応答 ID を生成できます。
 
 .. code:: python
 
@@ -218,21 +212,21 @@ they can call ``AsyncLLMServerManager.generate`` to generate response_ids.
            prompt_ids: list[int],
            sampling_params: dict[str, Any],
        ) -> list[int]:
-           """Generate tokens from prompt ids.
+           """プロンプト ID からトークンを生成します。
 
            Args:
-               request_id (str): request id for sticky session.
-               prompt_ids (List[int]): List of prompt token ids.
-               sampling_params (Dict[str, Any]): Sampling parameters for the chat completion.
+               request_id (str): スティッキーセッションのためのリクエスト ID。
+               prompt_ids (List[int]): プロンプトトークン ID のリスト。
+               sampling_params (Dict[str, Any]): チャット補完のためのサンプリングパラメータ。
 
            Returns:
-               List[int]: List of generated token ids.
+               List[int]: 生成されたトークン ID のリスト。
            """
            ...
 
-Next
+次へ
 ----
 
-- :doc:`Agentic RL Training<../start/agentic_rl>`: Quick start agentic RL training with gsm8k dataset.
-- `LangGraph MathExpression <https://github.com/volcengine/verl/tree/main/recipe/langgraph_agent/example>`_: Demonstrate how to use LangGraph to build agent loop.
-- `Retool <https://github.com/volcengine/verl/tree/main/recipe/retool>`_: End-to-end retool paper reproduction using tool agent.
+- :doc:`エージェント RL トレーニング<../start/agentic_rl>`: gsm8k データセットを使用したエージェント RL トレーニングのクイックスタート。
+- `LangGraph 数式表現 <https://github.com/volcengine/verl/tree/main/recipe/langgraph_agent/example>`_: LangGraph を使用してエージェントループを構築する方法を示します。
+- `Retool <https://github.com/volcengine/verl/tree/main/recipe/retool>`_: ツールエージェントを使用したエンドツーエンドの retool 論文再現。

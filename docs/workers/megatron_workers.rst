@@ -1,132 +1,103 @@
-Megatron-LM Backend
-===================
+Megatron-LM バックエンド
+=======================
 
-Last updated: 12/01/2025.
+最終更新日: 12/01/2025.
 
-We support Megatron Backend by implementing various workers for actor,
-critic, reference, rollout and reward models. We also implement the
-``3DHybridEngine`` using Megatron-LM and vLLM/SGLang in
-`megatron_vllm.py <https://github.com/volcengine/verl/blob/main/verl/workers/sharding_manager/megatron_vllm.py>`_
-and `megatron_sglang.py <https://github.com/volcengine/verl/blob/main/verl/workers/sharding_manager/megatron_sglang.py>`_.
+Verl では、actor、critic、reference、rollout、reward モデルのさまざまなワーカーを実装することにより、Megatron Backend をサポートしています。また、`megatron_vllm.py <https://github.com/volcengine/verl/blob/main/verl/workers/sharding_manager/megatron_vllm.py>`_ および `megatron_sglang.py <https://github.com/volcengine/verl/blob/main/verl/workers/sharding_manager/megatron_sglang.py>`_ において、Megatron-LM と vLLM/SGLang を使用した ``3DHybridEngine`` を実装しています。
 
-**Pros**
+**長所**
 
-- Support 5D parallelism (TP, EP, CP, DP, PP) and sequence parallelism
-  for best scalablility and throughput.
-- 3D HybridEngine can significantly reduce peak memory usage and reduce
-  weight synchronize overhead between actor and rollout.
+*   最高のスケーラビリティとスループットを実現するため、5D パラレリズム（TP、EP、CP、DP、PP）およびシーケンスパラレリズムをサポートします。
+*   3D HybridEngine は、ピークメモリ使用量を大幅に削減し、actor と rollout 間の重み同期オーバーヘッドを低減できます。
 
-**Cons**
+**短所**
 
-- Huggingface Models and Megatron checkpoints need tools for conversion.
+*   Huggingface モデルと Megatron チェックポイントには、変換のためのツールが必要です。
 
 
-Development Progress
+開発の進捗状況
 --------------------
 
-
-Note that [Deprecated] means that the feature is not supported in the latest
-version of verl.
-[To-Optimize] means that the feature is implemented but not optimized yet.
-[WIP] means that the feature is working in progress.
-[In-Release] means that the feature is ready and in review process,
-coming at any time.
+`[Deprecated]` は、その機能が latest バージョンの verl でサポートされていないことを意味します。`[To-Optimize]` は、機能は実装されているものの、まだ最適化されていないことを意味します。`[WIP]` は、現在作業中であることを意味します。`[In-Release]` は、機能が準備完了でレビュープロセスに入っており、間もなく利用可能になることを意味します。
 
 
 +---------------+-----------------------------------------------------------+
-| [Deprecated]  | Megatron 3D Parallelism with custom models                |
+| [Deprecated]  | カスタムモデルを使用した Megatron 3D Parallelism          |
 +---------------+-----------------------------------------------------------+
-| [Done]        | Megatron 0.11.0 ``GPTModel`` support                      |
+| [Done]        | Megatron 0.11.0 ``GPTModel`` サポート                     |
 +---------------+-----------------------------------------------------------+
-| [Done]        | Megatron GRPO support                                     |
+| [Done]        | Megatron GRPO サポート                                    |
 +---------------+-----------------------------------------------------------+
-| [Done]        | Megatron with vLLM 0.8.2, with per-tensor weights loading |
+| [Done]        | vLLM 0.8.2 を使用した Megatron、per-tensor weights loading 付き |
 +---------------+-----------------------------------------------------------+
-| [Done]        | Megatron with Context Parallel                            |
+| [Done]        | Context Parallel を使用した Megatron                      |
 +---------------+-----------------------------------------------------------+
-| [Done]        | Qwen2MoE model support                                    |
+| [Done]        | Qwen2MoE モデルサポート                                     |
 +---------------+-----------------------------------------------------------+
-| [To-Optimize] | Megatron dist Checkpoint                                  |
+| [To-Optimize] | Megatron dist チェックポイント                            |
 +---------------+-----------------------------------------------------------+
-| [To-Optimize] | Huggingface and Megatron Checkpoint Converter             |
+| [To-Optimize] | Huggingface および Megatron チェックポイントコンバーター  |
 +---------------+-----------------------------------------------------------+
-| [To-Optimize] | Efficient fused linear, entropy and cross entropy         |
+| [To-Optimize] | 効率的な融合線形、エントロピー、クロスエントロピー          |
 +---------------+-----------------------------------------------------------+
-| [Done]        | Megatron offload(param, grad, optimizer)                  |
+| [Done]        | Megatron オフロード（param、grad、optimizer）             |
 +---------------+-----------------------------------------------------------+
-| [Done]        | Megatron Profiler                                         |
+| [Done]        | Megatron プロファイラ                                     |
 +---------------+-----------------------------------------------------------+
-| [In-Release]  | Megatron 0.12.0, TE 2.2 with vLLM 0.8.3 and Fused Attn    |
+| [In-Release]  | Megatron 0.12.0、vLLM 0.8.3 および Fused Attn 付き TE 2.2 |
 +---------------+-----------------------------------------------------------+
-| [WIP]         | Moonlight/DeepSeek-V3 model support                       |
+| [WIP]         | Moonlight/DeepSeek-V3 モデルサポート                      |
 +---------------+-----------------------------------------------------------+
-| [WIP]         | Expert Parallel support                                   |
+| [WIP]         | Expert Parallel サポート                                  |
 +---------------+-----------------------------------------------------------+
-| [WIP]         | Megatron support dynamic batch size                       |
+| [WIP]         | Megatron による動的バッチサイズサポート                   |
 +---------------+-----------------------------------------------------------+
-| [To-Do]       | Performance tuning                                        |
+| [To-Do]       | パフォーマンスチューニング                                |
 +---------------+-----------------------------------------------------------+
-| [MileStone]   | Runnable with DeepSeek-V3 671B post-training              |
+| [MileStone]   | DeepSeek-V3 671B ポストトレーニングで実行可能              |
 +---------------+-----------------------------------------------------------+
 
 
 
-Utils of Megatron Workers
--------------------------
+Megatron ワーカーのユーティリティ
+---------------------------------
 
 MegatronWorker
 ^^^^^^^^^^^^^^
 
-``MegatronWorker`` is the base class of different megatron worker
-classes. In this class, ``get_megatron_global_info`` and
-``get_megatron_rank_info`` function to retrieve the 3D parallel world
-size and rank of each ``Worker`` running on specific GPU. These information
-will be used in transfer protocol for Megatron Backend.
+``MegatronWorker`` は、さまざまな Megatron ワーカークラスの基本クラスです。このクラスでは、``get_megatron_global_info`` および ``get_megatron_rank_info`` 関数を使用して、特定の GPU 上で実行されている各 ``Worker`` の 3D パラレルワールドサイズとランクを取得します。これらの情報は、Megatron Backend の転送プロトコルで使用されます。
 
-The following ``Worker`` class for different models will be utilized to
-construct the ``WorkerGroup`` .
+さまざまなモデルに対応する以下の ``Worker`` クラスは、``WorkerGroup`` を構築するために利用されます。
 
-We implement various of APIs for each ``Worker`` class decorated by the
-``@register(dispatch_mode=)`` . These APIs can be called by the ray
-driver process. The data can be correctly collect and dispatch following
-the ``dispatch_mode`` on each function. The supported dispatch_model
-(i.e., transfer protocols) can be found in `decorator.py <https://github.com/volcengine/verl/blob/main/verl/single_controller/base/decorator.py>`_.
+さまざまな ``Worker`` クラスには、``@register(dispatch_mode=)`` でデコレートされたさまざまな API が実装されています。これらの API は ray ドライバープロセスから呼び出すことができます。データは、関数の ``dispatch_mode`` に従って正しく収集およびディスパッチされます。サポートされている dispatch\_model（すなわち転送プロトコル）は、`decorator.py <https://github.com/volcengine/verl/blob/main/verl/single_controller/base/decorator.py>`_ で確認できます。
 
 ActorRolloutRefWorker
 ^^^^^^^^^^^^^^^^^^^^^
 
-This class is implemented for Actor/Rollout HybridEngine or for the
-reference model to initialize their model and perform computation.
+このクラスは、Actor/Rollout HybridEngine または参照モデルがモデルを初期化し、計算を実行するために実装されます。
 
 Actor/Rollout HybridEngine
 ''''''''''''''''''''''''''
 
-1. HybridEngine, Actor and Rollout initialization API.
+1. HybridEngine、Actor、および Rollout の初期化 API。
 
 .. code:: python
 
    @register(dispatch_mode=Dispatch.ONE_TO_ALL)
    def init_model(self):
 
-``ONE_TO_ALL``: when calling the ``init_model`` function from the driver
-process, each worker (on a GPU) will execute the following model
-initialization process.
+``ONE_TO_ALL``: ドライバープロセスから ``init_model`` 関数を呼び出すと、各ワーカー（GPU 上）が以下のモデル初期化プロセスを実行します。
 
-The initialization details of HybridEngine, Actor and Rollout are
-highlighted below:
+HybridEngine、Actor、および Rollout の初期化の詳細は以下のとおりです。
 
-1. ``MegatronPPOActor`` implements the simple PPO computation logics
-   when the model is built with Megatron, including compute log prob,
-   model update.
-2. ``vLLMRollout`` support generation with vLLM. We modify the vLLM
-   Engine and make it executed under SPMD to fit into our
-   ``WorkerGroup`` design.
+1. ``MegatronPPOActor`` は、モデルが Megatron で構築された場合の単純な PPO 計算ロジック（ログ確率の計算、モデル更新を含む）を実装します。
+2. ``vLLMRollout`` は、vLLM を使用した生成をサポートします。vLLM Engine を変更し、SPMD の下で実行されるようにして、Verl の ``WorkerGroup`` 設計に適合させます。
 
-See `source code <https://github.com/volcengine/verl/blob/main/verl/workers/megatron_workers.py#L63>`_ for more information.
+詳細については、`ソースコード <https://github.com/volcengine/verl/blob/main/verl/workers/megatron_workers.py#L63>`_ を参照してください。
 
 .. code:: python
 
-   # build actor model
+   # actor モデルの構築
    self.actor = MegatronPPOActor(config=self.config.actor,
                                  model_config=self.actor_model_config,
                                  megatron_config=megatron_config,
@@ -134,8 +105,8 @@ See `source code <https://github.com/volcengine/verl/blob/main/verl/workers/mega
                                  actor_optimizer=self.actor_optimizer,
                                  actor_optimizer_config=self.actor_optim_config)
 
-   # build rollout
-   # rollout initialization
+   # rollout の構築
+   # rollout の初期化
    rollout = vLLMRollout(actor_module=params,
                         config=self.config.rollout,
                         tokenizer=self.tokenizer,
@@ -143,92 +114,71 @@ See `source code <https://github.com/volcengine/verl/blob/main/verl/workers/mega
                         train_tp=mpu.get_tensor_model_parallel_world_size())
    ...
 
-1. Generate sequence and recompute log prob
+1. シーケンスの生成とログ確率の再計算
 
 .. code:: python
 
    @register(dispatch_mode=Dispatch.MEGATRON_PP_AS_DP_PROTO)
    def generate_sequences(self, prompts: DataProto):
 
-- ``Dispatch.MEGATRON_PP_AS_DP_PROTO``: The PP dimension of the actor
-  model will be regarded as DP dimension. Then the driver process will
-  dispatch and collect the data according to this reorganization. This
-  is because, in HybridEngine, the actor weight, which usually applied
-  larger 3D parallel sizes, will be gathered along the PP dimension and
-  TP dimension. Therefore, the corresponding data should be dispatched
-  and collected through the 3D parallel group of the rollout model,
-  rather than the actor model. However, the world_size and rank
-  information can only be retrieved from ``get_megatron_global_info`` and
-  ``get_megatron_rank_info``, which records the 3D information for the
-  actor model. Moreover, the data resharding inside TP dimension will be
-  processed within the HybridEngine.
+- ``Dispatch.MEGATRON_PP_AS\_DP\_PROTO``: actor モデルの PP (Pipeline Parallel) 次元が DP (Data Parallel) 次元として扱われます。その後、ドライバープロセスは、この再編成に従ってデータをディスパッチおよび収集します。これは、HybridEngine において、通常より大きな 3D パラレルサイズが適用される actor の重みが、PP 次元に沿って、かつ TP 次元に沿って収集（ギャザー）されるためです。したがって、対応するデータは、actor モデルではなく、rollout モデルの 3D パラレルグループを経由してディスパッチおよび収集される必要があります。ただし、world\_size および rank 情報は、actor モデルの 3D 情報を記録している ``get_megatron_global_info`` および ``get_megatron_rank_info`` からのみ取得できます。さらに、TP 次元内部でのデータ再シャッフルは、HybridEngine 内で処理されます。
 
-- In this function, the rollout model will perform auto-regressive
-  generation and the actor model will recompute the old log prob for the
-  generated response.
+- この関数では、rollout モデルが自己回帰的生成を実行し、actor モデルが生成された応答の古いログ確率を再計算します。
 
-3. Update actor model
+3. actor モデルの更新
 
 .. code:: python
 
    @register(dispatch_mode=Dispatch.MEGATRON_COMPUTE_PROTO)
    def update_actor(self, data: DataProto):
 
-- ``Dispatch.MEGATRON_COMPUTE_PROTO``: User passes the data partitioned
-  by DP dimension. The data is dispatched to all tp/pp ranks within the
-  same dp group, and ultimately only collects output data from tp=0 and
-  the last pp.
-- Update the actor model weight using PPO & entropy loss.
+- ``Dispatch.MEGATRON_COMPUTE\_PROTO``: ユーザーは DP 次元によってパーティション化されたデータを渡します。データは DP グループ内のすべての tp/pp ランクにディスパッチされ、最終的に tp=0 と最後の pp からのみ出力データが収集されます。
+- PPO およびエントロピー損失を使用して actor モデルの重みを更新します。
 
 
-..note:: 
+.. note:: 
 
-   Currently, training Tensor Parallel Size can be different from inference
-   Tensor Parallel Size.
+   現在、トレーニング時の Tensor Parallel Size は、推論時の Tensor Parallel Size と異なる場合があります。
 
 
 ReferenceModel
 ''''''''''''''
 
-1. Reference model initialization
+1. 参照モデルの初期化
 
-The reference model is initialized using the same function as the actor
-model without initializing the HybridEngine and Optimizer. Then the
-actor model is also wrapped by the ``MegatronPPOActor``.
+参照モデルは、HybridEngine と Optimizer の初期化を行わない点で、actor モデルと同じ関数を使用して初期化されます。その後、actor モデルも ``MegatronPPOActor`` によってラップされます。
 
-2. Compute reference log prob
+2. 参照ログ確率の計算
 
 .. code:: python
 
    @register(dispatch_mode=Dispatch.MEGATRON_COMPUTE_PROTO)
    def compute_ref_log_prob(self, data: DataProto):
 
-- In this function, the reference model will call the compute log prob
-  function in ``MegatronPPOActor`` to compute the reference log prob.
+- この関数では、参照モデルが ``MegatronPPOActor`` 内のログ確率計算関数を呼び出して、参照ログ確率を計算します。
 
-CriticWorker and RewardWorker
+CriticWorker および RewardWorker
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-1. Model initialization
+1. モデルの初期化
 
-Quite similar to reference model. The CriticWorker will perform
-additional initialization for the Optimizer.
+参照モデルと非常によく似ています。CriticWorker は、Optimizer の追加の初期化を実行します。
 
-2. Compute Values for CriticWorker
+2. CriticWorker の値の計算
 
 .. code:: python
 
    @register(dispatch_mode=Dispatch.MEGATRON_COMPUTE_PROTO)
    def compute_values(self, data: DataProto):
 
-3. Update Critic
+3. Critic の更新
 
 .. code:: python
 
    @register(dispatch_mode=Dispatch.MEGATRON_COMPUTE_PROTO)
    def update_critic(self, data: DataProto):
 
-4. Compute Reward
+4. 報酬の計算
 
 .. code:: python
 
@@ -236,41 +186,36 @@ additional initialization for the Optimizer.
    def compute_rm_score(self, data: DataProto):
 
 
-Utils of Train Optimization
----------------------------
+トレーニング最適化ユーティリティ
+-------------------------------
 
 Offload
 ^^^^^^^
-When resources are tight, the offload method can lower GPU memory 
-usage, helping training and inference frameworks work well under verl. 
-It moves parameters, gradients, and optimizers to CPU memory and only 
-loads them back to the GPU when needed.
+リソースが逼迫している場合、オフロード方式を使用することで GPU メモリ使用量を削減でき、トレーニングおよび推論フレームワークが verl の下で適切に動作するのを助けます。これは、パラメータ、勾配、オプティマイザを CPU メモリに移動し、必要になった場合にのみ GPU に戻してロードします。
 
-If you want to use the offload, you can add the following parameters 
-for the actor and ref separately. 
+オフロードを使用したい場合、actor と ref のそれぞれに対して以下のパラメータを追加できます。
 
 .. code:: python
 
-   # For the actor
+   # actor の場合
    actor_rollout_ref.actor.megatron.param_offload=True \
    actor_rollout_ref.actor.megatron.grad_offload=True \
    actor_rollout_ref.actor.megatron.optimizer_offload=True \
-   # For the ref w/o grad and optimizer
+   # ref の場合（grad および optimizer なし）
    actor_rollout_ref.ref.megatron.param_offload=True \
 
 
-For the critic, you can include these parameters.
+Critic の場合は、これらのパラメータを含めることができます。
 
 .. code:: python
 
-   # For the critic
+   # critic の場合
    critic.megatron.param_offload=True \
    critic.megatron.grad_offload=True \
    critic.megatron.optimizer_offload=True \
 
 
-Related MCore Document
-----------------------
+関連する MCore ドキュメント
+--------------------------
 
-There is also a detailed document of using MCore to train different
-kinds of models, please refer to `MCore Document <https://github.com/volcengine/verl/blob/main/verl/models/mcore/readme.md>`_.
+MCore を使用してさまざまな種類のモデルをトレーニングするための詳細なドキュメントもあります。`MCore Document <https://github.com/volcengine/verl/blob/main/verl/models/mcore/readme.md>`_ を参照してください。

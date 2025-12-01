@@ -1,12 +1,12 @@
-Multi-turn Rollout Support
-==========================
+Multi-turn ロールアウトのサポート
+==================================
 
-Last updated: 06/27/2025.
+最終更新日: 06/27/2025.
 
-Basic Configuration
-~~~~~~~~~~~~~~~~~~~
+基本設定
+~~~~~~~~~~
 
-To enable multi-turn rollout, make sure to configure the following fields in your rollout configuration:
+マルチターンロールアウトを有効にするには、ロールアウト設定で以下のフィールドを設定してください。
 
 .. code-block:: yaml
 
@@ -15,12 +15,12 @@ To enable multi-turn rollout, make sure to configure the following fields in you
             multi_turn: True
             name: "sglang"
 
-These configuration activates the sglang engine for multi-turn interaction during rollout.
+この設定により、ロールアウト中のマルチターン対話のために `sglang` エンジンがアクティブになります。
 
-Custom Tool Configuration
+カスタムツールの設定
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-For custom environment interaction tools, you can implement your own tools based on ``verl.tools.base_tool.BaseTool``. Then, specify your tool configurations in a YAML file:
+カスタム環境対話ツールについては、``verl.tools.base_tool.BaseTool`` に基づいて独自のツールを実装できます。その後、これらのツール設定を YAML ファイルで指定します。
 
 .. code-block:: yaml
 
@@ -30,9 +30,9 @@ For custom environment interaction tools, you can implement your own tools based
             type: native
         tool_schema:
 
-You may refer to GSM8KTool_example_configuration_, which is one example of the tool configurations. Its implementation can be found in gsm8k_tool.py_.
+ツール設定の例として、GSM8KTool\_example\_configuration\_を参照できます。その実装は gsm8k\_tool.py\_ で見つけることができます。
 
-Finally, set the ``tools_config_file`` in your rollout config:
+最後に、ロールアウト設定で ``tools_config_file`` を設定します。
 
 .. code-block:: yaml
 
@@ -41,9 +41,9 @@ Finally, set the ``tools_config_file`` in your rollout config:
             tool_kwargs:
                 tools_config_file: <path_to_tool_yaml_file>
 
-This allows integration of customized tool behaviors during actor rollout steps.
+これにより、アクターのロールアウトステップ中にカスタマイズされたツール動作の統合が可能になります。
 
-If you want rollout with simulated interaction, you can set the ``interaction_config_file`` in your rollout config:
+対話のシミュレーションを伴うロールアウトを行いたい場合は、ロールアウト設定で ``interaction_config_file`` を設定できます。
 
 .. code-block:: yaml
 
@@ -57,9 +57,9 @@ If you want rollout with simulated interaction, you can set the ``interaction_co
         rollout:
             interaction_config_file: <path_to_interaction_yaml_file>
 
-If your tool creates multi-modal inputs, you should return a list of multi-modal inputs in your tool.execute() implementation.
+ツールがマルチモーダル入力を生成する場合、`tool.execute()` の実装でマルチモーダル入力のリストを返す必要があります。
 
-Image and video should be processed before returning. For example, if you are using Qwen2.5-VL, you can use the following code to get the representations:
+画像を返す前に、画像と動画を処理する必要があります。たとえば、Qwen2.5-VL を使用している場合は、次のコードを使用して表現（representation）を取得できます。
 
 .. code-block:: python
 
@@ -70,8 +70,8 @@ Image and video should be processed before returning. For example, if you are us
         img1 = process_image(img1)
         video1 = process_video(video1)
 
-        # due to the (image | video) key is ("image" | "video") instead of ("images" | "videos") in vllm, we need to use ("image" | "video") to specify list of images/videos
-        # link: https://github.com/vllm-project/vllm/blob/3c545c0c3b98ee642373a308197d750d0e449403/vllm/multimodal/parse.py#L205
+        # vllm では (image | video) キーが ("images" | "videos") ではなく ("image" | "video") であるため、画像/動画のリストを指定するには ("image" | "video") を使用する必要があります
+        # リンク: https://github.com/vllm-project/vllm/blob/3c545c0c3b98ee642373a308197d750d0e449403/vllm/multimodal/parse.py#L205
         return instance_id, ToolResponse(image=[img1, ...], video=[video1, ...], text="...")
 
     async def execute(self, ...) -> Tuple[str | Dict[str, Any], float, dict]:
@@ -81,17 +81,17 @@ Image and video should be processed before returning. For example, if you are us
         img1 = process_image(img1)
         video1 = process_video(video1)
 
-        # due to the (image | video) key is ("image" | "video") instead of ("images" | "videos") in vllm, we need to use ("image" | "video") to specify list of images/videos
-        # link: https://github.com/vllm-project/vllm/blob/3c545c0c3b98ee642373a308197d750d0e449403/vllm/multimodal/parse.py#L205
+        # vllm では (image | video) キーが ("images" | "videos") ではなく ("image" | "video") であるため、画像/動画のリストを指定するには ("image" | "video") を使用する必要があります
+        # リンク: https://github.com/vllm-project/vllm/blob/3c545c0c3b98ee642373a308197d750d0e449403/vllm/multimodal/parse.py#L205
         return ToolResponse(image=[img1, ...], video=[video1, ...], text="..."), 0, {}
 
-remeber to set ``return_multi_modal_inputs: False`` in your dataset config in order to process the multi-modal inputs in the rollout correctly.
-Refer to the `Handling Multi-Modal Inputs in Datasets`_ section for more details.
+ロールアウト中にマルチモーダル入力を正しく処理できるように、データセット設定で ``return_multi_modal_inputs: False`` を設定するように注意してください。
+詳細については、Handling Multi-Modal Inputs in Datasets\_ セクションを参照してください。
 
-MCP Tool Configuration
+MCP ツールの設定
 ~~~~~~~~~~~~~~~~~~~~~~
 
-For MCP interaction tools, you can flexibly configure them using a YAML file. The typical setup is as follows:
+MCP 対話ツールについては、YAML ファイルを使用して柔軟に設定できます。一般的な設定は次のとおりです。
 
 .. code-block:: yaml
 
@@ -103,7 +103,7 @@ For MCP interaction tools, you can flexibly configure them using a YAML file. Th
             mcp_servers_config_path: ./mcp_server.json
             tool_selected_list: {}
 
-The ``tool_selected_list`` field is optional and specifies which tools to use from the servers. If you want to enable all available tools, simply omit this attribute. Besides, ``mcp_servers_config_path`` points to a JSON file containing the MCP server configurations. For example:
+``tool_selected_list`` フィールドはオプションであり、サーバーから使用するツールを指定します。利用可能なすべてのツールを有効にしたい場合は、この属性を省略するだけでかまいません。また、``mcp_servers_config_path`` は、MCP サーバー設定を含む JSON ファイルを指します。たとえば：
 
 .. code-block:: json
 
@@ -123,7 +123,7 @@ The ``tool_selected_list`` field is optional and specifies which tools to use fr
           }
       }
 
-Since the content formats returned by the MCP server may vary, users can inherit from ``MCPBaseTool`` and override the ``_parse_tool_result`` method to implement custom parsing logic.
+MCP サーバーから返されるコンテンツ形式は異なる場合があるため、ユーザーは ``MCPBaseTool`` を継承し、`_parse_tool_result` メソッドをオーバーライドしてカスタムの解析ロジックを実装できます。
 
 .. code-block:: python
 
@@ -134,82 +134,82 @@ Since the content formats returned by the MCP server may vary, users can inherit
        def _parse_tool_result(self, content: list) -> Tuple[str, dict]:
            ...
 
-Overall, you may refer to mcp_search_tool.py_ and mcp_tool_config.yaml_ for custom implementation and configuration.
+全体として、カスタムの実装と設定については、mcp\_search\_tool.py\_ および mcp\_tool\_config.yaml\_ を参照できます。
 
-Multi-turn Tokenization
+マルチターン トークン化
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-Tokenizing multi-turn rollouts poses a challenge: after applying the chat template and tokenizing the full message list, it's hard to identify which tokens belong to assistant messages. Since the token list is flat, it lacks direct alignment with the message roles.
+マルチターンのロールアウトのトークン化は課題をもたらします。チャットテンプレートを適用してメッセージリスト全体をトークン化した後、どのトークンがアシスタントメッセージに属するかを特定するのが困難になります。トークンリストはフラットであるため、メッセージの役割との直接的な対応関係がありません。
 
-To address this, we adopt a **delta-based tokenization** strategy. Each time the LLM generates a new message, we:
+この問題に対処するため、私たちは**デルタベースのトークン化**戦略を採用します。LLM が新しいメッセージを生成するたびに、次の処理を行います。
 
-1. Apply the chat template to all prior messages (`messages[:i]`).
-2. Apply the chat template again including the latest message (`messages[:i+1]`).
-3. Tokenize only the *delta* between these two serialized message strings.
+1. 以前のすべてのメッセージ (`messages[:i]`) にチャットテンプレートを適用します。
+2. 最新のメッセージ (`messages[:i+1]`) を含めて、再度チャットテンプレートを適用します。
+3. これら 2 つのシリアル化されたメッセージ文字列間の**デルタ（差分）**のみをトークン化します。
 
-This ensures that only tokens generated by the assistant are included in the loss mask.
+これにより、損失マスクに含まれるのはアシスタントによって生成されたトークンのみであることが保証されます。
 
 .. code-block:: python
 
-   # When using tokenizer
-   # Exclude the assistant prompt (e.g., "<|im_start|>assistant") from the loss by setting add_generation_prompt=True
+   # トークナイザを使用する場合
+   # add_generation_prompt=True を設定して、アシスタントプロンプト (例: "<|im_start|>assistant") を損失から除外します
    prev = tokenizer.apply_chat_template(messages[:i], add_generation_prompt=True, tokenize=False)
    curr = tokenizer.apply_chat_template(messages[:i+1], add_generation_prompt=False, tokenize=False)
    token_ids += tokenizer.encode(curr[len(prev):], add_special_tokens=False)
-   loss_mask += [1] * len(token_ids)  # Mask only the new assistant tokens
+   loss_mask += [1] * len(token_ids)  # 新しいアシスタントトークンのみをマスク
 
 .. code-block:: python
 
-   # When using processor
-   # Exclude the assistant prompt (e.g., "<|im_start|>assistant") from the loss by setting add_generation_prompt=True
+   # プロセッサを使用する場合
+   # add_generation_prompt=True を設定して、アシスタントプロンプト (例: "<|im_start|>assistant") を損失から除外します
    prev = processor.apply_chat_template(messages[:i], add_generation_prompt=True, tokenize=False)
    prev_model_inputs = processor(text=prev, images=images, videos=videos, return_tensors="pt")[0].tolist()
    curr = processor.apply_chat_template(messages[:i+1], add_generation_prompt=False, tokenize=False)
    curr_model_inputs = processor(text=curr, images=images, videos=videos, return_tensors="pt")[0].tolist()
    token_ids += curr_model_inputs["input_ids"][len(prev_model_inputs["input_ids"]):]
-   loss_mask += [1] * len(token_ids)  # Mask only the new assistant tokens
+   loss_mask += [1] * len(token_ids)  # 新しいアシスタントトークンのみをマスク
 
-While we've validated this produces consistent results with full message tokenization, future models' chat template could break compatibility. To guard against silent inconsistencies, we compare the delta-based tokenization with full-tokenization results by default at the end of each rollout.
+この方法は、完全なメッセージのトークン化と一貫した結果を生成することが検証されていますが、将来のモデルのチャットテンプレートによって互換性が失われる可能性があります。意図しない不整合を防ぐため、デフォルトでは、ロールアウトの最後にデルタベースのトークン化とフルトークン化の結果を比較します。
 
-If you see the following warning, you can check the mismatched substring in the log:
+ログで次の警告が表示された場合は、ログ内の不一致のサブ文字列を確認できます。
 
 .. code-block::
 
     Inconsistent training and inference tokenization detected. This may lead to unexpected behavior during training. Please review your chat template to determine if this is intentional. For more information, refer to the multiturn README.md.
 
-The tokenization sanity check mode can be configured using the ``actor_rollout_ref.rollout.multi_turn.tokenization_sanity_check_mode`` parameter, which accepts the following values:
+トークン化の健全性チェックモードは、``actor_rollout_ref.rollout.multi_turn.tokenization_sanity_check_mode`` パラメータを使用して設定でき、以下の値を受け入れます。
 
-- ``strict`` (default): Performs strict comparison between delta-based and full tokenization results, raising warnings for any differences.
+- ``strict`` (デフォルト): デルタベースのトークン化結果と完全なトークン化結果の間で厳密な比較を実行し、差異があればすべて警告を発します。
 
-- ``ignore_strippable``: Ignores differences in whitespace characters (``\n``, ``\t``, ``\r``, spaces) while still checking for meaningful text mismatches. This is useful when debugging chat template issues where whitespace variations are expected and acceptable.
+- ``ignore_strippable``: 空白文字 (``\n``、``\t``、``\r``、スペース) の差異は無視しますが、意味のあるテキストの不一致は引き続きチェックします。これは、空白のバリエーションが予期され許容されるチャットテンプレートの問題をデバッグする場合に便利です。
 
-- ``disable``: Completely disables the tokenization sanity check. Only use this if you have thoroughly validated that tokenization discrepancies are expected and won't impact training.
+- ``disable``: トークン化の健全性チェックを完全に無効にします。トークン化の不一致が予期されており、トレーニングに影響を与えないことが完全に検証されている場合にのみ使用してください。
 
-Example configuration:
+設定例：
 
 .. code-block:: yaml
 
     actor_rollout_ref:
         rollout:
             multi_turn:
-                tokenization_sanity_check_mode: "ignore_strippable"  # Choose from: "disable", "ignore_strippable", "strict"
+                tokenization_sanity_check_mode: "ignore_strippable"  # 選択肢: "disable", "ignore_strippable", "strict"
 
-Handling Multi-Modal Inputs in Datasets
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+データセットにおけるマルチモーダル入力の取り扱い
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-If your dataset includes multi-modal inputs (such as images or videos), you can control whether these are pre-processed and included in each sample by setting the return_multi_modal_inputs flag in your dataset config (used by RLHFDataset).
+データセットにマルチモーダル入力（画像や動画など）が含まれている場合、データセット設定内の `return_multi_modal_inputs` フラグを設定することで、これらが各サンプルに事前処理されて含まれるかどうかを制御できます（RLHFDatasetで使用されます）。
 
-- ``return_multi_modal_inputs: True`` (default): The dataset will pre-process and include a multi_modal_inputs dictionary for each sample. This dict contains the model-ready representations (e.g., image tensors, video tensors, etc.) as produced by your processor. This is useful for single-turn or SFT-style training, where the model expects all modalities to be present in the batch.
+- ``return_multi_modal_inputs: True`` (デフォルト): データセットは、各サンプルに対して `multi_modal_inputs` 辞書を事前処理して含めます。この辞書には、プロセッサによって生成されたモデルで処理可能な表現（例：画像テンソル、動画テンソルなど）が含まれます。これは、モデルがバッチ内にすべてのモダリティが存在することを期待する、シングルターンまたは SFT スタイルのトレーニングに役立ちます。
 
-- ``return_multi_modal_inputs: False``: The dataset will not include the multi_modal_inputs field. This is recommended for multi-turn RL or tool-augmented rollouts, where the model may generate new multi-modal inputs dynamically during rollout, and you want to avoid conflicts or redundant data in the batch.
+- ``return_multi_modal_inputs: False``: データセットには `multi_modal_inputs` フィールドは含まれません。これは、マルチターン RL またはツール拡張ロールアウトに推奨されます。この場合、モデルはロールアウト中に動的に新しいマルチモーダル入力を生成する可能性があり、バッチ内の競合や重複データを避けたい場合に適しています。
 
 
-Special Cases
+特殊なケース
 ^^^^^^^^^^^^^
 
-Some models (e.g., Qwen/QwQ-32B and Qwen3 series) remove internal reasoning content during chat template rendering. As a result, the message content can vary across turns, making the delta-based tokenization inaccurate.
+一部のモデル（例：Qwen/QwQ-32B および Qwen3 シリーズ）は、チャットテンプレートのレンダリング中に内部的な推論コンテンツを削除します。その結果、メッセージの内容がターンごとに異なり、デルタベースのトークン化が不正確になる可能性があります。
 
-For example, for the following conversation:
+たとえば、次の会話を考えてみましょう。
 
 .. code-block:: python
 
@@ -224,7 +224,7 @@ For example, for the following conversation:
         {"role": "assistant", "content": "<think>The tool provided a good explanation.</think>The sum of two and two is four because it is a basic arithmetic operation."}
     ]
 
-1. Qwen/QwQ-32B will remove all reasoning content except the last assistant message after applying the chat template.
+1. Qwen/QwQ-32B は、チャットテンプレートを適用した後、最後のメッセージのアシスタントメッセージを除き、すべての推論コンテンツを削除します。
 
 .. code-block:: text
 
@@ -247,7 +247,7 @@ For example, for the following conversation:
     <|im_start|>assistant
     <think>The tool provided a good explanation.</think> The sum of two and two is four because it is a basic arithmetic operation.<|im_end|>
 
-2. Qwen3 series will remove all reasoning content before the last user message.
+2. Qwen3 シリーズは、最後のユーザーメッセージより前のすべての推論コンテンツを削除します。
 
 .. code-block:: text
 
@@ -278,7 +278,7 @@ For example, for the following conversation:
 
     The sum of two and two is four because it is a basic arithmetic operation.<|im_end|>
 
-To handle this, we fall back to a **fixed base conversation** containing only a single system and user message. Since this base doesn't include assistant messages or reasoning content, it remains consistent across turns.
+これを処理するために、システムメッセージとユーザーメッセージのみを含む**固定ベースの会話**にフォールバックします。このベースにはアシスタントメッセージや推論コンテンツが含まれないため、ターン間で一貫性が保たれます。
 
 .. code-block:: python
 
@@ -291,7 +291,7 @@ To handle this, we fall back to a **fixed base conversation** containing only a 
     token_ids += tokenizer.encode(curr[len(prev):], add_special_tokens=False)
     loss_mask += [1] * len(token_ids)
 
-This method works well for Qwen3 series. However, Qwen/QwQ-32B currently has a bug in its chat template. A fix_ has been proposed but not yet adopted. Until then, use the following command to download the fixed model revision:
+この方法は Qwen3 シリーズではうまく機能します。しかし、Qwen/QwQ-32B には現在チャットテンプレートにバグがあります。fix\_ が提案されていますが、まだ採用されていません。それまでは、修正されたモデルリビジョンをダウンロードするために次のコマンドを使用してください。
 
 .. code-block:: bash
 
@@ -300,26 +300,26 @@ This method works well for Qwen3 series. However, Qwen/QwQ-32B currently has a b
 
 .. _fix: https://huggingface.co/Qwen/QwQ-32B/discussions/81
 
-Discrepancy Between Training and Inference Templates
+トレーニングテンプレートと推論テンプレートの不一致
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Although the above approach fixes the delta mismatch issue, the removal of reasoning content in the inference-time chat template introduces a new discrepancy: training uses the full reasoning content, while inference does not.
+上記のプロセスによりデルタの不一致の問題は解消されますが、推論時のチャットテンプレートでの推論コンテンツの削除が新たな不一致を生じさせます。つまり、トレーニングでは完全な推論コンテンツを使用するのに対し、推論では使用しないという点です。
 
-This mismatch can affect model performance in unpredictable ways. To avoid it, we default to using the full response (including reasoning) for both training and rollout.
+この不一致はモデルのパフォーマンスに予期せぬ影響を与える可能性があります。これを回避するため、トレーニングとロールアウトの両方で、推論を含む完全な応答を使用するようにデフォルトで設定しています。
 
-However, this approach comes with trade-offs:
+ただし、このアプローチにはトレードオフがあります。
 
-1. Long reasoning contents can easily exceed the model's context window, especially in multi-turn rollout.
-2. There's a mismatch between rollout and production environment now—models will not have reasoning content from past turns if you use the default chat template in production.
+1. 長い推論コンテンツはコンテキストウィンドウを簡単に超過する可能性があり、特にマルチターンロールアウトでは顕著です。
+2. ロールアウトと本番環境との間に不一致が生じます。本番環境でデフォルトのチャットテンプレートを使用する場合、モデルには過去のターンからの推論コンテンツが含まれなくなります。
 
-We are still evaluating the impact of these issues. If you experience context length problems or prefer rollouts that match production (i.e., exclude reasoning), you can enable:
+私たちはこれらの問題の影響を評価中です。コンテキスト長の制限に遭遇した場合、または本番環境と一致するロールアウト（つまり、推論を除外する）を好む場合は、以下を有効にできます。
 
 ``actor_rollout_ref.rollout.multi_turn.use_inference_chat_template = True``
 
-GSM8K Multi-turn Training Performance  
+GSM8K マルチターン学習パフォーマンス  
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-See the training performance of multi-turn rollout on the GSM8K task HERE_.
+GSM8K タスクでのマルチターンロールアウトの学習パフォーマンスについては、こちら_ を参照してください。
 
 .. _HERE: https://wandb.ai/zhaochenyang20/gsm8k_async_rl/runs/1ro1r7om?nw=nwuserzhaochenyang20
 
@@ -331,17 +331,17 @@ See the training performance of multi-turn rollout on the GSM8K task HERE_.
 
 .. _mcp_tool_config.yaml: https://github.com/volcengine/verl/blob/main/examples/sglang_multiturn/config/tool_config/mcp_tool_config.yaml
 
-Interaction System
+対話システム
 ~~~~~~~~~~~~~~~~~~
 
-For dynamic conversational feedback during RL training, see:
+RL 学習中の動的な会話フィードバックについては、以下を参照してください。
 
 .. toctree::
    :maxdepth: 1
 
    interaction_system
 
-Search Tool Integration
+検索ツールの統合
 ~~~~~~~~~~~~~~~~~~~~~~~
 
 .. toctree::
@@ -349,6 +349,6 @@ Search Tool Integration
 
    search_tool_example
 
-Code Walkthrough
+コードの解説
 ~~~~~~~~~~~~~~~~~~~~~~~
-If you want to learn more in depth about the code execution flow, please read https://github.com/zhaochenyang20/Awesome-ML-SYS-Tutorial/tree/main/rlhf/verl/multi-turn/code-walk-through
+コード実行フローについてより深く知りたい場合は、https://github.com/zhaochenyang20/Awesome-ML-SYS-Tutorial/tree/main/rlhf/verl/multi-turn/code-walk-through をお読みください。

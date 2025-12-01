@@ -1,58 +1,58 @@
-# NVIDIA Nsight Systems profiling in verl
+# NVIDIA Nsight Systems の verl におけるプロファイリング
 
-Last updated: 06/20/2025.
+最終更新日: 2025/06/20.
 
-This guide explains how to use NVIDIA Nsight Systems for profiling verl training runs.
+このガイドでは、verl のトレーニング実行をプロファイリングするために NVIDIA Nsight Systems を使用する方法について説明します。
 
-## Configuration
+## 設定
 
-Profiling in verl can be configured through several parameters in the trainer configuration file (ppo_trainer.yaml or other files like dapo_trainer.yaml):
+verl におけるプロファイリングは、トレーナー設定ファイル（`ppo_trainer.yaml` や `dapo_trainer.yaml` のような他のファイル）内のいくつかのパラメータを通じて設定できます。
 
-### Prerequisites
+### 前提条件
 
-Nsight Systems version is important, please reference `docker/Dockerfile.vllm.sglang.megatron` for the version we used.
+Nsight Systems のバージョンは重要です。使用したバージョンについては、`docker/Dockerfile.vllm.sglang.megatron` を参照してください。
 
-### Global profiling control
+### グローバルプロファイリング制御
 
-verl has one single controller process and multiple worker processes. Both controller and worker processes can be profiled. Since the controller process can be executed in any nodes in the cluster, there is a message printed in the logging to indicate the controller process node hostname and process id.
+verl には 1 つのコントローラプロセスと複数のワーカープロセスが存在します。コントローラとワーカーの両方のプロセスをプロファイリングできます。コントローラプロセスはクラスタ内の任意のノードで実行できるため、ロギングにはコントローラプロセスのノードホスト名とプロセス ID を示すメッセージが出力されます。
 
-In `global_profiler`, three new config entries control the profiler behaviors:
+`global_profiler` では、プロファイラ動作を制御する 3 つの新しい設定項目があります。
 
-* **`global_profiler.steps`**. List of step numbers at which profiling should be performed. For example: [1, 2, 5] will profile steps 1, 2, and 5. And ``null`` means no profiling.
+* **`global_profiler.steps`**: プロファイリングを実行するステップ番号のリストです。例えば、`[1, 2, 5]` はステップ 1、2、5 をプロファイルします。`null` はプロファイリングなしを意味します。
 
-* **`global_profiler.profile_continuous_steps`**. If true, and the following `global_profiler.discrete==False`, then the continuous steps in `global_profiler.steps` will be combined into one database. For example the above step 1 and 2 are in one database, and 5 in another. If false, every step occupies at least one database. The reason for this config is to observe the program behaviors between steps.
+* **`global_profiler.profile_continuous_steps`**: これが `true` であり、かつ次の `global_profiler.discrete==False` の場合、`global_profiler.steps` 内の連続するステップは 1 つのデータベースにまとめられます。例えば、上記のステップ 1 と 2 は 1 つのデータベースに、ステップ 5 は別のデータベースに格納されます。これが `false` の場合、各ステップは少なくとも 1 つのデータベースを占有します。この設定の目的は、ステップ間のプログラムの動作を観察することです。
 
-Nsys options in controller nodes and worker nodes are configured in `global_profiler.global_tool_config.nsys`:
+コントローラノードおよびワーカーノードでの Nsys オプションは、`global_profiler.global_tool_config.nsys` で設定されます。
 
-* **`global_profiler.global_tool_config.nsys.controller_nsight_options`**. This config group is for the single controller. All fields in this config group will be just sent to Nsight Systems when Ray starts the controller process. `ppo_trainer.yaml` provides a workable example. Users can reference [Nsight Systems manual](https://docs.nvidia.com/nsight-systems/UserGuide/index.html) and [Ray user guide](https://docs.ray.io/en/latest/ray-observability/user-guides/profiling.html) for more details.
-* **`global_profiler.global_tool_config.nsys.worker_nsight_options`**. This config group is for the worker processes. Similarly all fields in this config group will be just sent to Nsight Systems when Ray starts the controller process. Capture range is used to control the profiler when to start and stop. So `capture-range: "cudaProfilerApi"` is fixed and does not change it. Users can change `capture-range-end` with some accurate calculation or just leave it `null`.
+* **`global_profiler.global_tool_config.nsys.controller_nsight_options`**: この設定グループは単一のコントローラ用です。この設定グループ内のすべてのフィールドは、Ray がコントローラプロセスを開始するときに Nsight Systems に渡されます。`ppo_trainer.yaml` は実用的な例を提供します。ユーザーは詳細を確認するために [Nsight Systems マニュアル](https://docs.nvidia.com/nsight-systems/UserGuide/index.html) および [Ray ユーザーガイド](https://docs.ray.io/en/latest/ray-observability/user-guides/profiling.html) を参照できます。
+* **`global_profiler.global_tool_config.nsys.worker_nsight_options`**: この設定グループはワーカープロセス用です。同様に、この設定グループ内のすべてのフィールドは、Ray がコントローラプロセスを開始するときに Nsight Systems に渡されます。キャプチャ範囲は、プロファイラがいつ開始・停止するかを制御するために使用されます。そのため、`capture-range: "cudaProfilerApi"` は固定されており変更されません。ユーザーは正確な計算に基づいて `capture-range-end` を変更するか、`null` のままにすることができます。
 
-### Worker process profiling
+### ワーカープロセスプロファイリング
 
-Verl manages mulitiple RL roles, _Actor_, _Ref_, _Rollout_, _Critic_, _Reward_, which are implemented in different Worker classes. And these workers can be combined into one Ray Actor, running in a process group. Each RL role has its own profiling config group, `profiler`, which consists of three fields:
+verl は、_Actor_、_Ref_、_Rollout_、_Critic_、_Reward_ といった複数の RL ロールを管理しており、これらは異なる Worker クラスで実装されています。これらのワーカーは 1 つの Ray Actor にまとめられ、プロセスグループ内で実行されます。各 RL ロールには、`profiler` という独自のプロファイリング設定グループがあり、以下の 3 つのフィールドで構成されています。
 
-* **`all_ranks` and `ranks`**. When `all_ranks` is set `True` then all ranks will be profiled; when set `False`, `ranks` will be profiled. By default, verl profiles the whole training process in a series ` worker_process_<PID>.<RID>.nsys-rep` files for each process rank. PID is the process ID; RID is the capture range ID.
-* **`discrete`**. When set `False`, all the roles actions in one training step will be dumped in one database. When set `True`, the actions annotated by `DistProfiler.annotate` will be dumped into a discrete database. In this case, each role's action occupies one `<RID>`.
-* **Verl collocate mode**. Verl can combine two Worker sub classes to one Worker Actor. In this case, the user should take care that the combined Workers have consistent `discrete`. The Nsight Systems profiler uses a `torch.cuda.profiler.start()` and `stop()` pair to dump a `<step>` database anyway.
+* **`all_ranks` および `ranks`**: `all_ranks` が `True` に設定されている場合、すべてのランクがプロファイルされます。`False` に設定されている場合、`ranks` がプロファイルされます。デフォルトでは、verl はプロセスごとの ` worker_process_<PID>.<RID>.nsys-rep` ファイルとしてトレーニングプロセス全体をプロファイルします。PID はプロセス ID、RID はキャプチャ範囲 ID です。
+* **`discrete`**: `False` に設定されている場合、1 つのトレーニングステップ内のすべてのロールのアクションが 1 つのデータベースにダンプされます。`True` に設定されている場合、`DistProfiler.annotate` によってアノテーションが付けられたアクションが離散的なデータベースにダンプされます。この場合、各ロールのアクションが 1 つの `<RID>` を占有します。
+* **Verl Collocate モード**: verl は 2 つの Worker サブクラスを 1 つの Worker Actor に結合できます。この場合、結合されたワーカーが一貫した `discrete` 設定を持つようにユーザーは注意する必要があります。Nsight Systems プロファイラは、いずれの場合もデータベースをダンプするために `torch.cuda.profiler.start()` と `stop()` のペアを使用します。
 
-### where to find the profiling data
+### プロファイリングデータの場所
 
-By default the `*.nsys-rep` files are saved in the directory `/tmp/ray/session_latest/logs/nsight/` at each node. According to the Ray manual, this default directory is not changeable. [&#34;however, Ray preserves the `--output` option of the default config&#34;](https://docs.ray.io/en/latest/ray-observability/user-guides/profiling.html).
+デフォルトでは、`*.nsys-rep` ファイルは各ノードのディレクトリ `/tmp/ray/session_latest/logs/nsight/` に保存されます。Ray マニュアルによると、このデフォルトディレクトリは変更できません。[&#34;ただし、Ray はデフォルト設定の `--output` オプションを保持します&#34;](https://docs.ray.io/en/latest/ray-observability/user-guides/profiling.html)。
 
-Some users may think it is not convenient, but it is understandable that Ray may start hundreds of processes and it would be a big network file system pressure if we save the files in one central place.
+一部のユーザーはこれが不便だと感じるかもしれませんが、Ray は何百ものプロセスを開始する可能性があり、ファイルを 1 つの中央の場所に保存しようとすると大規模なネットワークファイルシステムへの負荷がかかるため、これは理解できることです。
 
-## Usage Example
+## 使用例
 
-To enable profiling for specific components and steps, modify your ppo_trainer.yaml like this:
+特定のコンポーネントとステップのプロファイリングを有効にするには、`ppo_trainer.yaml` を次のように変更します。
 
-### Disable profiler
+### プロファイラの無効化
 
 ```yaml
     profiler:
-        steps: null # disable profile
+        steps: null # プロファイルを無効化
 ```
 
-### Enable profiler and one database for one training step
+### プロファイラを有効にし、1 つのトレーニングステップに 1 つのデータベースを使用
 
 ```yaml
     global_profiler:
@@ -63,7 +63,7 @@ To enable profiling for specific components and steps, modify your ppo_trainer.y
             profiler:
                 enable: True
                 all_ranks: True
-        # rollout & ref follow actor settings
+        # rollout & ref は actor の設定に従う
     critic:
             profiler:
                 enable: True
@@ -74,7 +74,7 @@ To enable profiling for specific components and steps, modify your ppo_trainer.y
                 all_ranks: True
 ```
 
-### Enable profiler and multiple databases for one training step
+### プロファイラを有効にし、1 つのトレーニングステップに複数のデータベースを使用
 
 ```yaml
     profiler:
@@ -82,13 +82,13 @@ To enable profiling for specific components and steps, modify your ppo_trainer.y
         discrete: True
 ```
 
-## Profiling Output
+## プロファイリング出力
 
-When profiling is enabled, verl will generate Nsight Systems profiles for the specified components and steps. The profiles will include:
+プロファイリングが有効になると、verl は指定されたコンポーネントとステップの Nsight Systems プロファイルを生成します。プロファイルには以下が含まれます。
 
-- CUDA kernel execution
-- Memory operations
-- CPU-GPU synchronization
-- NVTX markers for key operations
+- CUDA カーネルの実行
+- メモリ操作
+- CPU-GPU 同期
+- 主要な操作の NVTX マーカー
 
-Nsight Systems supports multi-report view, to open multiple databases together. In this mode, different processes and steps can be aligned in one time line for better analysis.
+Nsight Systems はマルチレポートビューをサポートしており、複数のデータベースを一緒​​に開くことができます。このモードでは、異なるプロセスとステップを単一のタイムライン上に揃えて、分析を改善できます。

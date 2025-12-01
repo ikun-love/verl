@@ -1,22 +1,22 @@
-Verl LLM Best Practices (DAPO + Qwen3-235B)
-===========================================
+Verl LLM ベストプラクティス（DAPO + Qwen3-235B）
+===================================================
 
-Last updated: 11/03/2025.
+最終更新日: 2025/11/03。
 
-Purpose
--------
+目的
+----
 
-This guide uses DAPO training on Qwen3-235B as a concrete example. We unpack every parameter that appears in the optimization objective, map it to Verl configuration entries, and share field-tested recommendations so you can derive sensible settings for your own workloads.
+本ガイドでは、DAPO トレーニングと Qwen3-235B を具体的な例として使用します。最適化目的関数に現れるすべてのパラメータを分解し、Verl の設定項目に対応付け、フィールドテスト済みの推奨事項を共有することで、ユーザーが自身のワークロードに適した合理的な設定を導き出せるようにします。
 
 .. note::
 
-   1. The guide only covers the subset of parameters required to reproduce the DAPO experiments discussed here. For the full list, refer to the ``config`` components in the Verl source tree: https://github.com/volcengine/verl/tree/main/verl/trainer/config
-   2. PPO and GRPO introduce KL-constrained policies. We therefore include that setup in the explanations below. You can treat all configurations mentioned here as a DAPO pipeline augmented with a KL penalty.
+   1. 本ガイドでは、ここで議論する DAPO 実験を再現するために必要なパラメータのサブセットのみを扱います。完全なリストについては、Verl のソースツリーにある ``config`` コンポーネントを参照してください: https://github.com/volcengine/verl/tree/main/verl/trainer/config
+   2. PPO および GRPO は KL 制約付きポリシーを導入するため、以下の説明にはその設定を含めます。ここで言及するすべての構成は、KL ペナルティで拡張された DAPO パイプラインとして扱うことができます。
 
-Optimization Objectives
------------------------
+最適化目的関数
+----------------
 
-DAPO objective
+DAPO 目的関数
 ~~~~~~~~~~~~~~
 
 .. math::
@@ -33,7 +33,7 @@ DAPO objective
 
    \text {where} \quad r_{i, t}(\theta)=\frac{\pi_\theta\left(o_{i, t} \mid q, o_{i,<t}\right)}{\pi_{\theta_{\text {old }}}\left(o_{i, t} \mid q, o_{i,<t}\right)}, \quad \hat{A}_{i, t}=\frac{R_i-\operatorname{mean}\left(\left\{R_i\right\}_{i=1}^G\right)}{\operatorname{std}\left(\left\{R_i\right\}_{i=1}^G\right)}
 
-GRPO objective
+GRPO 目的関数
 ~~~~~~~~~~~~~~
 
 .. math::
@@ -43,196 +43,196 @@ GRPO objective
    \frac{1}{G} \sum_{i=1}^G \frac{1}{\left|o_i\right|} \sum_{t=1}^{\left|o_i\right|}\left\{\min \left[\frac{\pi_\theta\left(o_{i, t} \mid q, o_{i,<t}\right)}{\pi_{\theta_{\text {old }}}\left(o_{i, t} \mid q, o_{i,<t}\right)} \hat{A}_{i, t}, \operatorname{clip}\left(\frac{\pi_\theta\left(o_{i, t} \mid q, o_{i,<t}\right)}{\pi_{\theta_{\text {old }}}\left(o_{i, t} \mid q, o_{i,<t}\right)}, 1-\varepsilon, 1+\varepsilon\right) \hat{A}_{i, t}\right]-\beta \mathbb{D}_{K L}\left[\pi_\theta \| \pi_{r e f}\right]\right\},
    \end{aligned}
 
-Notation Overview
------------------
+表記法の概要
+-------------
 
 :math:`(q,a)\sim D`
-  - :math:`D` denotes the training dataset. For each sample, :math:`q` is the input prompt (for math tasks, the question) and :math:`a` is the target output—typically the final answer without intermediate reasoning steps.
+  - :math:`D` はトレーニングデータセットを表します。各サンプルについて、:math:`q` は入力プロンプト（数学タスクの場合は質問）であり、:math:`a` は最終的な出力（中間的な推論ステップを含まないことが多い）です。
 
 :math:`G`
-  - Group size. For every prompt we sample :math:`G` independent responses.
+  - グループサイズ。プロンプトごとに :math:`G` 個の独立した応答をサンプリングします。
 
 :math:`\theta`
-  - Actor model parameters.
+  - アクターモデルのパラメータ。
 
 :math:`\pi`
-  - Sampling strategy that bundles the rollout backend (vLLM, sglang, etc.) and all generation hyperparameters. Because LLMs generate tokens autoregressively, rollout dominates runtime, so backend-specific tuning is critical.
+  - ロールアウトバックエンド（vLLM、sglang など）とすべての生成ハイパーパラメータをまとめたサンプリング戦略。LLM はトークンを自己回帰的に生成するため、ロールアウトが実行時間を支配します。したがって、バックエンド固有のチューニングが重要になります。
 
 :math:`\pi_\theta`
-  - Actor policy obtained by instantiating :math:`\pi` with parameters :math:`\theta`.
+  - パラメータ :math:`\theta` を用いて :math:`\pi` をインスタンス化したアクターポリシー。
 
 :math:`\hat{A}_{i,t}`
-  - Advantage of the :math:`i`-th sample within the group at timestep :math:`t`.
+  - グループ内の :math:`i` 番目のサンプルにおける、タイムステップ :math:`t` での優位性（Advantage）。
 
 :math:`R_i`
-  - Reward assigned to the :math:`i`-th sample in the group.
+  - グループ内の :math:`i` 番目のサンプルに割り当てられた報酬。
 
 :math:`\mathbb{D}_{KL}`
-  - KL divergence between two policies.
+  - 2 つのポリシー間の KL ダイバージェンス。
 
 :math:`\beta`
-  - Coefficient that weights the KL term.
+  - KL 項の重み付け係数。
 
 :math:`\pi_{old}`
-  - Frozen “old” policy, updated after every :math:`\texttt{train_batch_size}` samples.
+  - フリーズされた「古い」ポリシー。 :math:`\texttt{train_batch_size}` サンプルごとに更新されます。
 
 :math:`\pi_{ref}`
-  - Reference policy used to compute the KL divergence.
+  - KL ダイバージェンスの計算に使用される参照ポリシー。
 
 :math:`o_i, |o_i|`
-  - :math:`o_i` is the generated output sequence for the :math:`i`-th prompt; :math:`|o_i|` is its token length.
+  - :math:`o_i` は :math:`i` 番目のプロンプトに対する生成された出力シーケンスであり、:math:`|o_i|` はそのトークン長です。
 
 :math:`\pi_\theta(o_{i,t} \mid q_i, o_{i,<t})`
-  - Probability of emitting token :math:`o_{i,t}` at timestep :math:`t` given prompt :math:`q_i` and the previously generated prefix under parameters :math:`\theta`. In practice, the rollout engine first generates full responses, then concatenates prompts and outputs for each model; with attention masks we can compute all token probabilities in one pass.
+  - パラメータ :math:`\theta` の下で、プロンプト :math:`q_i` とそれ以前に生成されたプレフィックス :math:`o_{i,<t}` が与えられたときに、タイムステップ :math:`t` でトークン :math:`o_{i,t}` を放出する確率。実際には、ロールアウトエンジンはまず完全な応答を生成し、その後、各モデルのプロンプトと出力を連結します。アテンションマスクを使用すると、すべてのトークン確率を 1 回のパスで計算できます。
 
-:math:`\varepsilon_{low}` and :math:`\varepsilon_{high}`
-  - Lower and upper clipping bounds for importance sampling. DAPO adopts a clip-higher strategy, so the upper bound is different from the lower bound to prevent overly large policy updates.
+:math:`\varepsilon_{low}` および :math:`\varepsilon_{high}`
+  - 重要度サンプリングの下限および上限クリッピング境界。DAPO はクリップ高戦略を採用しているため、過剰なポリシー更新を防ぐために上限と下限が異なります。
 
-Parameter Reference
+パラメータリファレンス
 -------------------
 
 :math:`(q,a)\sim D`
   - ``data.train_files`` / ``data.val_files``:
-    Training and validation datasets. They must be stored as ``.parquet``. Use the conversion scripts under ``examples/data_preprocess`` and make sure your ``data_source`` implements the matching reward function. You can also reuse the HuggingFace dataset ``BytedTsinghua-SIA/DAPO-Math-17k``.
+    トレーニングおよび検証データセット。これらは ``.parquet`` として保存されている必要があります。``examples/data_preprocess`` の下の変換スクリプトを使用し、``data_source`` が対応する報酬関数を実装していることを確認してください。HuggingFace データセット ``BytedTsinghua-SIA/DAPO-Math-17k`` を再利用することもできます。
   - ``data.prompt_key``:
-    Column name for prompts. Keep the default ``prompt`` unless you have a clearer schema.
+    プロンプトのカラム名。スキーマがより明確でない限り、デフォルトの ``prompt`` を保持します。
   - ``data.max_prompt_length``:
-    Upper bound on prompt length. Set it to cover the longest prompt in the corpus; when long-tail samples make it too large, lower the value and combine with ``data.truncation``.
+    プロンプト長の論理上限。コーパス内の最長プロンプトをカバーするように設定します。ロングテールサンプルにより値が大きくなりすぎる場合は、値を下げて ``data.truncation`` と組み合わせます。
   - ``data.truncation``:
-    Policy for over-length inputs (truncate-left/right or raise). ``left`` works for most runs. If training logs show large ``clip_ratio`` and poor metrics, increase ``data.max_prompt_length`` or clean the data. Set to ``error`` when strict validation is required.
+    長すぎる入力に対するポリシー（左/右を切り捨てる、またはエラーを発生させる）。ほとんどの実行では ``left`` が機能します。トレーニングログで大きな ``clip_ratio`` と低いメトリクスが表示された場合は、``data.max_prompt_length`` を増やすか、データをクリーンアップします。厳密な検証が必要な場合は ``error`` に設定します。
 
 :math:`G`
   - ``actor_rollout_ref.rollout.n``:
-    Number of generations per prompt. Typical values: GRPO 64, DAPO 16.
+    プロンプトごとの生成数。一般的な値: GRPO は 64、DAPO は 16。
 
 :math:`\theta`
   - ``actor_rollout_ref.model.path``:
-    Path to the actor checkpoint in HuggingFace-compatible format.
+    HuggingFace 互換形式でのアクターチェックポイントのパス。
   - ``actor_rollout_ref.actor.megatron.use_mbridge``:
-    Enable mbridge format conversion when the model was trained with Megatron. Use the latest mbridge release: https://github.com/ISEEKYAN/mbridge.
+    モデルが Megatron でトレーニングされた場合に mbridge 形式変換を有効にします。最新の mbridge リリースを使用してください: https://github.com/ISEEKYAN/mbridge.
 
 :math:`\pi`
   - ``actor_rollout_ref.rollout.name``:
-    Rollout backend. Verl currently supports ``vllm`` and ``sglang``—benchmark and tune according to your infrastructure.
+    ロールアウトバックエンド。Verl は現在 ``vllm`` と ``sglang`` をサポートしています。インフラストラクチャに応じてベンチマークとチューニングを行ってください。
   - ``actor_rollout_ref.rollout.response_length`` / ``data.max_response_length``:
-    Maximum generated tokens (rollout setting takes precedence). Larger values improve quality but consume more memory and latency. Monitor ``clip_ratio``; values above 0.1 often mean you are truncating too much.
+    最大生成トークン数（ロールアウト設定が優先されます）。値を大きくすると品質が向上しますが、メモリ消費量とレイテンシが増加します。``clip_ratio`` を監視してください。0.1 を超える値は、過剰に切り捨てていることを示すことがよくあります。
   - ``actor_rollout_ref.rollout.gpu_memory_utilization``:
-    Target GPU memory usage during rollout. Push it as high as possible without triggering OOM; with parameter/gradient/optimizer offload enabled, 0.8–0.9 is common.
+    ロールアウト中のターゲット GPU メモリ使用率。OOM (Out of Memory) を引き起こさない限り、可能な限り高く設定します。パラメータ/勾配/オプティマイザのオフロードが有効な場合、0.8–0.9 が一般的です。
   - ``actor_rollout_ref.rollout.tensor_model_parallel_size``:
-    Tensor parallel degree for the inference engine. Ensure ``(memory_per_gpu * gpu_memory_utilization * TP) > 2 * model_parameters`` (bf16/fp16). Increase TP gradually to expand KV cache capacity while watching communication cost—especially once TP > 8.
+    推論エンジンのテンソル並列度。KV キャッシュ容量を拡大するために TP を徐々に増やし、特に TP > 8 の場合は通信コストに注意してください。(memory\_per\_gpu * gpu\_memory\_utilization * TP) > 2 * model\_parameters (bf16/fp16) を確実に満たしてください。
   - ``actor_rollout_ref.rollout.temperature`` / ``top_p`` / ``top_k``:
-    Sampling knobs for rollout. Keep enough randomness; ``temperature=1.0``, ``top_p=1.0``, ``top_k=-1`` are good defaults.
+    ロールアウトのサンプリングノブ。十分なランダム性を維持します。``temperature=1.0``、``top_p=1.0``、``top_k=-1`` は良いデフォルト値です。
   - ``actor_rollout_ref.rollout.val_kwargs.temperature`` / ``top_p`` / ``top_k`` / ``do_sample`` / ``n``:
-    Sampling options for validation. Set ``temperature > 0`` to prevent repetitive thinking chains. For small test sets (e.g., AIME24) raise ``n`` (64 is a common choice) to reduce variance. A practical starting point is ``temperature=1.0``, ``top_p=0.7``, ``top_k=-1``, ``do_sample=True``, ``n=1`` and then increase ``n`` as needed.
+    検証用のサンプリングオプション。繰り返し思考の連鎖を防ぐために ``temperature > 0`` を設定します。小規模なテストセット（例: AIME24）の場合、分散を減らすために ``n`` を上げます（64 が一般的な選択肢）。実用的な開始点は ``temperature=1.0``、``top_p=0.7``、``top_k=-1``、``do_sample=True``、``n=1`` であり、その後必要に応じて ``n`` を増やします。
   - ``+actor_rollout_ref.rollout.engine_kwargs.vllm.*`` / ``+actor_rollout_ref.rollout.engine_kwargs.sglang.*``:
-    Extra backend options injected via the ``+`` syntax. Consult backend docs for exact semantics. Some switches (for example ``pipeline_parallel_size``) may not be supported yet; when TP=32, ``enable_expert_parallel=True`` can even slow down DeepSeek-V3 rollout, so benchmark carefully.
+    ``+`` 構文を介して注入される追加のバックエンドオプション。正確なセマンティクスについてはバックエンドのドキュメントを参照してください。一部のスイッチ（例: ``pipeline_parallel_size``）はまだサポートされていない場合があります。TP=32 の場合、``enable_expert_parallel=True`` は DeepSeek-V3 のロールアウトを逆に遅くする可能性があるため、注意深くベンチマークしてください。
 
 :math:`\pi_\theta`
   - ``data.train_batch_size``:
-    Total batch size per training iteration. Each rollout produces ``train_batch_size * n`` samples. Larger values reduce the number of rollouts but increase off-policy drift.
+    トレーニングイテレーションごとの合計バッチサイズ。各ロールアウトは ``train_batch_size * n`` 個のサンプルを生成します。値を大きくするとロールアウト数が減少しますが、オフポリシーのドリフトが増加します。
   - ``actor_rollout_ref.actor.ppo_mini_batch_size``:
-    Mini-batch size per optimization step. Tune it the same way you would for standard deep learning workloads.
+    最適化ステップごとのミニバッチサイズ。標準的なディープラーニングワークロードと同じ方法でチューニングします。
   - ``actor_rollout_ref.actor.ppo_micro_batch_size_per_gpu``:
-    Samples processed per forward pass on one GPU group (a Megatron group contains TP * PP * CP GPUs). Keep it ≤ ``ppo_mini_batch_size`` and as large as memory allows.
+    1 つの GPU グループでフォワードパスごとに処理されるサンプル数（Megatron グループは TP * PP * CP 個の GPU で構成されます）。``ppo_mini_batch_size`` 以下の値にし、メモリが許す限り大きく保ちます。
   - ``actor_rollout_ref.actor.use_dynamic_bsz``:
-    Enable dynamic batch sizing to adapt to sequence length and improve throughput.
+    動的バッチサイズ設定を有効にし、シーケンス長に適応させ、スループットを向上させます。
   - ``actor_rollout_ref.rollout.log_prob_max_token_len_per_gpu``:
-    Maximum tokens per GPU when computing log probabilities under dynamic batching. Set it to at least a multiple of ``max_prompt_length + max_response_length`` to prevent truncation.
-  - Megatron parallelism parameters (``pipeline_model_parallel_size`` / ``tensor_model_parallel_size`` / ``expert_model_parallel_size`` / ``expert_tensor_parallel_size`` / ``context_parallel_size``):
-    Balance PP/TP/EP/ETP/CP to match memory and network constraints. In bf16/fp16, each parameter consumes roughly ``2 / TP`` bytes; if you keep FP32 master weights or skip optimizer offload, reserve another 4–8 bytes for Adam. Activations scale with ``micro_batch_size × sequence_length × hidden_size`` and can be mitigated with gradient checkpointing, dynamic batches, or offload. Prefer increasing TP first, add PP when necessary, extend sequence capacity with CP, align EP/ETP with TP for MoE models, and keep DP minimal on constrained clusters while combining with offload. Always align the setup with hardware topology and communication cost.
+    動的バッチ処理下で対数確率を計算する際の、GPU ごとの最大トークン数。切り捨てを防ぐために、``max_prompt_length + max_response_length`` の少なくとも倍数に設定します。
+  - Megatron 並列パラメータ（``pipeline_model_parallel_size`` / ``tensor_model_parallel_size`` / ``expert_model_parallel_size`` / ``expert_tensor_parallel_size`` / ``context_parallel_size``）:
+    メモリとネットワークの制約に合わせて PP/TP/EP/ETP/CP のバランスを取ります。bf16/fp16 では、各パラメータは約 ``2 / TP`` バイトを消費します。FP32 マスターウェイトを保持する場合やオプティマイザのオフロードをスキップする場合は、Adam 用にさらに 4–8 バイトを確保してください。活性化は ``micro_batch_size × sequence_length × hidden_size`` に比例し、勾配チェックポイント、動的バッチ、またはオフロードによって緩和できます。まず TP の増加を優先し、必要に応じて PP を追加し、CP でシーケンス容量を拡張し、MoE モデルの場合は EP/ETP を TP と一致させ、制約の厳しいクラスタではオフロードと組み合わせて DP を最小限に抑えます。常にハードウェアのトポロジーと通信コストに合わせて設定を調整してください。
   - ``actor_rollout_ref.model.use_fused_kernels``:
-    Enable Verl’s fused kernels for supported models to squeeze out additional performance.
+    サポートされているモデルで Verl の融合カーネルを有効にして、追加のパフォーマンスを引き出します。
 
 :math:`\hat{A}_{i,t}`
   - ``algorithm.adv_estimator``:
-    Advantage estimator. Set to ``grpo`` for DAPO/GRPO.
+    アドバンテージ推定器。DAPO/GRPO の場合は ``grpo`` に設定します。
 
 :math:`R_i`
   - ``reward_model.reward_manager``:
-    Reward aggregation strategy. Use ``dapo`` for DAPO and ``naive`` for GRPO.
+    報酬集約戦略。DAPO の場合は ``dapo``、GRPO の場合は ``naive`` を使用します。
 
 :math:`D_{KL}`
   - ``algorithm.use_kl_in_reward``:
-    Whether to add a KL term to the reward. ``True`` for PPO, ``False`` for GRPO and DAPO.
+    報酬に KL 項を追加するかどうか。PPO の場合は ``True``、GRPO および DAPO の場合は ``False``。
   - ``actor_rollout_ref.actor.use_kl_loss``:
-    Whether to include a KL loss term. ``False`` for PPO, ``True`` for GRPO, ``False`` for DAPO.
+    KL 損失項を含めるかどうか。PPO の場合は ``False``、GRPO の場合は ``True``、DAPO の場合は ``False``。
 
 :math:`\beta`
   - ``actor_rollout_ref.actor.kl_loss_coef``:
-    Weight of the KL loss. Start around 0.001. Larger values curb reward hacking but reduce exploration.
+    KL 損失の重み。0.001 程度から開始します。値を大きくすると報酬ハッキングを抑制しますが、探索が減少します。
   - ``algorithm.kl_ctrl.kl_coef``:
-    KL coefficient applied within the reward. Adjust to match your tolerance for divergence.
+    報酬内で適用される KL 係数。発散への許容度に合わせて調整します。
 
 :math:`\pi_{old}`
   - ``actor_rollout_ref.rollout.log_prob_use_dynamic_bsz``:
-    Enable dynamic batching when the old policy computes log-probabilities. Recommended.
+    古いポリシーが対数確率を計算する際に動的バッチ処理を有効にします。推奨されます。
 
 :math:`\pi_{ref}`
   - ``actor_rollout_ref.ref.log_prob_use_dynamic_bsz``:
-    Enable dynamic batching for the reference policy. Recommended.
-  - Reference Megatron parallelism:
-    Keep ``pipeline_model_parallel_size``, ``tensor_model_parallel_size``, ``expert_model_parallel_size``, ``expert_tensor_parallel_size``, and ``context_parallel_size`` in sync with the actor.
+    参照ポリシーで動的バッチ処理を有効にします。推奨されます。
+  - 参照 Megatron 並列処理:
+    アクターのものと ``pipeline_model_parallel_size``、``tensor_model_parallel_size``、``expert_model_parallel_size``、``expert_tensor_parallel_size``、``context_parallel_size`` を同期させて保持します。
   - ``actor_rollout_ref.ref.megatron.param_offload``:
-    Offload reference parameters to CPU when the actor does so. Even without gradients or optimizer states, parity helps with capacity planning.
+    アクターがパラメータを CPU にオフロードする場合、参照パラメータも CPU にオフロードします。勾配やオプティマイザの状態がなくても、キャパシティプランニングの助けになります。
 
 :math:`o_i` / :math:`|o_i|`
   - ``actor_rollout_ref.actor.loss_agg_mode``:
-    Loss aggregation mode. Token-level ``token-mean`` matches the recommendations from Dr.GRPO and DAPO; use ``seq-mean-token-mean`` to reproduce the original GRPO behavior.
+    損失集約モード。トークンレベルの ``token-mean`` は Dr.GRPO および DAPO の推奨事項と一致します。元の GRPO の動作を再現するには、``seq-mean-token-mean`` を使用します。
 
 :math:`\pi_\theta(o_{i,t} \mid q_i,o_{i,<t})`
   - ``actor_rollout_ref.rollout.log_prob_micro_batch_size_per_gpu`` / ``actor_rollout_ref.ref.log_prob_micro_batch_size_per_gpu``:
-    Batch size while computing token probabilities. Rollout engines generate outputs and then concatenate inputs for each model, so balance memory against throughput.
+    トークン確率を計算するときのバッチサイズ。ロールアウトエンジンは出力を生成してから、各モデルの入力を連結するため、メモリとスループットのバランスを取ります。
 
 :math:`\epsilon_{low}` / :math:`\epsilon_{high}`
   - ``actor_rollout_ref.actor.clip_ratio_low`` / ``actor_rollout_ref.actor.clip_ratio_high``:
-    Importance sampling clipping bounds. For DAPO, use ``clip_ratio_low=0.2`` and ``clip_ratio_high=0.28``.
+    重要度サンプリングのクリッピング境界。DAPO の場合、``clip_ratio_low=0.2`` および ``clip_ratio_high=0.28`` を使用します。
 
-vLLM inference optimizations
+vLLM 推論の最適化
   - ``actor_rollout_ref.rollout.enable_chunked_prefill``:
-    Enables chunked prefill to boost GPU utilization (vLLM only). Tune together with ``max_num_batched_tokens``.
+    GPU 利用率を向上させるためのチャンク化されたプレフィルを有効にします（vLLM のみ）。``max_num_batched_tokens`` と共にチューニングします。
   - ``actor_rollout_ref.rollout.max_num_batched_tokens``:
-    Maximum tokens per batch. A practical rule of thumb is ``max(8192, max_prompt_length + max_response_length, max_model_len)``; see the vLLM docs for details.
+    バッチあたりの最大トークン数。実用的な経験則は ``max(8192, max_prompt_length + max_response_length, max_model_len)`` です。詳細については vLLM のドキュメントを参照してください。
   - ``actor_rollout_ref.rollout.enforce_eager``:
-    Disables CUDA graphs. By default vLLM leverages CUDA graphs for speed at the cost of extra memory (not limited by ``gpu_memory_utilization``); set this to ``True`` when memory is tight.
+    CUDA グラフを無効にします。デフォルトでは vLLM は速度のために CUDA グラフを利用しますが、追加のメモリを消費します（``gpu_memory_utilization`` によって制限されません）。メモリが逼迫している場合は ``True`` に設定します。
   - ``actor_rollout_ref.rollout.cudagraph_capture_sizes``:
-    Explicit capture batch sizes for CUDA graphs. Default is ``null``; on memory-constrained systems try ``[1, 2, 4, 8, 16, 32]``.
+    CUDA グラフの明示的なキャプチャバッチサイズ。デフォルトは ``null`` です。メモリ制約のあるシステムでは ``[1, 2, 4, 8, 16, 32]`` を試してください。
 
-Optimizer settings
+オプティマイザ設定
   - ``actor_rollout_ref.actor.optim.lr``:
-    Learning rate. Start around ``1e-5`` or ``1e-6``.
+    学習率。``1e-5`` または ``1e-6`` 程度から開始します。
   - ``actor_rollout_ref.actor.optim.lr_warmup_steps``:
-    Number of warmup steps (e.g., 10).
+    ウォームアップステップ数（例: 10）。
   - ``actor_rollout_ref.actor.optim.weight_decay``:
-    Weight decay coefficient, typically 0.1.
+    重み減衰係数。通常は 0.1。
   - ``actor_rollout_ref.actor.optim.clip_grad``:
-    Gradient clipping threshold, commonly 1.
+    勾配クリッピングのしきい値。一般的に 1。
   - ``+actor_rollout_ref.actor.optim.override_optimizer_config.optimizer_offload_fraction``:
-    Portion of optimizer updates executed on CPU. Large models such as DeepSeek benefit from enabling it with value 1.
+    CPU で実行されるオプティマイザ更新の割合。DeepSeek のような大規模モデルでは、値を 1 にして有効にするとメリットがあります。
   - ``+actor_rollout_ref.actor.optim.override_optimizer_config.overlap_cpu_optimizer_d2h_h2d`` / ``+...use_precision_aware_optimizer`` / ``+...optimizer_cpu_offload``:
-    Companion switches for hybrid optimizers. Turn them on alongside CPU offload.
+    ハイブリッドオプティマイザの連動スイッチ。CPU オフロードと同時にこれらをオンにします。
 
-Megatron-related parameters
+Megatron 関連パラメータ
   - ``actor_rollout_ref.actor.megatron.param_offload`` / ``optimizer_offload`` / ``grad_offload``:
-    Offload parameters, optimizer states, and gradients to CPU when GPU memory is insufficient.
+    GPU メモリが不足している場合に、パラメータ、オプティマイザの状態、勾配を CPU にオフロードします。
   - ``+actor_rollout_ref.actor.megatron.override_transformer_config.recompute_method`` / ``recompute_granularity`` / ``recompute_num_layers``:
-    Gradient checkpointing controls. Enable (e.g., ``uniform``, ``full``, ``1``) to trade computation for memory.
+    勾配チェックポイントの制御。計算とメモリのトレードオフを行うために有効化します（例: ``uniform``、``full``、``1``）。
   - ``+actor_rollout_ref.actor.megatron.override_transformer_config.moe_router_dtype`` / ``moe_shared_expert_overlap`` / ``moe_permute_fusion`` / ``moe_enable_deepep`` / ``moe_token_dispatcher_type``:
-    Recommended MoE knobs (sample values: ``fp32``, ``False``, ``True``, ``True``, ``flex``) for stable performance.
+    安定したパフォーマンスのための推奨される MoE ノブ（サンプル値: ``fp32``、``False``、``True``、``True``、``flex``）。
   - ``+actor_rollout_ref.actor.megatron.override_transformer_config.gradient_accumulation_fusion``:
-    Enables fused gradient accumulation for additional speedup.
+    追加の高速化のために融合された勾配蓄積を有効にします。
   - ``+actor_rollout_ref.actor.megatron.override_transformer_config.account_for_embedding_in_pipeline_split`` / ``account_for_loss_in_pipeline_split`` / ``num_layers_in_last_pipeline_stage``:
-    Pipeline-parallel adjustments when layer counts do not divide evenly. Treat embedding and loss as standalone stages and set ``num_layers_in_last_pipeline_stage`` (0 or ``${LAST_LAYER}``) when you need manual control.
+    レイヤー数が割り切れない場合のパイプライン並列調整。埋め込み層と損失層を独立したステージとして扱い、手動で制御したい場合は ``num_layers_in_last_pipeline_stage``（0 または ``${LAST_LAYER}``）を設定します。
 
-Trainer
+トレーナー
   - ``trainer.logger``:
-    Logging backends. Use ``['console', 'wandb']`` or, on Volcano Engine ML Platform, ``['console', 'vemlp_wandb']``.
+    ロギングバックエンド。``['console', 'wandb']``、または Volcano Engine ML Platform では ``['console', 'vemlp_wandb']`` を使用します。
   - ``trainer.project_name`` / ``trainer.experiment_name``:
-    Hierarchical naming for projects and experiments so you can locate runs quickly.
+    実行を素早く見つけられるように、プロジェクトと実験の階層的な名前付け。
   - ``trainer.n_gpus_per_node`` / ``trainer.nnodes``:
-    Number of GPUs per node and total node count. Match your cluster allocation.
+    ノードごとの GPU 数と合計ノード数。クラスタ割り当てと一致させます。
   - ``trainer.test_freq`` / ``trainer.save_freq`` / ``trainer.total_epochs``:
-    Evaluation interval, checkpoint interval, and total epochs—configure for your SLA.
+    評価間隔、チェックポイント間隔、および総エポック数。SLA に従って設定します。
   - ``trainer.log_val_generations``:
-    Number of validation samples stored in logs. Start with 10 and adjust as needed.
+    ログに保存される検証サンプルの数。10 から開始し、必要に応じて調整します。
   - ``trainer.val_before_train``:
-    Run validation before training begins when you require a baseline checkpoint.
+    ベースラインチェックポイントが必要な場合は、トレーニング開始前に検証を実行します。

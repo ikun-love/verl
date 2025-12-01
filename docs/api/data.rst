@@ -1,20 +1,20 @@
-Data interface
+Data インターフェース
 =========================
 
-Last updated: 05/19/2025 (API docstrings are auto-generated).
+最終更新日: 05/19/2025 (API docstrings は自動生成されています)。
 
-DataProto is the interface for data exchange.
+`DataProto` はデータ交換のためのインターフェースです。
 
-The :class:`verl.DataProto` class contains two key members:
+`:class:\`verl.DataProto\`\` クラスは、2つの主要なメンバーを含んでいます。
 
-- batch: a :class:`tensordict.TensorDict` object for the actual data
-- meta_info: a :class:`Dict` with additional meta information
+- batch: 実際のデータ格納用の `:class:\`tensordict.TensorDict\`\` オブジェクト
+- meta\_info: 追加のメタ情報を含む `:class:\`Dict\`\`
 
 TensorDict
 ~~~~~~~~~~~~
 
-:attr:`DataProto.batch` is built on top of :class:`tensordict`, a project in the PyTorch ecosystem.
-A TensorDict is a dict-like container for tensors. To instantiate a TensorDict, you must specify key-value pairs as well as the batch size.
+`:attr:\`DataProto.batch\`\` は、PyTorch エコシステム内のプロジェクトである `:class:\`tensordict\`\` に基づいています。
+`TensorDict` は、テンソルを格納するための辞書（dict）のようなコンテナです。`TensorDict` をインスタ化するには、キーと値のペア、およびバッチサイズを指定する必要があります。
 
 .. code-block:: python
 
@@ -33,7 +33,7 @@ A TensorDict is a dict-like container for tensors. To instantiate a TensorDict, 
     device=None,
     is_shared=False)
 
-One can also index a tensordict along its batch_size. The contents of the TensorDict can be manipulated collectively as well.
+`TensorDict` のバッチサイズに沿ってインデックス指定を行うことも可能です。`TensorDict` の内容はまとめて操作することもできます。
 
 .. code-block:: python
 
@@ -49,12 +49,12 @@ One can also index a tensordict along its batch_size. The contents of the Tensor
     >>> tensordict = tensordict.to("cuda:0")
     >>> tensordict = tensordict.reshape(6)
 
-For more about :class:`tensordict.TensorDict` usage, see the official tensordict_ documentation.
+`:class:\`tensordict.TensorDict\`\` の使用方法についての詳細は、公式の tensordict_ ドキュメントを参照してください。
 
 .. _tensordict: https://pytorch.org/tensordict/overview.html
 
 
-Core APIs
+コア API
 ~~~~~~~~~~~~~~~~~
 
 .. autoclass::  verl.DataProto

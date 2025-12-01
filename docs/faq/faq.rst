@@ -1,90 +1,85 @@
 Frequently Asked Questions
 ====================================
 
-Last updated: 09/24/2025.
+最終更新日: 09/24/2025.
 
-Ray related
+Ray 関連
 ------------
 
-How to add breakpoint for debugging with distributed Ray?
+分散 Ray でデバッグするためのブレークポイントを追加するにはどうすればよいですか？
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Please checkout the official debugging guide from Ray: https://docs.ray.io/en/latest/ray-observability/ray-distributed-debugger.html
+Ray の公式デバッグガイドを確認してください: https://docs.ray.io/en/latest/ray-observability/ray-distributed-debugger.html
 
 
-"Unable to register worker with raylet"
+`"Unable to register worker with raylet"`
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The cause of this issue is due to some system setting, e.g., SLURM added some constraints on how the CPUs are shared on a node. 
-While `ray.init()` tries to launch as many worker processes as the number of CPU cores of the machine,
-some constraints of SLURM restricts the `core-workers` seeing the `raylet` process, leading to the problem.
+この問題の原因は、SLURM がノード上での CPU の共有方法に何らかの制約を追加するなど、システム設定によるものです。
+`ray.init()` はマシンの CPU コア数と同じ数のワーカープロセスを起動しようとしますが、SLURM の何らかの制約によって `raylet` プロセスからの `core-workers` の視認性が制限され、問題が発生します。
 
-To fix this issue, you can set the config term ``ray_init.num_cpus`` to a number allowed by your system.
+この問題を解決するには、設定項目 ``ray_init.num_cpus`` をシステムで許可されている数値に設定できます。
 
-Distributed training
+分散学習
 ------------------------
 
-How to run multi-node post-training with Ray?
+Ray を使用してマルチノードでポストトレーニングを実行するにはどうすればよいですか？
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-You can start a ray cluster and submit a ray job, following the official guide from Ray: https://docs.ray.io/en/latest/ray-core/starting-ray.html
+Ray の公式ガイドに従って、Ray クラスターを起動し、Ray ジョブを投入できます: https://docs.ray.io/en/latest/ray-core/starting-ray.html
 
-Then in the configuration, set the ``trainer.nnode`` config to the number of machines for your job.
+その後、設定でジョブに使用するマシンの数に応じて ``trainer.nnode`` 設定を設定します。
 
-How to use verl on a Slurm-managed cluster?
+Slurm で管理されているクラスターで verl を使用するにはどうすればよいですか？
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Ray provides users with `this <https://docs.ray.io/en/latest/cluster/vms/user-guides/community/slurm.html>`_ official
-tutorial to start a Ray cluster on top of Slurm. We have verified the :doc:`GSM8K example<../examples/gsm8k_example>`
-on a Slurm cluster under a multi-node setting with the following steps.
+Ray は、Slurm 上で Ray クラスターを起動するための `こちらの <https://docs.ray.io/en/latest/cluster/vms/user-guides/community/slurm.html>`_ 公式チュートリアルをユーザーに提供しています。
+我々は、以下の手順でマルチノード設定の Slurm クラスター上で :doc:`GSM8K の例 <../examples/gsm8k_example>` を検証しました。
 
-1. [Optional] If your cluster support `Apptainer or Singularity <https://apptainer.org/docs/user/main/>`_ and you wish
-to use it, convert verl's Docker image to an Apptainer image. Alternatively, set up the environment with the package
-manager available on your cluster or use other container runtimes (e.g. through `Slurm's OCI support <https://slurm.schedmd.com/containers.html>`_) available to you.
+1. [オプション] クラスターが `Apptainer または Singularitys <https://apptainer.org/docs/user/main/>`_ をサポートしており、それを使用したい場合は、verl の Docker イメージを Apptainer イメージに変換します。または、クラスターで利用可能なパッケージマネージャーを使用して環境をセットアップするか、利用可能な他のコンテナランタイム（例: `Slurm's OCI support <https://slurm.schedmd.com/containers.html>`_ を介して）を使用します。
 
 .. code:: bash
 
     apptainer pull /your/dest/dir/vemlp-th2.4.0-cu124-vllm0.6.3-ray2.10-te1.7-v0.0.3.sif docker://verlai/verl:vemlp-th2.4.0-cu124-vllm0.6.3-ray2.10-te1.7-v0.0.3
 
-2. Follow :doc:`GSM8K example<../examples/gsm8k_example>` to prepare the dataset and model checkpoints.
+2. データセットとモデルチェックポイントを準備するために、:doc:`GSM8K の例 <../examples/gsm8k_example>` に従います。
 
-3. Modify `examples/slurm/ray_on_slurm.slurm <https://github.com/volcengine/verl/blob/main/examples/slurm/ray_on_slurm.slurm>`_ with your cluster's own information.
+3. `examples/slurm/ray_on_slurm.slurm <https://github.com/volcengine/verl/blob/main/examples/slurm/ray_on_slurm.slurm>`_ をクラスター固有の情報で変更します。
 
-4. Submit the job script to the Slurm cluster with `sbatch`.
+4. `sbatch` を使用してジョブスクリプトを Slurm クラスターに投入します。
 
-Please note that Slurm cluster setup may vary. If you encounter any issues, please refer to Ray's
-`Slurm user guide <https://docs.ray.io/en/latest/cluster/vms/user-guides/community/slurm.html>`_ for common caveats.
+Slurm クラスターの設定は異なる場合があることに注意してください。問題が発生した場合は、一般的な注意点について Ray の `Slurm user guide <https://docs.ray.io/en/latest/cluster/vms/user-guides/community/slurm.html>`_ を参照してください。
 
-If you changed Slurm resource specifications, please make sure to update the environment variables in the job script if necessary.
+Slurm のリソース仕様を変更した場合は、必要に応じてジョブスクリプト内の環境変数を更新してください。
 
 
-Install related
+インストール関連
 ------------------------
 
-NotImplementedError: TensorDict does not support membership checks with the `in` keyword. 
+`NotImplementedError: TensorDict does not support membership checks with the 'in' keyword.`
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Detail error information: 
+詳細なエラー情報:
 
 .. code:: bash
 
     NotImplementedError: TensorDict does not support membership checks with the `in` keyword. If you want to check if a particular key is in your TensorDict, please use `key in tensordict.keys()` instead.
 
-Cause of the problem: There is no suitable version of tensordict package for the linux-arm64 platform. The confirmation method is as follows:
+問題の原因: linux-arm64 プラットフォームに適したバージョンの tensordict パッケージがありません。確認方法は以下の通りです:
 
 .. code:: bash
 
     pip install tensordict==0.6.2
 
-Output example:
+出力例:
 
 .. code:: bash
 
     ERROR: Could not find a version that satisfies the requirement tensordict==0.6.2 (from versions: 0.0.1a0, 0.0.1b0, 0.0.1rc0, 0.0.2a0, 0.0.2b0, 0.0.3, 0.1.0, 0.1.1, 0.1.2, 0.8.0, 0.8.1, 0.8.2, 0.8.3)
     ERROR: No matching distribution found for tensordict==0.6.2
 
-Solution 1st:
-  Install tensordict from source code:
+解決策 1:
+  ソースコードから tensordict をインストールします:
 
 .. code:: bash
 
@@ -95,26 +90,25 @@ Solution 1st:
     python setup.py develop
     pip install -v -e .
 
-Solution 2nd:
-  Temperally modify the error takeplace codes: tensordict_var -> tensordict_var.keys()
+解決策 2:
+  エラーが発生しているコードを一時的に変更します: `tensordict_var` -> `tensordict_var.keys()`
 
 
-Illegal memory access
+不正なメモリアクセス
 ---------------------------------
 
-If you encounter the error message like ``CUDA error: an illegal memory access was encountered`` during rollout, please check the vLLM documentation for troubleshooting steps specific to your vLLM version.
+ロールアウト中に ``CUDA error: an illegal memory access was encountered`` のようなエラーメッセージに遭遇した場合は、使用している vLLM バージョン固有のトラブルシューティング手順について vLLM のドキュメントを確認してください。
 
-Checkpoints
+チェックポイント
 ------------------------
 
-If you want to convert the model checkpoint into huggingface safetensor format, please refer to ``verl/model_merger``.
+モデルチェックポイントを huggingface safetensor 形式に変換したい場合は、``verl/model_merger`` を参照してください。
 
 
-Triton ``compile_module_from_src`` error
+Triton の `compile_module_from_src` エラー
 ------------------------------------------------
 
-If you encounter triton compilation error similar to the stacktrace below, please set the ``use_torch_compile`` flag according to
-https://verl.readthedocs.io/en/latest/examples/config.html to disable just-in-time compilation for fused kernels.
+以下のようなスタックトレースに似た triton コンパイルエラーに遭遇した場合は、フューズされたカーネルのジャストインタイムコンパイルを無効にするために、``use_torch_compile`` フラグを https://verl.readthedocs.io/en/latest/examples/config.html に従って設定してください。
 
 .. code:: bash
 
@@ -141,69 +135,69 @@ https://verl.readthedocs.io/en/latest/examples/config.html to disable just-in-ti
   File "/data/lbh/conda_envs/verl/lib/python3.10/subprocess.py", line 369, in check_call
     raise CalledProcessError(retcode, cmd)
 
-What is the meaning of train batch size, mini batch size, and micro batch size?
+Train バッチサイズ、ミニバッチサイズ、マイクロバッチサイズの違いは何ですか？
 ------------------------------------------------------------------------------------------
 
-This figure illustrates the relationship between different batch size configurations.
+この図は、異なるバッチサイズ構成間の関係を示しています。
 
 https://excalidraw.com/#json=pfhkRmiLm1jnnRli9VFhb,Ut4E8peALlgAUpr7E5pPCA
 
 .. image:: https://github.com/user-attachments/assets/16aebad1-0da6-4eb3-806d-54a74e712c2d
 
-How to generate ray timeline to analyse performance of a training job?
+トレーニングジョブのパフォーマンスを分析するために Ray タイムラインを生成するにはどうすればよいですか？
 ------------------------------------------------------------------------------------------
 
-To generate the ray timeline file, you can set the config term ``ray_init.timeline_json_file`` to a json file path.
-For example:
+Ray タイムラインファイルを生成するには、設定項目 ``ray_init.timeline_json_file`` を JSON ファイルパスに設定できます。
+例：
 
 .. code:: bash
 
     ray_init.timeline_json_file=/tmp/ray_timeline.json
   
-The file will be generated in the specified path at the end of a training job.
-You can use tools like chrome://tracing or the Perfetto UI and view the ray timeline file.
+このファイルは、トレーニングジョブの終了時に指定されたパスに生成されます。
+`chrome://tracing` や Perfetto UI などのツールを使用して、Ray タイムラインファイルを表示できます。
 
-This figure shows the ray timeline file generated by from a training job on 1 node with 4 GPUs
+この図は、4 GPU を搭載した 1 ノードでのトレーニングジョブから生成された Ray タイムラインファイルを示しています
 
 .. image:: https://github.com/eric-haibin-lin/verl-community/blob/main/docs/ray_timeline.png?raw=true
 
-How to set proxy only for wandb?
+wandb のプロキシのみを設定するにはどうすればよいですか？
 ------------------------------------------------------------------------------------------
 
-If you need a proxy to access wandb, you can add below config in your training job script.
-Comparing to using global https_proxy env variable, this approach won't mess up other http requests, such as ChatCompletionScheduler.
+wandb にアクセスするためにプロキシが必要な場合は、トレーニングジョブスクリプトに以下の設定を追加できます。
+グローバルの `https_proxy` 環境変数を使用するのと比較して、この方法は ChatCompletionScheduler のような他の HTTP リクエストを混乱させることがありません。
 
 .. code:: bash
 
   +trainer.wandb_proxy=http://<your proxy and port>
 
-Missmatch between inference and training sequence (high actor/grad_norm)
+推論と学習のシーケンスの不一致（高い actor/grad_norm）
 ------------------------------------------------------------------------------------------
 
-If you encounter the issue of actor/grad_norm metric continuously increasing during training, it might be caused by a significant precision mismatching between the inference engine and training. You can use the following parameter to confirm this:
+トレーニング中に actor/grad_norm メトリックが継続的に増加する問題に遭遇した場合、これは推論エンジンと学習の間で大きな精度不一致が発生していることが原因である可能性があります。このことを確認するために、次のパラメーターを使用できます:
 
 .. code:: bash
 
     actor_rollout_ref.rollout.calculate_log_probs=True
 
-This parameter will add metrics like training/rollout_probs_diff_mean , which can be used to verify if there is a precision difference between inference and training.
+このパラメーターを追加すると、推論と学習間の精度差を検証するために使用できる `training/rollout_probs_diff_mean` のようなメトリックが追加されます。
 
-Under normal circumstances, the value of training/rollout_probs_diff_mean should be below 0.005. If you observe this value to be higher than 0.01, it indicates a precision issue from the inference engine.
-The precision issue is known to occur under the following conditions:
+通常、`training/rollout_probs_diff_mean` の値は 0.005 未満である必要があります。この値が 0.01 を超えている場合、推論エンジンに精度問題があることを示しています。
+精度問題は、以下の条件下で発生することが知られています:
 
-1. Using non-Hopper architecture GPUs, such as A100, L20, B200, etc.
+1. A100、L20、B200 などの非 Hopper アーキテクチャ GPU の使用。
 
-2. Using vLLM `with issue 22103 <https://github.com/vllm-project/vllm/issues/22103>`_ as the inference engine.
+2. 推論エンジンとして vLLM の `issue 22103 <https://github.com/vllm-project/vllm/issues/22103>`_ を使用している場合。
 
-3. The input and output texts are long, for example, in multi-turn scenarios using reasioning models like Qwen3 for RL training.
+3. 入力テキストと出力テキストが長い場合（例：Qwen3 などの推論モデルを使用したマルチターンシナリオでの RL トレーニング）。
 
-If all three conditions above are met and you observe that rollout_probs_diff_mean is too high, it is recommended to add the following parameter to resolve the precision issue:
+これら 3 つの条件すべてが満たされ、`rollout_probs_diff_mean` が高すぎる値であることが確認された場合、精度問題を解決するために次のパラメーターを追加することが推奨されます:
 
 .. code:: bash
 
     +actor_rollout_ref.rollout.engine_kwargs.vllm.disable_cascade_attn=True
 
-The root cause of this issue is a bug in the flash attention used by vLLM. Although it has been fixed, the fix has not yet been released in the latest version of vLLM (v0.10.2).
-For a more detailed explanation of this issue, please refer to `Fix LSE output error in FA2 kv-split <https://github.com/vllm-project/flash-attention/pull/87>`_.
+この問題の根本原因は、vLLM が使用するフラッシュアテンションのバグです。これは修正されましたが、最新バージョンの vLLM (v0.10.2) にはまだリリースされていません。
+この問題の詳細な説明については、`Fix LSE output error in FA2 kv-split <https://github.com/vllm-project/flash-attention/pull/87>`_ を参照してください。
 
-Until vLLM releases a new version with this fix, it is recommended to use the configuration above to disable cascade attention as a workaround.
+vLLM がこの修正を含む新しいバージョンをリリースするまで、回避策として上記の構成を使用してカスケードアテンションを無効にすることをお勧めします。

@@ -1,11 +1,11 @@
-Ascend Quickstart
+Ascend クイックスタート
 ===================================
 
-Last updated: 11/14/2025.
+最終更新日: 11/14/2025.
 
-我们在 verl 上增加对华为昇腾设备的支持。
+verl で Huawei Ascend デバイスのサポートを追加しました。
 
-硬件支持
+ハードウェアサポート
 -----------------------------------
 
 Atlas 200T A2 Box16
@@ -15,10 +15,10 @@ Atlas 900 A2 PODc
 Atlas 800T A3
 
 
-安装
+インストール
 -----------------------------------
 
-基础环境准备
+基本環境の準備
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 +-----------+--------------------------+
@@ -33,12 +33,12 @@ Atlas 800T A3
 | torch_npu | == 2.7.1                 |
 +-----------+--------------------------+
 
-基础环境准备请参照这份 `文档 <https://gitcode.com/Ascend/pytorch>`_ 。
+基本環境の準備については、こちらの `ドキュメント <https://gitcode.com/Ascend/pytorch>`_ を参照してください。
 
 vllm & vllm-ascend
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-为了能够在 verl 中正常使用 vllm，需使用以下命令编译安装 vllm 和 vllm-ascend。请注意根据机器类型区分安装方式。
+verl 内で vllm を正常に使用するためには、以下のコマンドで vllm および vllm-ascend をビルドしてインストールする必要があります。マシンの種類に応じてインストール方法を区別してください。
 
 .. code-block:: bash
     
@@ -46,10 +46,10 @@ vllm & vllm-ascend
     git clone -b v0.11.0 --depth 1 https://github.com/vllm-project/vllm.git
     cd vllm
 
-    # for Atlas 200T A2 Box16
+    # Atlas 200T A2 Box16 の場合
     VLLM_TARGET_DEVICE=empty pip install -e . --extra-index https://download.pytorch.org/whl/cpu/
     
-    # for Atlas 900 A2 PODc or Atlas 800T A3
+    # Atlas 900 A2 PODc または Atlas 800T A3 の場合
     VLLM_TARGET_DEVICE=empty pip install -e .
 
 .. code-block:: bash
@@ -59,7 +59,7 @@ vllm & vllm-ascend
     cd vllm-ascend
     pip install -e .
 
-安装verl
+verl のインストール
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. code-block:: bash
@@ -69,12 +69,12 @@ vllm & vllm-ascend
     pip install -r requirements-npu.txt
     pip install -e .
 
-DockerFile镜像构建
+DockerFile イメージのビルド
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-如需要通过DockerFile构建镜像， 请参考 `文档 <https://github.com/volcengine/verl/tree/main/docs/ascend_tutorial/dockerfile_build_guidance.rst>`_ 。
+Dockerfile を使用してイメージをビルドする必要がある場合は、 `ドキュメント <https://github.com/volcengine/verl/tree/main/docs/ascend_tutorial/dockerfile_build_guidance.rst>`_ を参照してください。
 
-其他三方库说明
+その他のサードパーティライブラリに関する説明
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 +---------------+----------------+
@@ -89,28 +89,28 @@ DockerFile镜像构建
 | liger-kernel  | not supported  |
 +---------------+----------------+
 
-1. 支持通过 transformers 使能 --flash_attention_2， transformers 需大于等于 4.57.1版本。
-2. 需要安装triton-ascend，保障vLLM正常推理。
-3. 不支持通过 flash_attn 使能 flash attention 加速。
-4. 不支持 liger-kernel 使能。
-5. 针对 x86 服务器，需要安装 cpu 版本的 torchvision。
+1. `transformers` を使用して `--flash_attention_2` を有効にできますが、`transformers` バージョンは 4.57.1 以上である必要があります。
+2. vLLM の正常な推論を保証するため、`triton-ascend` のインストールが必要です。
+3. flash attention の高速化を有効にするために `flash_attn` はサポートされていません。
+4. `liger-kernel` による有効化はサポートされていません。
+5. x86 サーバーの場合、CPU バージョンの `torchvision` をインストールする必要があります。
 
 .. code-block:: bash
 
     pip install torchvision==0.20.1+cpu --index-url https://download.pytorch.org/whl/cpu
 
 
-快速开始
+クイックスタート
 -----------------------------------
-正式使用前，建议您通过对Qwen2.5-0.5B GRPO的训练尝试以检验环境准备和安装的正确性。
+本番環境での使用前に、Qwen2.5-0.5B GRPO のトレーニングを試行して、環境準備とインストールが正しいことを検証することを推奨します。
 
-1.下载数据集并将数据集预处理为parquet格式，以便包含计算RL奖励所需的必要字段
+1. データセットをダウンロードし、RL報酬計算に必要なフィールドが含まれるようにデータセットを parquet 形式に前処理します。
 
 .. code-block:: bash
 
     python3 examples/data_preprocess/gsm8k.py --local_save_dir ~/data/gsm8k
 
-2.执行训练
+2. トレーニングを実行します。
 
 .. code-block:: bash
 
@@ -159,20 +159,20 @@ DockerFile镜像构建
         trainer.total_epochs=1 \
         trainer.device=npu $@
 
-(可选) 设置MindSpeed训练后端指导
+(オプション) MindSpeed トレーニングバックエンドのガイダンス設定
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-1. 参考 `MindSpeed README <https://gitcode.com/Ascend/MindSpeed>`_ 说明安装 MindSpeed 加速库。
+1. MindSpeed 加速ライブラリのインストールについては、`MindSpeed README <https://gitcode.com/Ascend/MindSpeed>`_ の説明を参照してください。
 
-2. 使能 verl worker 模型 ``strategy`` 配置为 ``megatron`` ，例如 ``actor_rollout_ref.actor.strategy=megatron``。
+2. verl ワーカーモデルの ``strategy`` 設定を ``megatron`` に有効にします。例: ``actor_rollout_ref.actor.strategy=megatron``。
 
-3. MindSpeed 自定义入参可通过 ``override_transformer_config`` 参数传入，例如对 actor 模型开启 FA 特性可使用 ``+actor_rollout_ref.actor.megatron.override_transformer_config.use_flash_attn=True``。
+3. MindSpeed のカスタムパラメーターは ``override_transformer_config`` パラーメーターを介して渡すことができます。例えば、アクターモデルで FA 特性を有効にするには、``+actor_rollout_ref.actor.megatron.override_transformer_config.use_flash_attn=True`` を使用できます。
 
-4. 更多特性信息可参考 `MindSpeed+verl 文档 <https://gitcode.com/Ascend/MindSpeed/blob/master/docs/user-guide/verl.md>`_ 。
+4. その他の機能情報については、`MindSpeed+verl ドキュメント <https://gitcode.com/Ascend/MindSpeed/blob/master/docs/user-guide/verl.md>`_ を参照してください。
 
-支持现状
+サポート状況
 -----------------------------------
 
-**表1** RL类算法
+**表1** RL系アルゴリズム
 
 +-----------------------+-------------------------+-------------------+-------------------+--------------------------+
 | algorithm             |         model           |   actor.strategy  |   rollout.name    |         hardware         |
@@ -208,7 +208,7 @@ DockerFile镜像构建
 |   One_Step_Off_Policy | Qwen3-8B                |        FSDP       |    vllm-ascend    |    Atlas 800T A3         |
 +-----------------------+-------------------------+-------------------+-------------------+--------------------------+
 
-**表2** SFT类算法
+**表2** SFT系アルゴリズム
 
 +-----------+-------------------------+-------------------+----------------------+
 | algorithm |         model           |   actor.strategy  |        hardware      |
@@ -220,13 +220,13 @@ DockerFile镜像构建
 
 
 
-计划
+ロードマップ
 -----------------------------------
 
-查看 `roadmap <https://github.com/volcengine/verl/discussions/2171>`_ 获取更多特性的支持进度。
+今後のフィーチャーサポートの進捗状況については、`roadmap <https://github.com/volcengine/verl/discussions/2171>`_ を確認してください。
 
 
 
-声明
+免責事項
 -----------------------------------
-verl中提供的ascend支持代码、Dockerfile、镜像皆为参考样例，如在生产环境中使用请通过官方正式途径沟通，谢谢。
+verl で提供されている Ascend サポートのコード、Dockerfile、およびイメージは参考例です。本番環境で使用する場合は、必ず公式ルートを通じてお問い合わせください。よろしくお願いいたします。

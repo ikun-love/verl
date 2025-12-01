@@ -1,33 +1,17 @@
-Hardware Resource Needed for RL
-===============================
+RLに必要なハードウェアリソース
+========================================
 
-Last updated: 06/25/2025.
+最終更新日: 06/25/2025.
 
-Since RL requires more resources compared to regular training, 
-determining how much resources are needed to successfully run it before training 
-is a relatively difficult task. To provide more people with reference points for 
-resource selection when dealing with different models and tasks, this section is 
-mainly dedicated to introducing the environmental requirements based on experiments 
-we have conducted.
+RL（強化学習）は通常のトレーニングに比べてより多くのリソースを要求するため、トレーニングを開始する前に、正常に実行するために必要なリソース量を事前に特定することは比較的困難なタスクです。さまざまなモデルやタスクを扱う際の一般的なリソース選択の基準をより多くの人に提供するため、本セクションでは主に行った実験に基づいた環境要件を紹介します。
 
-However, due to limited staff and equipment resources, we also hope for more 
-contributions from the open-source community. When submitting a PR, it is necessary 
-to provide a script to be added to the example/tuning scripts.
+ただし、スタッフおよび機材リソースに限りがあるため、オープンソースコミュニティからの貢献も歓迎しています。PRを提出する際には、`examples/tuning` スクリプトに追加する設定スクリプトを提供する必要があります。
 
-We need two types of scripts: one is the configuration that can run with the **minimum 
-resources(min)**, and the other is the configuration that runs with **recommended resources(recommended)**. For the former, 
-it can be understood as a script that can run after applying all memory optimization techniques 
-(e.g., offload, gradient checkpointing). For the latter, it can be understood as a script that 
-can run while avoiding operations that incur additional time overhead as much as possible (targetting best throughput).
+必要なスクリプトは2種類あります。1つは**最小リソース (min)** で実行できる設定、もう1つは**推奨リソース (recommended)** で実行できる設定です。前者は、すべてのメモリ最適化技術（例：オフロード、勾配チェックポイント化）を適用した後に実行できるスクリプトとして理解できます。後者は、時間的オーバーヘッドを可能な限り回避しながら実行できるスクリプトとして理解できます（最高のスループットを目標とします）。
 
-When defining script names, please follow this format: 
-``[model]_[task]_[gpunums]_[device]_[train]_[infer].sh``. This will effectively improve 
-the script's recognizability. You can place the script under the ``examples/tuning/`` directory.
+スクリプト名を定義する際は、``[model]_[task]_[gpunums]_[device]_[train]_[infer].sh`` の形式に従ってください。これにより、スクリプトの認識度が効果的に向上します。スクリプトは ``examples/tuning/`` ディレクトリ内に配置できます。
 
-If you happen to have a configuration that has already been tested, we welcome you to submit 
-a PR and include a screenshot from Wandb or other verifiable evidence.
-
-----------------------------------------
+もし、すでにテスト済みの設定をお持ちの場合は、PRを提出して、Wandbやその他の検証可能な証拠のスクリーンショットを含めていただけると幸いです。
 
 0.5B
 ~~~
@@ -36,15 +20,15 @@ a PR and include a screenshot from Wandb or other verifiable evidence.
     :widths: auto
     :header-rows: 1
     
-    * - Tag
-      - Model
-      - Task
-      - Resource
+    * - タグ
+      - モデル
+      - タスク
+      - リソース
       - MaxBatch
       - Train
       - Infer
-      - Link
-      - Contributor
+      - リンク
+      - 貢献者
     * - MIN
       - Qwen2.5-0.5B
       - GRPO-LoRA
@@ -62,15 +46,15 @@ a PR and include a screenshot from Wandb or other verifiable evidence.
     :widths: auto
     :header-rows: 1
     
-    * - Tag
-      - Model
-      - Task
-      - Resource
+    * - タグ
+      - モデル
+      - タスク
+      - リソース
       - MaxBatch
       - Train
       - Infer
-      - Link
-      - Contributor
+      - リンク
+      - 貢献者
     * - MIN
       - Qwen2.5-1.5B
       - GRPO-LoRA
@@ -88,15 +72,15 @@ a PR and include a screenshot from Wandb or other verifiable evidence.
     :widths: auto
     :header-rows: 1
     
-    * - Tag
-      - Model
-      - Task
-      - Resource
+    * - タグ
+      - モデル
+      - タスク
+      - リソース
       - MaxBatch
       - Train
       - Infer
-      - Link
-      - Contributor
+      - リンク
+      - 貢献者
     * - MIN
       - Qwen2.5-3B
       - GRPO-LoRA
@@ -114,15 +98,15 @@ a PR and include a screenshot from Wandb or other verifiable evidence.
     :widths: auto
     :header-rows: 1
     
-    * - Tag
-      - Model
-      - Task
-      - Resource
+    * - タグ
+      - モデル
+      - タスク
+      - リソース
       - MaxBatch
       - Train
       - Infer
-      - Link
-      - Contributor
+      - リンク
+      - 貢献者
     * - MIN
       - Qwen2-7B
       - GRPO
@@ -149,15 +133,15 @@ a PR and include a screenshot from Wandb or other verifiable evidence.
     :widths: auto
     :header-rows: 1
     
-    * - Tag
-      - Model
-      - Task
-      - Resource
+    * - タグ
+      - モデル
+      - タスク
+      - リソース
       - MaxBatch
       - Train
       - Infer
-      - Link
-      - Contributor
+      - リンク
+      - 貢献者
     * - MIN
       - Qwen2-14B
       - GRPO
@@ -184,15 +168,15 @@ a PR and include a screenshot from Wandb or other verifiable evidence.
     :widths: auto
     :header-rows: 1
     
-    * - Tag
-      - Model
-      - Task
-      - Resource
+    * - タグ
+      - モデル
+      - タスク
+      - リソース
       - MaxBatch
       - Train
       - Infer
-      - Link
-      - Contributor
+      - リンク
+      - 貢献者
     * - MIN
       - Qwen2-32B
       - GRPO
@@ -219,15 +203,15 @@ a PR and include a screenshot from Wandb or other verifiable evidence.
     :widths: auto
     :header-rows: 1
 
-    * - Tag
-      - Model
-      - Task
-      - Resource
+    * - タグ
+      - モデル
+      - タスク
+      - リソース
       - MaxBatch
       - Train
       - Infer
-      - Link
-      - Contributor
+      - リンク
+      - 貢献者
     * - MIN
       - Qwen2-70B
       - GRPO

@@ -1,18 +1,18 @@
-# Recipe: Self-Play Preference Optimization (SPPO)
+# レシピ: 自己対戦選好最適化 (SPPO)
 
-Last updated: 05/28/2025.
+最終更新日: 2025/05/28.
 
-verl provides a community recipe implementation for the paper [Self-Play Preference Optimization for Language Model Alignment](https://arxiv.org/abs/2405.00675). SPPO can significantly enhance the performance of an LLM without strong external signals such as responses or preferences from GPT-4. It can outperform the model trained with iterative direct preference optimization (DPO), among other methods. SPPO is theoretically grounded, ensuring that the LLM can converge to the von Neumann winner (i.e., Nash equilibrium) under general, potentially intransitive preference, and empirically validated through extensive evaluations on multiple datasets.
+verl は、論文 [Self-Play Preference Optimization for Language Model Alignment](https://arxiv.org/abs/2405.00675) のコミュニティ実装レシピを提供します。SPPO は、GPT-4 からの応答や選好といった強力な外部シグナルなしに、LLM のパフォーマンスを大幅に向上させることができます。SPPO は、反復的直接選好最適化 (DPO) など他の手法で訓練されたモデルを上回ることが可能です。SPPO は理論的に強固であり、LLM が全般的で、場合によっては非推移的な選好であっても、フォン・ノイマンの勝者（すなわち、ナッシュ均衡）に収束することを保証し、複数のデータセットに対する広範な評価によって経験的に検証されています。
 
-Paper Authors: [Yue Wu](https://yuewu.us/)\*, [Zhiqing Sun](https://www.cs.cmu.edu/~zhiqings/)\*, [Huizhuo Yuan](https://scholar.google.com/citations?user=8foZzX4AAAAJ)\*, [Kaixuan Ji](https://scholar.google.com/citations?user=FOoKDukAAAAJ), [Yiming Yang](https://www.cs.cmu.edu/~yiming/), [Quanquan Gu](https://web.cs.ucla.edu/~qgu/)
+論文著者: [Yue Wu](https://yuewu.us/)\*, [Zhiqing Sun](https://www.cs.cmu.edu/~zhiqings/)\*, [Huizhuo Yuan](https://scholar.google.com/citations?user=8foZzX4AAAAJ)\*, [Kaixuan Ji](https://scholar.google.com/citations?user=FOoKDukAAAAJ), [Yiming Yang](https://www.cs.cmu.edu/~yiming/), [Quanquan Gu](https://web.cs.ucla.edu/~qgu/)
 
-verl Implementation Authors: [Yuhao Yang](https://github.com/yhyang201), [Chenyang Zhao](https://github.com/zhaochenyang20)
+verl 実装者: [Yuhao Yang](https://github.com/yhyang201), [Chenyang Zhao](https://github.com/zhaochenyang20)
 
-[[Webpage](https://uclaml.github.io/SPPO/)] [[Huggingface](https://huggingface.co/papers/2405.00675)] [[Paper](https://arxiv.org/abs/2405.00675)][[Original Implementation](https://github.com/uclaml/SPPO)]
+[[ウェブページ](https://uclaml.github.io/SPPO/)] [[Huggingface](https://huggingface.co/papers/2405.00675)] [[論文](https://arxiv.org/abs/2405.00675)][[オリジナル実装](https://github.com/uclaml/SPPO)]
 
-## Reproduce the Experiment
+## 実験の再現
 
-We evaluate the performance of SPPO on the MATH dataset. Starting from an initial score of 46.6 with Qwen2.5-7B-Instruct, we achieve a score of 65.6 after 20 epochs of training, placing our model approximately in the top 20 on the [MATH leaderboard](https://paperswithcode.com/sota/math-word-problem-solving-on-math). It's important to note that verl's internal evaluation metrics may not perfectly align with the official evaluation methodology for Qwen2.5-7B-Instruct. Therefore, for consistency and fair comparison, we report only the results based on verl's evaluation framework.
+私たちは MATH データセットで SPPO のパフォーマンスを評価します。Qwen2.5-7B-Instruct を初期スコア 46.6 から開始し、20 エポックの訓練後、65.6 のスコアを達成しました。これにより、私たちのモデルは [MATH リーダーボード](https://paperswithcode.com/sota/math-word-problem-solving-on-math) で上位約 20 位に位置します。verl の内部評価指標は、Qwen2.5-7B-Instruct の公式評価方法と完全には一致しない場合があることに注意が必要です。したがって、一貫性と公平な比較のために、verl の評価フレームワークに基づいた結果のみを報告します。
 
 ```
 git clone git@github.com:volcengine/verl.git
@@ -28,7 +28,7 @@ export CUDA_VISIBLE_DEVICES=0,1,2,3
 bash recipe/sppo/run_qwen2.5-7b_rm.sh
 ```
 
-Note that the installation would occasionally fail to install flash-attn. If this happens, you can install it manually by running:
+インストール時に flash-attn のインストールが失敗することがあります。その場合は、以下のコマンドを実行して手動でインストールできます。
 
 ```bash
 python3 -m uv pip install wheel
@@ -36,9 +36,9 @@ python3 -m uv pip install packaging
 python3 -m uv pip install flash-attn --no-build-isolation --no-deps
 ```
 
-## Acknowledgement
+## 謝辞
 
-We sincerely thank the contribution and guidance from:
+以下の貢献者からのご協力とご指導に心より感謝申し上げます。
 
 - [Yue Wu](https://yuewu.us/)
 - [Chendong Wang](https://cdwang96.github.io/)
